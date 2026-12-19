@@ -1,39 +1,41 @@
 // auth.guard.ts
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { map } from 'rxjs/operators';
+import { map, take } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
 
+/**
+ * Rutas privadas: si no hay sesión redirige a /login conservando la URL
+ * solicitada para volver a ella después de iniciar sesión.
+ */
 export const authGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
   return authService.authState$.pipe(
+    take(1),
     map(authState => {
       if (authState.isAuthenticated) {
         return true;
-      } else {
-        // Redirigir a login si no está autenticado
-        router.navigate(['/login']);
-        return false;
       }
+
+      const returnUrl = state.url && state.url !== '/' ? state.url : undefined;
+      return router.createUrlTree(['/login'], {
+        queryParams: returnUrl ? { returnUrl } : {}
+      });
     })
   );
 };
 
-export const publicGuard: CanActivateFn = (route, state) => {
+/**
+ * Rutas públicas (login): si ya hay sesión redirige al inicio.
+ */
+export const publicGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
   return authService.authState$.pipe(
-    map(authState => {
-      if (!authState.isAuthenticated) {
-        return true;
-      } else {
-        // Redirigir a companies si ya está autenticado (no a dashboard)
-        router.navigate(['/companies']);
-        return false;
-      }
-    })
+    take(1),
+    map(authState => (authState.isAuthenticated ? router.createUrlTree(['/dashboard']) : true))
   );
 };

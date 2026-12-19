@@ -1,0 +1,238 @@
+<p-toast></p-toast>
+
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon">
+      <lucide-angular [img]="BoxesIcon" size="22"></lucide-angular>
+    </span>
+    <div>
+      <h1 class="page-title">Inventario</h1>
+      <p class="page-subtitle">Controla el stock de todas tus bodegas desde un solo lugar</p>
+    </div>
+  </div>
+
+  <div class="page-actions">
+    <app-button-lib
+      [configuration]="{ text: 'Kardex', icon: HistoryIcon, variant: 'secondary', iconPosition: 'left' }"
+      (buttonClick)="router.navigate(['/inventory/kardex'])">
+    </app-button-lib>
+    <app-button-lib
+      [configuration]="{ text: 'Registrar movimiento', icon: InIcon, variant: 'primary', iconPosition: 'left' }"
+      (buttonClick)="openMovement('in')">
+    </app-button-lib>
+  </div>
+</header>
+
+@if (error()) {
+  <div class="alert alert-danger justify-content-between align-items-center">
+    <span class="d-flex align-items-center gap-2">
+      <lucide-angular [img]="LowIcon" size="16"></lucide-angular> {{ error() }}
+    </span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">Reintentar</button>
+  </div>
+}
+
+<!-- KPIs -->
+<section class="kpi-grid mb-4">
+  <article class="kpi-card clickable" routerLink="/inventory/warehouses">
+    <div class="kpi-top">
+      <span class="kpi-label">Bodegas activas</span>
+      <span class="kpi-icon"><lucide-angular [img]="WarehouseIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ activeWarehouses().length }}</span>
+      <span class="kpi-meta">de {{ warehouses().length }} registradas</span>
+    }
+  </article>
+
+  <article class="kpi-card clickable" (click)="tab.set('low')">
+    <div class="kpi-top">
+      <span class="kpi-label">Stock bajo</span>
+      <span class="kpi-icon warning"><lucide-angular [img]="LowIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ lowOnly().length }}</span>
+      <span class="kpi-meta">registros con ≤ {{ threshold }} unidades</span>
+    }
+  </article>
+
+  <article class="kpi-card clickable" (click)="tab.set('out')">
+    <div class="kpi-top">
+      <span class="kpi-label">Sin stock</span>
+      <span class="kpi-icon danger"><lucide-angular [img]="OutOfStockIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ outOfStock().length }}</span>
+      <span class="kpi-meta">productos agotados en alguna bodega</span>
+    }
+  </article>
+
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Estado general</span>
+      <span class="kpi-icon" [class.success]="!outOfStock().length && !lowOnly().length"
+            [class.warning]="!outOfStock().length && lowOnly().length" [class.danger]="outOfStock().length">
+        <lucide-angular [img]="CheckIcon" size="18"></lucide-angular>
+      </span>
+    </div>
+    @if (loading()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value kpi-value-text">
+        {{ outOfStock().length ? 'Requiere atención' : lowOnly().length ? 'Revisar reposición' : 'Todo en orden' }}
+      </span>
+      <span class="kpi-meta">{{ lowOnly().length + outOfStock().length }} alertas activas</span>
+    }
+  </article>
+</section>
+
+<!-- Acciones rápidas -->
+<section class="quick-actions mb-4">
+  @for (a of quickActions; track a.op) {
+    <button type="button" class="quick-action" [attr.data-tone]="a.tone" (click)="openMovement(a.op)">
+      <span class="quick-action-icon"><lucide-angular [img]="a.icon" size="20"></lucide-angular></span>
+      <span class="quick-action-text">
+        <strong>{{ a.title }}</strong>
+        <small>{{ a.text }}</small>
+      </span>
+      <lucide-angular class="quick-action-arrow" [img]="ArrowIcon" size="16"></lucide-angular>
+    </button>
+  }
+</section>
+
+<div class="overview-layout">
+  <!-- Alertas -->
+  <section class="surface-card">
+    <div class="surface-card-header flex-wrap">
+      <div>
+        <h2>Alertas de stock</h2>
+        <p>Productos que necesitan reposición</p>
+      </div>
+      <div class="toolbar-group">
+        @if (tab() === 'low') {
+          <label class="threshold mb-0">
+            <span>Umbral</span>
+            <p-inputNumber [(ngModel)]="threshold" [min]="0" [showButtons]="false" inputStyleClass="threshold-input"
+                           (onBlur)="reloadLowStock()" (keydown.enter)="reloadLowStock()"></p-inputNumber>
+          </label>
+        }
+        <div class="segmented">
+          <button type="button" [class.active]="tab() === 'low'" (click)="tab.set('low')">
+            Stock bajo <span class="count">{{ lowOnly().length }}</span>
+          </button>
+          <button type="button" [class.active]="tab() === 'out'" (click)="tab.set('out')">
+            Sin stock <span class="count">{{ outOfStock().length }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover inv-table">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Bodega</th>
+            <th class="text-end">Stock</th>
+            <th class="text-end">Mínimo</th>
+            <th class="text-end" style="width: 120px">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading() || loadingAlerts()) {
+            @for (i of [1, 2, 3, 4]; track i) {
+              <tr><td colspan="5"><span class="skeleton line"></span></td></tr>
+            }
+          } @else {
+            @for (s of alertRows(); track s.id) {
+              <tr>
+                <td>
+                  <div class="cell-title">{{ s.product?.name || 'Producto' }}</div>
+                  <div class="cell-sub font-mono">{{ s.product?.sku }}</div>
+                </td>
+                <td>{{ warehouseName(s) }}</td>
+                <td class="text-end">
+                  <span class="badge with-dot" [class.danger]="!s.quantity" [class.warning]="s.quantity">
+                    {{ s.quantity | number }} u.
+                  </span>
+                </td>
+                <td class="text-end num text-muted">{{ s.product?.minStock ?? '—' }}</td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <button type="button" class="icon-btn success" pTooltip="Reponer stock" tooltipPosition="top"
+                            (click)="openMovement('in', s)">
+                      <lucide-angular [img]="RestockIcon" size="16"></lucide-angular>
+                    </button>
+                    <button type="button" class="icon-btn primary" pTooltip="Ver kardex" tooltipPosition="top"
+                            (click)="openKardex(s)">
+                      <lucide-angular [img]="HistoryIcon" size="16"></lucide-angular>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">
+                  <div class="empty-state">
+                    <span class="empty-state-icon"><lucide-angular [img]="CheckIcon" size="24"></lucide-angular></span>
+                    <h3>{{ tab() === 'low' ? 'Sin productos con stock bajo' : 'Sin productos agotados' }}</h3>
+                    <p>{{ tab() === 'low' ? 'Ningún producto está bajo el umbral de ' + threshold + ' unidades.' : 'Todas tus bodegas tienen existencias de sus productos.' }}</p>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Bodegas -->
+  <section class="surface-card">
+    <div class="surface-card-header">
+      <div>
+        <h2>Bodegas</h2>
+        <p>Accede al inventario de cada ubicación</p>
+      </div>
+      <a routerLink="/inventory/warehouses" class="link-more">Administrar</a>
+    </div>
+
+    <ul class="wh-list">
+      @if (loading()) {
+        @for (i of [1, 2, 3]; track i) { <li class="wh-list-item"><span class="skeleton line w-100"></span></li> }
+      } @else {
+        @for (w of warehouses(); track w.id) {
+          <li class="wh-list-item" tabindex="0" (click)="openWarehouse(w)" (keydown.enter)="openWarehouse(w)">
+            <span class="wh-list-icon" [class.default]="w.isDefault">
+              <lucide-angular [img]="w.isDefault ? StarIcon : WarehouseIcon" size="16"></lucide-angular>
+            </span>
+            <span class="wh-list-text">
+              <strong>{{ w.name }}</strong>
+              <small>{{ w.code }}{{ w.location ? ' · ' + w.location : '' }}</small>
+            </span>
+            <span class="badge with-dot" [class.success]="w.status === 'active'">
+              {{ w.status === 'active' ? 'Activa' : w.status === 'maintenance' ? 'Mantenimiento' : 'Inactiva' }}
+            </span>
+            <lucide-angular class="wh-list-arrow" [img]="ArrowIcon" size="16"></lucide-angular>
+          </li>
+        } @empty {
+          <li class="empty-state">
+            <span class="empty-state-icon"><lucide-angular [img]="WarehouseIcon" size="24"></lucide-angular></span>
+            <h3>Sin bodegas</h3>
+            <p>Crea una bodega para comenzar a controlar tu inventario.</p>
+            <div class="empty-state-actions">
+              <app-button-lib [configuration]="{ text: 'Crear bodega', variant: 'primary' }"
+                              (buttonClick)="router.navigate(['/inventory/warehouses'])"></app-button-lib>
+            </div>
+          </li>
+        }
+      }
+    </ul>
+  </section>
+</div>
+
+<app-stock-movement-dialog
+  [(visible)]="dialogVisible"
+  [operation]="dialogOperation"
+  [product]="dialogProduct"
+  [warehouseId]="dialogWarehouseId"
+  (completed)="onMovementCompleted($event)">
+</app-stock-movement-dialog>

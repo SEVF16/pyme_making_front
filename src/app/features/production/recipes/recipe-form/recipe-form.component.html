@@ -1,0 +1,318 @@
+<p-toast></p-toast>
+
+<button type="button" class="back-link" (click)="cancel()">
+  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> {{ isEdit() ? 'Volver a la receta' : 'Volver a recetas' }}
+</button>
+
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="RecipeIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">{{ isEdit() ? 'Editar receta' : 'Nueva receta' }}</h1>
+      <p class="page-subtitle">
+        {{ isEdit() ? 'Ajusta los datos generales y los insumos por lote.' : 'Indica qué producto se fabrica y qué insumos consume cada lote.' }}
+      </p>
+    </div>
+  </div>
+</header>
+
+@if (loading()) {
+  <div class="surface-card"><div class="surface-card-body">
+    @for (i of [1, 2, 3]; track i) {
+      <span class="skeleton line mb-3" style="width: 100%; height: 38px"></span>
+    }
+  </div></div>
+} @else if (loadError()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo abrir la receta</h3>
+      <p>{{ loadError() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="cancel()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="prod-layout">
+      <div class="d-flex flex-column gap-3 min-w-0">
+        <!-- Datos generales -->
+        <section class="surface-card">
+          <div class="surface-card-header">
+            <div>
+              <h2>Datos generales</h2>
+              <p>Producto que se obtiene al ejecutar la receta.</p>
+            </div>
+          </div>
+          <div class="surface-card-body">
+            <div class="form-section">
+              <div class="form-grid two">
+                <div class="form-field">
+                  <label for="finished" class="required">Producto terminado</label>
+                  <p-dropdown
+                    inputId="finished"
+                    formControlName="finishedProductId"
+                    [options]="finishedOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [filter]="true"
+                    filterBy="label"
+                    [showClear]="!isEdit()"
+                    [loading]="catalogLoading()"
+                    placeholder="Busca el producto a fabricar"
+                    emptyFilterMessage="Sin coincidencias: escribe al menos 2 letras para buscar en todo el catálogo"
+                    emptyMessage="No hay productos activos"
+                    (onFilter)="onSearch($event.filter)"
+                    (onChange)="onFinishedProductChange($event.value)"
+                    styleClass="w-100"
+                    [class.ng-invalid]="invalid('finishedProductId')"
+                    [class.ng-dirty]="invalid('finishedProductId')"
+                  ></p-dropdown>
+                  @if (invalid('finishedProductId')) {
+                    <small class="p-error">Selecciona el producto que se fabrica</small>
+                  } @else if (isEdit()) {
+                    <span class="field-hint">El producto terminado no se puede cambiar. Crea otra receta si necesitas otro producto.</span>
+                  } @else {
+                    <span class="field-hint">Al ejecutar una orden, este producto ingresa al inventario.</span>
+                  }
+                </div>
+
+                <div class="form-field">
+                  <label for="name" class="required">Nombre de la receta</label>
+                  <input id="name" pInputText formControlName="name" maxlength="150" placeholder="Ej: Pan amasado 1 kg" class="w-100" />
+                  @if (invalid('name')) {
+                    <small class="p-error">El nombre es obligatorio</small>
+                  }
+                </div>
+              </div>
+
+              <div class="form-grid two">
+                <div class="form-field">
+                  <label for="yield" class="required">Rendimiento por lote</label>
+                  <p-inputNumber
+                    inputId="yield"
+                    formControlName="yieldQuantity"
+                    [min]="0.001"
+                    [minFractionDigits]="0"
+                    [maxFractionDigits]="3"
+                    locale="es-CL"
+                    [suffix]="' ' + (finishedProduct()?.unit || 'u.')"
+                    styleClass="w-100"
+                    inputStyleClass="w-100"
+                  ></p-inputNumber>
+                  @if (invalid('yieldQuantity')) {
+                    <small class="p-error">Debe ser mayor a 0</small>
+                  } @else {
+                    <span class="field-hint">Cuántas unidades del producto terminado resultan de un lote.</span>
+                  }
+                </div>
+
+                <div class="form-field">
+                  <label for="time">Tiempo de producción por lote</label>
+                  <p-inputNumber
+                    inputId="time"
+                    formControlName="productionTimeMinutes"
+                    [min]="1"
+                    [maxFractionDigits]="0"
+                    locale="es-CL"
+                    suffix=" min"
+                    placeholder="Opcional"
+                    styleClass="w-100"
+                    inputStyleClass="w-100"
+                  ></p-inputNumber>
+                  @if (invalid('productionTimeMinutes')) {
+                    <small class="p-error">Debe ser al menos 1 minuto</small>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="form-grid two">
+                <div class="form-field">
+                  <label for="description">Descripción</label>
+                  <textarea id="description" pInputTextarea formControlName="description" rows="3" placeholder="Breve descripción de la receta" class="w-100"></textarea>
+                </div>
+                <div class="form-field">
+                  <label for="notes">Instrucciones o notas</label>
+                  <textarea id="notes" pInputTextarea formControlName="notes" rows="3" placeholder="Pasos, temperaturas, cuidados…" class="w-100"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Insumos -->
+        <section class="surface-card">
+          <div class="surface-card-header">
+            <div>
+              <h2>Insumos por lote</h2>
+              <p>Cantidad de cada insumo que consume <strong>un lote</strong> de esta receta.</p>
+            </div>
+            <app-button-lib [configuration]="{ text: 'Agregar insumo', icon: PlusIcon, variant: 'secondary', size: 'small' }" (buttonClick)="addItem()"></app-button-lib>
+          </div>
+
+          @if (!items.length) {
+            <div class="surface-card-body">
+              <div class="items-empty">
+                <lucide-angular [img]="EmptyIcon" size="24"></lucide-angular>
+                <span>La receta aún no tiene insumos. Sin insumos no se pueden crear órdenes de producción.</span>
+                <app-button-lib [configuration]="{ text: 'Agregar el primer insumo', icon: PlusIcon, variant: 'primary', size: 'small' }" (buttonClick)="addItem()"></app-button-lib>
+              </div>
+            </div>
+          } @else {
+            <div class="table-responsive items-editor" formArrayName="items">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th class="col-ingredient">Insumo</th>
+                    <th class="col-qty text-end">Cantidad</th>
+                    <th class="col-unit">Unidad</th>
+                    <th class="col-money">Costo unit.</th>
+                    <th class="col-money">Subtotal</th>
+                    <th class="col-actions"><span class="visually-hidden">Quitar</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (group of items.controls; track group; let i = $index) {
+                    <tr [formGroupName]="i" [class.row-error]="rowIssues()[i]">
+                      <td class="col-ingredient">
+                        <p-dropdown
+                          formControlName="ingredientId"
+                          [options]="productOptions()"
+                          optionLabel="label"
+                          optionValue="value"
+                          [filter]="true"
+                          filterBy="label"
+                          appendTo="body"
+                          [loading]="catalogLoading()"
+                          placeholder="Busca un insumo"
+                          emptyFilterMessage="Sin coincidencias: escribe al menos 2 letras para buscar en todo el catálogo"
+                          (onFilter)="onSearch($event.filter)"
+                          (onChange)="onIngredientChange(i, $event.value)"
+                          styleClass="w-100"
+                          [class.ng-invalid]="itemInvalid(i, 'ingredientId')"
+                          [class.ng-dirty]="itemInvalid(i, 'ingredientId')"
+                        ></p-dropdown>
+                        @if (rowIssues()[i]; as issue) {
+                          <span class="row-hint">{{ issue }}</span>
+                        } @else if (itemInvalid(i, 'ingredientId')) {
+                          <span class="row-hint">Selecciona un insumo</span>
+                        } @else if (itemRows()[i].product) {
+                          <span class="cell-sub">Stock total: {{ formatQty(itemRows()[i].product?.stock) }} {{ itemRows()[i].product?.unit || 'u.' }}</span>
+                        }
+                      </td>
+                      <td class="col-qty">
+                        <p-inputNumber
+                          formControlName="quantity"
+                          [min]="0.001"
+                          [minFractionDigits]="0"
+                          [maxFractionDigits]="3"
+                          locale="es-CL"
+                          styleClass="w-100"
+                          inputStyleClass="w-100"
+                          [class.ng-invalid]="itemInvalid(i, 'quantity')"
+                          [class.ng-dirty]="itemInvalid(i, 'quantity')"
+                        ></p-inputNumber>
+                        @if (itemInvalid(i, 'quantity')) {
+                          <span class="row-hint">Mayor a 0</span>
+                        }
+                      </td>
+                      <td class="col-unit">
+                        <input pInputText formControlName="unit" maxlength="20" placeholder="u." class="w-100" />
+                      </td>
+                      <td class="money-cell">
+                        @if (itemRows()[i].product) {
+                          @if (itemRows()[i].unitCost > 0) {
+                            {{ formatCurrency(itemRows()[i].unitCost) }}
+                          } @else {
+                            <span class="badge warning" pTooltip="Registra el precio de costo del producto para calcular el costo de producción" tooltipPosition="top">Sin costo</span>
+                          }
+                        } @else {
+                          —
+                        }
+                      </td>
+                      <td class="money-cell">{{ itemRows()[i].product ? formatCurrency(itemRows()[i].subtotal) : '—' }}</td>
+                      <td class="col-actions">
+                        <button type="button" class="icon-btn" pTooltip="Quitar insumo" tooltipPosition="top" (click)="removeItem(i)" aria-label="Quitar insumo">
+                          <lucide-angular [img]="TrashIcon" size="16"></lucide-angular>
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="4">Costo total por lote</td>
+                    <td class="text-end num">{{ formatCurrency(batchCost()) }}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+
+      <!-- Resumen -->
+      <aside class="prod-aside">
+        <section class="surface-card">
+          <div class="surface-card-header"><h3>Resumen de costos</h3></div>
+          <div class="surface-card-body">
+            <dl class="cost-summary">
+              <div><dt>Insumos</dt><dd>{{ items.length }}</dd></div>
+              <div><dt>Costo por lote</dt><dd>{{ formatCurrency(batchCost()) }}</dd></div>
+              <div><dt>Rinde</dt><dd>{{ formatQty(value().yieldQuantity) }} {{ finishedProduct()?.unit || 'u.' }}</dd></div>
+              <div class="total"><dt>Costo por unidad</dt><dd>{{ formatCurrency(unitCost()) }}</dd></div>
+              @if (salePrice()) {
+                <div><dt>Precio de venta registrado</dt><dd>{{ formatCurrency(salePrice()) }}</dd></div>
+                <div>
+                  <dt>Margen bruto estimado</dt>
+                  <dd>
+                    <span class="badge" [class.success]="(margin() ?? 0) >= 0.2" [class.warning]="(margin() ?? 0) < 0.2 && (margin() ?? 0) >= 0" [class.danger]="(margin() ?? 0) < 0">
+                      {{ formatPercent(margin()) }}
+                    </span>
+                  </dd>
+                </div>
+              }
+            </dl>
+
+            @if (missingCostCount()) {
+              <div class="alert alert-warning mt-3 mb-0">
+                <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+                <span>{{ missingCostCount() }} {{ missingCostCount() === 1 ? 'insumo no tiene' : 'insumos no tienen' }} precio de costo: el costo real será mayor al estimado.</span>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="surface-card">
+          <div class="surface-card-body">
+            <div class="d-flex gap-2 align-items-start mb-2">
+              <lucide-angular [img]="InfoIcon" size="16" class="text-primary mt-1"></lucide-angular>
+              <strong class="small">Antes de producir</strong>
+            </div>
+            <ul class="hint-list">
+              <li>Los insumos deben tener stock en la bodega donde se ejecutará la orden.</li>
+              <li>El inventario usa cantidades enteras: cantidad × lotes debe dar un número entero.</li>
+              <li>El costo se recalcula con el precio de costo vigente al ejecutar.</li>
+            </ul>
+          </div>
+        </section>
+
+        @if (saveError()) {
+          <div class="alert alert-danger mb-0">
+            <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+            <span>{{ saveError() }}</span>
+          </div>
+        }
+
+        <div class="d-flex gap-2">
+          <app-button-lib class="btn-stretch" [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving(), fullWidth: true }" (buttonClick)="cancel()"></app-button-lib>
+          <app-button-lib class="btn-stretch" [configuration]="{ text: isEdit() ? 'Guardar cambios' : 'Crear receta', icon: SaveIcon, variant: 'primary', loading: saving(), disabled: saving(), fullWidth: true }" (buttonClick)="save()"></app-button-lib>
+        </div>
+      </aside>
+    </div>
+  </form>
+}

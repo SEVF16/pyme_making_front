@@ -274,3 +274,20 @@ export interface PaginatedProductsResponse {
   limit: number;
   timestamp: string;
 }
+
+export interface ProductChangeEvent {
+  product: CreateProductDto;
+  isValid: boolean;
+}
+
+/**
+ * Resumen de producto (GET /products/summary y /products/search/summary)
+ */
+export interface ProductSummary {
+  id: string;
+  sku: string;
+  name: string;
+  price: number;
+  status: 'active' | 'inactive' | 'discontinued' | string;
+  stock: number;
+}

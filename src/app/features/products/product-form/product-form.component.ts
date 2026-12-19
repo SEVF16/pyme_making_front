@@ -1,14 +1,17 @@
-import { Component, inject, input, OnChanges, output, SimpleChanges } from '@angular/core';
+import { Component, inject, input, OnChanges, OnInit, output, PLATFORM_ID, SimpleChanges } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { InputComponent } from '../../../shared/components/input/input.component';
 import { Option, SelectLibComponent } from '../../../shared/components/select-lib/select-lib.component';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ToastModule } from 'primeng/toast';
 import { FileUploadModule } from 'primeng/fileupload';
 import { MessageService } from 'primeng/api';
-import { CreateProductDto, Product } from '../../../interfaces/product.interfaces';
+import { CreateProductDto, Product, ProductChangeEvent, } from '../../../interfaces/product.interfaces';
 import { debounceTime, filter, startWith, tap } from 'rxjs';
 import { DataChangeEvent } from '../../../shared/interfaces/data-change-event.interface';
+
+/** Evento compatible con el listado (product) y con el detalle de producto (data) */
+export type ProductFormChange = ProductChangeEvent & DataChangeEvent<CreateProductDto>;
 
 
 interface UploadEvent {
@@ -23,38 +26,65 @@ interface UploadEvent {
   templateUrl: './product-form.component.html',
   styleUrl: './product-form.component.scss'
 })
-export class ProductFormComponent {
+export class ProductFormComponent implements OnInit, OnChanges {
   private fb = inject(FormBuilder);
+  private platformId = inject(PLATFORM_ID);
 
-  /**
-   * Input property to receive product data for editing
-   * When provided, the form will auto-populate with the product values
-   */
+  product = input<Product | null>(null);
+  /** Alias usado por la página de detalle de producto */
   productData = input<Product | CreateProductDto | null>(null);
 
   productForm!: FormGroup;
   categories: Option[] = [
     { label: 'Electrónicos', value: 'electronics' },
-    { label: 'Ropa', value: 'clothing' },
     { label: 'Ropa', value: 'clothing' }
   ];
   uploadedFiles: any[] = [];
-  productChange = output<DataChangeEvent<CreateProductDto>>();
-
+  productChange = output<ProductFormChange>();
   constructor(private messageService: MessageService) {}
 
   ngOnInit(): void {
     this.initializeForm();
     this.setupFormListener();
+    this.applyProduct(this.currentProduct());
+  }
 
-    // Populate form if initial data is provided
-    const initialData = this.productData();
-    console.log(this.productData());
-    if (initialData) {
-      this.populateForm(initialData);
+  ngOnChanges(changes: SimpleChanges): void {
+    if ((changes['product'] || changes['productData']) && this.productForm) {
+      this.applyProduct(this.currentProduct());
     }
   }
 
+  private currentProduct(): Product | null {
+    return this.product() ?? (this.productData() as Product | null);
+  }
+
+  private applyProduct(product: Product | null): void {
+    if (!product) {
+      this.productForm.reset({
+        productType: 'physical',
+        isActive: true,
+      });
+      return;
+    }
+
+    this.productForm.patchValue({
+      sku: product.sku,
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      costPrice: product.costPrice ?? 0,
+      category: product.category,
+      brand: product.brand,
+      productType: product.productType,
+      stock: product.stock,
+      minStock: product.minStock,
+      maxStock: product.maxStock,
+      barcode: product.barcode,
+      companyId: product.companyId,
+      isActive: product.isActive,
+    });
+  }
 
   onUpload(event:any) {
       for(let file of event.files) {
@@ -91,11 +121,16 @@ export class ProductFormComponent {
       
       // Identificación
       barcode: [''],
-      
+      companyId: [this.getStoredTenantId()],
+
       // Estados
       isActive: [true],
     });
 
+  }
+
+  private getStoredTenantId(): string {
+    return isPlatformBrowser(this.platformId) ? (localStorage.getItem('tenant_id') || '') : '';
   }
 
   private setupFormListener(): void {
@@ -106,71 +141,35 @@ export class ProductFormComponent {
     .subscribe(() => {
       const dto = this.mapFormToDto();
       this.productChange.emit({
+        product: dto,
         data: dto,
         isValid: this.productForm.valid
       });
     });
   }
 
-private mapFormToDto(): CreateProductDto {
-  const formValue = this.productForm.getRawValue();
+  private mapFormToDto(): CreateProductDto {
+    const formValue = this.productForm.getRawValue();
 
-  const dto: CreateProductDto = {
-    sku: formValue.sku.trim(),
-    name: formValue.name.trim(),
-    description: formValue.description.trim(),
-    price: Number(formValue.price), // Convertir a number
-    costPrice: formValue.costPrice ? Number(formValue.costPrice) : undefined, // Convertir a number
-    category: formValue.category,
-    brand: formValue.brand?.trim() || undefined,
-    productType: formValue.productType,
-    stock: Number(formValue.stock), // Convertir a number
-    minStock: formValue.minStock ? Number(formValue.minStock) : undefined, // Convertir a number
-    maxStock: formValue.maxStock ? Number(formValue.maxStock) : undefined, // Convertir a number
-    images: formValue.images.filter((img:string) => img.trim() !== ''),
-    barcode: formValue.barcode?.trim() || undefined,
-    companyId: formValue.companyId,
-    isActive: formValue.isActive
-  };
+    const dto: CreateProductDto = {
+      sku: formValue.sku.trim(),
+      name: formValue.name.trim(),
+      description: formValue.description.trim(),
+      price: Number(formValue.price) || 0,
+      costPrice: formValue.costPrice ? Number(formValue.costPrice) : undefined,
+      category: formValue.category,
+      brand: formValue.brand?.trim() || undefined,
+      productType: formValue.productType,
+      stock: Number(formValue.stock) || 0,
+      minStock: formValue.minStock ? Number(formValue.minStock) : undefined,
+      maxStock: formValue.maxStock ? Number(formValue.maxStock) : undefined,
+      images: (formValue.images || []).filter((img: string) => img.trim() !== ''),
+      barcode: (formValue.barcode || '').trim() || undefined,
+      companyId: formValue.companyId,
+      isActive: formValue.isActive
+    };
 
-  return dto;
-}
-
-  /**
-   * Populates the form with product data
-   * Used for edit mode when productData input is provided
-   */
-  populateForm(data: Product | CreateProductDto): void {
-    if (!this.productForm) {
-      return;
-    }
-    console.log(data);
-    // Disable form change listener temporarily to avoid emitting during population
-    this.productForm.patchValue({
-      sku: data.sku || '',
-      name: data.name || '',
-      description: data.description || '',
-      price: data.price || 0,
-      costPrice: data.costPrice || 0,
-      category: data.category || '',
-      brand: data.brand || '',
-      productType: data.productType || 'physical',
-      stock: data.stock ?? 0,
-      minStock: data.minStock ?? 0,
-      maxStock: data.maxStock ?? 0,
-      barcode: data.barcode || '',
-      isActive: data.isActive ?? true
-    }, { emitEvent: false });
-
-    // Manually trigger validation and emit the current state
-    this.productForm.updateValueAndValidity();
-
-    // Emit the initial state
-    const dto = this.mapFormToDto();
-    this.productChange.emit({
-      data: dto,
-      isValid: this.productForm.valid
-    });
+    return dto;
   }
   formatFileSize(bytes: number): string {
     if (bytes === 0) return '0 Bytes';

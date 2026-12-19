@@ -1,0 +1,257 @@
+<!-- Encabezado -->
+<header class="page-header pos-header">
+  <div class="page-header-main">
+    <button type="button" class="icon-btn" (click)="goBack()" aria-label="Volver a ventas POS" pTooltip="Volver" tooltipPosition="bottom">
+      <lucide-angular [img]="BackIcon" size="18"></lucide-angular>
+    </button>
+    <div>
+      <h1 class="page-title">Nueva venta</h1>
+      <p class="page-subtitle">Agrega productos o servicios del catálogo y cobra</p>
+    </div>
+  </div>
+
+  <div class="page-actions">
+    @if (sessionChecked()) {
+      @if (session(); as s) {
+        <span class="pos-session ok">
+          <lucide-angular [img]="StoreIcon" size="15"></lucide-angular>
+          Caja abierta · {{ s.posTerminalName || s.posTerminalId }} · {{ s.sessionNumber }}
+        </span>
+      } @else {
+        <a class="pos-session warn" routerLink="/pos/sessions/open">
+          <lucide-angular [img]="AlertIcon" size="15"></lucide-angular>
+          Sin caja abierta · Abrir caja
+        </a>
+      }
+    }
+  </div>
+</header>
+
+<div class="pos-layout">
+  <!-- ======================= CATÁLOGO ======================= -->
+  <section class="pos-catalog surface-card">
+    <div class="pos-catalog-toolbar">
+      <label class="pos-search">
+        <lucide-angular class="pos-search-icon" [img]="ScanIcon" size="18"></lucide-angular>
+        <input #searchInput type="search" autofocus
+               placeholder="Buscar por nombre, SKU o escanear código de barras…"
+               [ngModel]="search()" (ngModelChange)="onSearch($event)" (keydown.enter)="onSearchEnter()"
+               aria-label="Buscar productos o servicios" />
+        @if (search()) {
+          <button type="button" class="icon-btn" (click)="clearSearch()" aria-label="Limpiar búsqueda">
+            <lucide-angular [img]="CloseIcon" size="15"></lucide-angular>
+          </button>
+        } @else {
+          <kbd class="pos-kbd" title="Presiona / para buscar">/</kbd>
+        }
+      </label>
+
+      <div class="segmented">
+        <button type="button" [class.active]="typeFilter() === 'all'" (click)="typeFilter.set('all')">Todo</button>
+        <button type="button" [class.active]="typeFilter() === 'physical'" (click)="typeFilter.set('physical')">Productos</button>
+        <button type="button" [class.active]="typeFilter() === 'service'" (click)="typeFilter.set('service')">Servicios</button>
+      </div>
+    </div>
+
+    @if (categories().length > 1) {
+      <div class="pos-chips" role="tablist" aria-label="Categorías">
+        <button type="button" class="pos-chip" [class.active]="!category()" (click)="category.set('')">Todas</button>
+        @for (c of categories(); track c) {
+          <button type="button" class="pos-chip" [class.active]="category() === c" (click)="category.set(c)">{{ c }}</button>
+        }
+      </div>
+    }
+
+    <div class="pos-grid-wrap">
+      @if (catalogError()) {
+        <div class="alert alert-danger">
+          <lucide-angular [img]="AlertIcon" size="16"></lucide-angular> {{ catalogError() }}
+        </div>
+      }
+
+      @if (loadingCatalog() && !products().length) {
+        <div class="pos-grid">
+          @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+            <div class="pos-product skeleton-card"><span class="skeleton line mb-2" style="width: 70%"></span><span class="skeleton line" style="width: 40%"></span></div>
+          }
+        </div>
+      } @else if (!visibleProducts().length) {
+        <div class="empty-state">
+          <span class="empty-state-icon"><lucide-angular [img]="PackageIcon" size="24"></lucide-angular></span>
+          <h3>{{ search() ? 'Sin resultados' : 'No hay productos activos' }}</h3>
+          <p>
+            @if (search()) { Ningún producto o servicio coincide con «{{ search() }}». }
+            @else { Registra productos o servicios en el catálogo para venderlos aquí. }
+          </p>
+          @if (!search()) {
+            <div class="empty-state-actions"><a routerLink="/products" class="btn btn-secondary">Ir a productos</a></div>
+          }
+        </div>
+      } @else {
+        <div class="pos-grid" [class.is-refreshing]="loadingCatalog()">
+          @for (p of visibleProducts(); track p.id) {
+            <button type="button" class="pos-product" [class.disabled]="!canAdd(p)" [class.in-cart]="quantityInCart(p.id) > 0"
+                    [disabled]="!canAdd(p)" (click)="addToCart(p)"
+                    [attr.aria-label]="'Agregar ' + p.name + ', ' + money(p.price)">
+              <span class="pos-product-top">
+                <span class="pos-product-icon" [class.service]="isService(p)">
+                  <lucide-angular [img]="isService(p) ? ServiceIcon : PackageIcon" size="16"></lucide-angular>
+                </span>
+                @if (quantityInCart(p.id) > 0) {
+                  <span class="pos-product-qty">{{ quantityInCart(p.id) }}</span>
+                }
+              </span>
+              <span class="pos-product-name" [title]="p.name">{{ p.name }}</span>
+              <span class="pos-product-sku">{{ p.sku }}</span>
+              <span class="pos-product-foot">
+                <strong>{{ money(p.price) }}</strong>
+                <span class="badge" [class]="stockClass(p)">{{ stockLabel(p) }}</span>
+              </span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- ======================= TICKET ======================= -->
+  <aside class="pos-ticket surface-card" aria-label="Detalle de la venta">
+    <div class="pos-ticket-head">
+      <h2>
+        <lucide-angular [img]="CartIcon" size="18"></lucide-angular>
+        Venta actual
+        @if (unitsInCart()) { <span class="badge primary">{{ unitsInCart() }}</span> }
+      </h2>
+      @if (cart().length) {
+        <button type="button" class="link-button danger" (click)="clearCart()">Vaciar</button>
+      }
+    </div>
+
+    <!-- Líneas -->
+    <div class="pos-lines">
+      @for (line of cart(); track line.product.id) {
+        <div class="pos-line">
+          <div class="pos-line-main">
+            <div class="pos-line-info">
+              <span class="pos-line-name">{{ line.product.name }}</span>
+              <span class="pos-line-meta">{{ money(line.product.price) }} c/u · {{ line.product.sku }}</span>
+            </div>
+            <span class="pos-line-total">{{ money(lineTotal(line)) }}</span>
+          </div>
+
+          <div class="pos-line-controls">
+            <div class="pos-stepper">
+              <button type="button" (click)="decrement(line)" aria-label="Disminuir cantidad">
+                <lucide-angular [img]="MinusIcon" size="14"></lucide-angular>
+              </button>
+              <input type="number" min="1" [max]="maxQuantity(line)" [ngModel]="line.quantity"
+                     (ngModelChange)="setQuantity(line, $event)" aria-label="Cantidad" />
+              <button type="button" (click)="increment(line)" [disabled]="atStockLimit(line)" aria-label="Aumentar cantidad">
+                <lucide-angular [img]="PlusIcon" size="14"></lucide-angular>
+              </button>
+            </div>
+
+            <label class="pos-discount">
+              Desc.
+              <input type="number" min="0" max="100" [ngModel]="line.discountPct" (ngModelChange)="setDiscount(line, $event)"
+                     aria-label="Descuento en porcentaje" />
+              %
+            </label>
+
+            <button type="button" class="icon-btn danger" (click)="removeLine(line)" aria-label="Quitar de la venta">
+              <lucide-angular [img]="TrashIcon" size="15"></lucide-angular>
+            </button>
+          </div>
+
+          @if (atStockLimit(line)) {
+            <span class="pos-line-warn">Stock máximo disponible</span>
+          }
+        </div>
+      } @empty {
+        <div class="empty-state py-4">
+          <span class="empty-state-icon"><lucide-angular [img]="CartIcon" size="22"></lucide-angular></span>
+          <h3>Sin productos</h3>
+          <p>Toca un producto o servicio del catálogo, o escanea su código.</p>
+        </div>
+      }
+    </div>
+
+    @if (cart().length) {
+      <!-- Totales -->
+      <dl class="pos-totals">
+        <div><dt>Neto</dt><dd>{{ money(totals().subtotal) }}</dd></div>
+        @if (totals().discountTotal) {
+          <div><dt>Descuentos</dt><dd>−{{ money(totals().discountTotal) }}</dd></div>
+        }
+        <div><dt>IVA 19%</dt><dd>{{ money(totals().taxTotal) }}</dd></div>
+        <div class="grand"><dt>Total</dt><dd>{{ money(roundedTotal()) }}</dd></div>
+      </dl>
+
+      <!-- Medio de pago -->
+      <div class="pos-section">
+        <span class="pos-section-label">Medio de pago</span>
+        <div class="pos-methods">
+          @for (m of paymentMethods; track m.value) {
+            <button type="button" class="pos-method" [class.active]="paymentMethod() === m.value" (click)="setPaymentMethod(m.value)">
+              <lucide-angular [img]="m.icon" size="16"></lucide-angular>
+              {{ m.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (isCash()) {
+        <div class="pos-section">
+          <label class="pos-section-label" for="pos-received">Monto recibido</label>
+          <input id="pos-received" type="number" min="0" class="pos-received" placeholder="0"
+                 [ngModel]="amountReceived()" (ngModelChange)="setReceived($event)" />
+          <div class="pos-quick">
+            @for (q of quickAmounts(); track q) {
+              <button type="button" (click)="setReceived(q)" [class.active]="amountReceived() === q">{{ money(q) }}</button>
+            }
+          </div>
+          <div class="pos-change" [class.missing]="missing() > 0">
+            <span>{{ missing() > 0 ? 'Falta' : 'Vuelto' }}</span>
+            <strong>{{ money(missing() > 0 ? missing() : change()) }}</strong>
+          </div>
+        </div>
+      } @else {
+        <div class="pos-section">
+          <label class="pos-section-label" for="pos-ref">N° de operación / voucher</label>
+          <input id="pos-ref" class="w-100 p-inputtext" [(ngModel)]="transactionReference" maxlength="100"
+                 placeholder="Opcional" />
+        </div>
+      }
+
+      <!-- Cliente (opcional) -->
+      <div class="pos-section">
+        @if (!showCustomer()) {
+          <button type="button" class="link-button" (click)="showCustomer.set(true)">
+            <lucide-angular [img]="UserIcon" size="14"></lucide-angular> Agregar datos del cliente (opcional)
+          </button>
+        } @else {
+          <span class="pos-section-label">Cliente</span>
+          <div class="form-grid two">
+            <input class="p-inputtext w-100" [(ngModel)]="customerName" placeholder="Nombre" maxlength="100" aria-label="Nombre del cliente" />
+            <input class="p-inputtext w-100" [(ngModel)]="customerRut" placeholder="RUT (opcional)" maxlength="12" aria-label="RUT del cliente" />
+          </div>
+        }
+      </div>
+
+      @if (error()) {
+        <div class="alert alert-danger mb-0">
+          <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+          <span>{{ error() }}</span>
+        </div>
+      }
+
+      <button type="button" class="pos-charge" [disabled]="!canCharge()" (click)="charge()">
+        @if (submitting()) {
+          <span class="spinner-border spinner-border-sm"></span> Procesando…
+        } @else {
+          Cobrar {{ money(roundedTotal()) }}
+        }
+      </button>
+    }
+  </aside>
+</div>

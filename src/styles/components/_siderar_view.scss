@@ -1,89 +1,90 @@
-// En tu styles.scss (archivo global)
-.sidebar-custom {
+// =============================================
+// PANEL LATERAL (app-sidebar-view) - formularios en drawer
+// =============================================
 
-  
-  .p-sidebar{
-    border-radius: 12px;
+.sidebar-custom {
+  .p-sidebar {
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
-  
+
   .p-sidebar-right {
     top: 12px !important;
     right: 12px !important;
     height: calc(100vh - 24px) !important;
   }
-  
-  // Para sidebar top
+
   .p-sidebar-top {
     top: 12px !important;
     left: 12px !important;
     right: 12px !important;
     width: calc(100vw - 24px) !important;
   }
-  
-  // Para sidebar left
+
   .p-sidebar-left {
     top: 12px !important;
     left: 12px !important;
     height: calc(100vh - 24px) !important;
   }
-  
-  // Para sidebar bottom
+
   .p-sidebar-bottom {
     bottom: 12px !important;
     left: 12px !important;
     right: 12px !important;
     width: calc(100vw - 24px) !important;
   }
-  // Contenido interno
-  .p-sidebar-content {
-    padding: 24px;
-  }
-  
-  // Header personalizado
+
   .p-sidebar-header {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid rgb(78 78 78 / 22%);
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--app-border);
+    background: #fff;
   }
-  
+
+  .p-sidebar-content {
+    flex: 1;
+    padding: 24px;
+    background: #fff;
+  }
+
   .sidebar-header-title {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 1.125rem;
     font-weight: 600;
-    color: black;
+    letter-spacing: -0.01em;
+    color: var(--app-text-strong);
   }
-  
+
   .sidebar-content {
     flex: 1;
   }
-  .p-sidebar .p-sidebar-footer{
+
+  .p-sidebar .p-sidebar-footer {
     padding: 0 !important;
+    border-top: 0;
   }
-    .sidebar-footer-default {
+
+  .sidebar-footer-default {
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
-    padding: 1rem;
-    border-top: 1px solid rgb(78 78 78 / 22%);
+    padding: 14px 24px;
+    border-top: 1px solid var(--app-border);
+    background: var(--app-hover);
   }
 }
 
-// Tamaños predefinidos - FUERA de .sidebar-custom para que se apliquen globalmente
-.sidebar-small {
-  width: 320px !important;
-}
-
-.sidebar-medium {
-  width: 500px !important;
-}
-
-.sidebar-large {
-  width: 700px !important;
-}
+// Tamaños predefinidos
+.sidebar-small { width: 380px !important; }
+.sidebar-medium { width: 520px !important; }
+.sidebar-large { width: 760px !important; }
 
 .sidebar-full {
-  width: 80vw !important;
-  height: 98vh !important;
+  width: min(1100px, calc(100vw - 24px)) !important;
 }
 
 .sidebar-top,
@@ -91,20 +92,11 @@
   height: 50vh !important;
 }
 
-// Aplicar márgenes específicos cuando se combina con sidebar-custom
-.sidebar-custom.sidebar-small {
-  margin: 15px !important;
-}
-
-.sidebar-custom.sidebar-medium {
-  margin: 20px !important;
-}
-
-.sidebar-custom.sidebar-large {
-  margin: 25px !important;
-}
-
-.sidebar-custom.sidebar-full {
-  margin: 10px !important;
-  border-radius: 8px !important;
+@media (max-width: 768px) {
+  .sidebar-small,
+  .sidebar-medium,
+  .sidebar-large,
+  .sidebar-full {
+    width: calc(100vw - 24px) !important;
+  }
 }

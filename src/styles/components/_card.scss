@@ -1,5 +1,4 @@
-.p-card{
-    box-shadow: none !important;
-    border-radius: 12px !important;
-    border: 1px solid #47494926 !important;
+// Ajustes de p-card: ver styles/components/_primeng-overrides.scss
+.p-card {
+  box-shadow: var(--box-shadow-xs);
 }

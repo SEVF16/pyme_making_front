@@ -1,0 +1,230 @@
+// =============================================
+// OVERRIDES DE PRIMENG (tema aura-light-indigo)
+// Ajustes finos para que PrimeNG siga el design system
+// =============================================
+
+// ---------- Botones ----------
+.p-button {
+  font-family: var(--font-family);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  min-height: 40px;
+  gap: 0.25rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-visible {
+    box-shadow: var(--focus-ring);
+    outline: none;
+  }
+
+  &.p-button-sm {
+    min-height: 34px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.75rem;
+    border-radius: 8px;
+  }
+
+  &.p-button-lg {
+    min-height: 46px;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.9rem;
+  }
+
+  // Secondary: botón blanco con borde (más legible que el gris sólido)
+  &.p-button-secondary:not(.p-button-text):not(.p-button-outlined) {
+    background: #fff;
+    border: 1px solid var(--app-border-strong);
+    color: var(--app-text);
+
+    &:enabled:hover {
+      background: var(--app-hover);
+      border-color: var(--app-text-subtle);
+      color: var(--app-text-strong);
+    }
+  }
+
+  &.p-button-text:enabled:hover {
+    background: var(--app-neutral-soft);
+  }
+}
+
+// ---------- Sidebar (paneles laterales) ----------
+.p-sidebar {
+  border: 0;
+  box-shadow: var(--box-shadow-xl);
+
+  .p-sidebar-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  .p-sidebar-content {
+    padding: 24px;
+  }
+
+  .p-sidebar-footer {
+    border-top: 1px solid var(--app-border);
+  }
+
+  .p-sidebar-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+
+    &:hover { background: var(--app-neutral-soft); }
+  }
+}
+
+.p-sidebar-mask.p-component-overlay {
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(2px);
+}
+
+// ---------- Diálogos ----------
+.p-dialog {
+  border-radius: 16px;
+  box-shadow: var(--box-shadow-xl);
+  overflow: hidden;
+
+  .p-dialog-header {
+    padding: 20px 24px 12px;
+
+    .p-dialog-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--app-text-strong);
+    }
+  }
+
+  .p-dialog-content { padding: 8px 24px 20px; }
+  .p-dialog-footer { padding: 14px 24px; border-top: 1px solid var(--app-border); }
+}
+
+// ---------- Overlays: dropdown / autocomplete ----------
+.p-dropdown-panel,
+.p-multiselect-panel,
+.p-autocomplete-panel {
+  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  box-shadow: var(--box-shadow-lg);
+
+  .p-dropdown-items,
+  .p-multiselect-items,
+  .p-autocomplete-items {
+    padding: 6px;
+
+    .p-dropdown-item,
+    .p-multiselect-item,
+    .p-autocomplete-item {
+      border-radius: 8px;
+      font-size: 0.875rem;
+      padding: 0.55rem 0.75rem;
+      margin: 1px 0;
+    }
+  }
+
+  .p-dropdown-header {
+    padding: 8px;
+    border-bottom: 1px solid var(--app-border);
+  }
+}
+
+// ---------- Toast ----------
+.p-toast {
+  .p-toast-message {
+    border-radius: 12px;
+    border-width: 0 0 0 4px;
+    box-shadow: var(--box-shadow-lg);
+    backdrop-filter: blur(8px);
+
+    .p-toast-message-content {
+      padding: 14px 16px;
+      gap: 10px;
+    }
+
+    .p-toast-summary { font-weight: 600; font-size: 0.875rem; }
+    .p-toast-detail { font-size: 0.8125rem; margin-top: 2px; }
+  }
+}
+
+// ---------- Tooltip ----------
+.p-tooltip .p-tooltip-text {
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--app-text-strong);
+}
+
+// ---------- Card ----------
+.p-card {
+  border-radius: 14px;
+  border: 1px solid var(--app-border);
+  box-shadow: var(--box-shadow-xs);
+
+  .p-card-title { font-size: 1.05rem; font-weight: 600; }
+  .p-card-subtitle { color: var(--app-text-muted); }
+}
+
+// ---------- Tabs ----------
+.p-tabview {
+  .p-tabview-nav {
+    border-bottom: 1px solid var(--app-border);
+    background: transparent;
+
+    li .p-tabview-nav-link {
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 12px 16px;
+      background: transparent;
+    }
+  }
+
+  .p-tabview-panels {
+    padding: 20px 0 0;
+    background: transparent;
+  }
+}
+
+// ---------- Paginator (fuera de la tabla custom) ----------
+.p-paginator {
+  font-size: 0.8125rem;
+
+  .p-paginator-page,
+  .p-paginator-next,
+  .p-paginator-prev,
+  .p-paginator-first,
+  .p-paginator-last {
+    border-radius: 8px;
+    min-width: 34px;
+    height: 34px;
+  }
+}
+
+// ---------- Tag ----------
+.p-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+}
+
+// ---------- Inputs especiales ----------
+.p-inputswitch.p-inputswitch-checked .p-inputswitch-slider {
+  background: var(--primary-500);
+}
+
+.p-checkbox .p-checkbox-box {
+  border-radius: 6px;
+}
+
+.p-calendar {
+  width: 100%;
+}
+
+.p-datepicker {
+  border-radius: 12px;
+  box-shadow: var(--box-shadow-lg);
+}

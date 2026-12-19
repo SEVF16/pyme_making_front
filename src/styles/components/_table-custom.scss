@@ -1,427 +1,280 @@
-// src/styles.scss - DataTable con altura fija y scroll - OPTIMIZADO
+// =============================================
+// DATA TABLE (app-custom-data-table)
+// Encabezado fijo, scroll interno y paginador compacto
+// =============================================
 
-// ===========================
-// VARIABLES CENTRALIZADAS
-// ===========================
-$table-border-color: #dee2e6;
-$table-border-radius: 12px;
-$table-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-$table-header-bg: #f8f9fa;
-$table-text-color: #495057;
-$table-secondary-color: #6b7280;
-$table-zebra-bg: #f8f9fa;
-$table-hover-bg: #e3f2fd;
-$table-cell-height: 48px;
-$table-cell-padding: 0 12px;
-$transition-base: all 0.2s ease;
+$table-border: var(--app-border);
+$table-header-bg: #f8fafc;
+$table-hover-bg: #f5f7ff;
+$transition-base: all 0.15s ease;
 
-// Alturas responsivas
-$heights: (
-  'mobile-small': 300px,
-  'mobile-large': 350px,
-  'tablet': 450px,
-  'desktop-small': 450px,
-  'desktop-large': 543px,
-  'default': 500px
-);
-
-// ===========================
-// MIXINS REUTILIZABLES
-// ===========================
-@mixin flex-center {
-  display: flex !important;
-  align-items: center !important;
-  
-}
-
-@mixin table-cell-base {
-  padding: $table-cell-padding;
-  vertical-align: middle;
-  height: $table-cell-height;
-}
-
-@mixin button-icon-base {
-  border: none;
-  background: transparent;
-  padding: 6px;
-  height: 28px;
-  width: 28px;
-  min-width: 28px;
-  border-radius: 50%;
-  transition: $transition-base;
-  
-  svg, lucide-angular svg {
-    color: #9ca3af;
-    transition: color 0.2s ease;
-  }
-}
-
-@mixin scrollbar-custom {
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-  
-  &::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 3px;
-  }
-  
-  &::-webkit-scrollbar-thumb {
-    background: #c1c1c1;
-    border-radius: 3px;
-    
-    &:hover {
-      background: #a8a8a8;
-    }
-  }
-}
-
-// ===========================
-// ESTILOS PRINCIPALES
-// ===========================
 .custom-datatable-wrapper {
-  
+  background: var(--app-card);
+  border: 1px solid $table-border;
+  border-radius: 14px;
+  box-shadow: var(--box-shadow-xs);
+  overflow: hidden;
+
   .p-datatable {
-    border: 1px solid $table-border-color !important;
-    border-radius: $table-border-radius !important;
-    overflow: hidden !important;
+    display: flex;
+    flex-direction: column;
+    max-height: max(360px, calc(100vh - 280px));
+    border: 0;
 
-    height: map-get($heights, 'default') !important;
-    display: flex !important;
-    flex-direction: column !important;
-
-    // ===========================
-    // HEADER FIJO (NO SCROLL)
-    // ===========================
-    .p-datatable-header-box,
-    .p-datatable-thead {
-      flex-shrink: 0 !important;
-      position: relative !important;
-      z-index: 10 !important;
-    }
-
+    // ---------- Encabezado ----------
     .p-datatable-thead > tr > th {
-      @include table-cell-base;
-      border-bottom: 2px solid $table-border-color !important;
-      background: $table-header-bg !important;
-      font-weight: 600 !important;
-      text-align: start !important;
-      color: $table-text-color !important;
-      position: sticky !important;
-      top: 0 !important;
-      z-index: 10 !important;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      height: 44px;
+      padding: 0 16px;
+      background: $table-header-bg;
+      border: 0;
+      border-bottom: 1px solid $table-border;
+      color: var(--app-text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      text-align: start;
     }
 
-    // ===========================
-    // ÁREA SCROLLEABLE DEL CONTENIDO
-    // ===========================
+    // ---------- Área con scroll ----------
     .p-datatable-wrapper {
-      flex: 1 !important;
-      overflow-y: auto !important;
-      overflow-x: hidden !important;
-      @include scrollbar-custom;
+      flex: 1;
+      overflow: auto;
     }
 
-    // ===========================
-    // FILAS DEL CUERPO
-    // ===========================
+    // ---------- Filas ----------
     .p-datatable-tbody > tr {
-      
+      background: #fff;
+      transition: background-color 0.12s ease;
+
       > td {
-        @include table-cell-base;
-        border-bottom: 1px solid #e9ecef !important;
+        height: 56px;
+        padding: 0 16px;
+        border: 0;
+        border-bottom: 1px solid #eef1f6;
+        color: var(--app-text);
+        font-size: 0.8125rem;
+        vertical-align: middle;
       }
 
-      &:nth-child(even) {
-        background-color: $table-zebra-bg !important;
-      }
+      &:last-child > td { border-bottom: 0; }
 
-      &:hover {
-        background-color: $table-hover-bg !important;
-        transition: background-color 0.2s ease !important;
-      }
+      &:nth-child(even) { background: #fff; }
+
+      &:hover { background: $table-hover-bg; }
     }
 
-    // ===========================
-    // BOTONES DE ACCIÓN
-    // ===========================
-    .p-button {
-      @include button-icon-base;
+    &.p-datatable-striped .p-datatable-tbody > tr.p-row-odd {
+      background: #fff;
+    }
+
+    // ---------- Botones de acción por fila ----------
+    .p-datatable-tbody .p-button {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      min-height: 32px;
+      padding: 0;
+      border: 0 !important;
+      border-radius: 8px;
+      background: transparent !important;
+      box-shadow: none;
+      color: var(--app-text-muted);
+      transition: $transition-base;
+
+      svg { color: currentColor; }
+
+      .p-button-label { display: none; }
+      .p-button-icon { margin: 0; }
 
       &:hover:not(:disabled) {
-       
-  
-        
-        // Colores específicos por tipo de botón
-        &.p-button-primary svg { color: #3b82f6 !important; }
-        &.p-button-secondary svg { color: #6b7280 !important; }
-        &.p-button-danger svg { color: #ef4444 !important; }
-        &.p-button-success svg { color: #10b981 !important; }
-        &.p-button-warning svg { color: #f59e0b !important; }
-        &.p-button-info svg { color: #06b6d4 !important; }
+        background: var(--app-neutral-soft) !important;
+        color: var(--app-text-strong);
       }
 
-      &:focus,
-      &:active {
-        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2) !important;
-        outline: none !important;
-      }
+      &:focus-visible { box-shadow: var(--focus-ring); }
 
       &:disabled {
-        opacity: 0.4 !important;
-        cursor: not-allowed !important;
-        
-        svg {
-          color: #d1d5db !important;
-        }
-        
-        &:hover {
-          background: transparent !important;
-          transform: none !important;
-        }
+        opacity: 0.35;
+        cursor: not-allowed;
       }
+    }
 
-      // Limpieza de estilos no deseados
-      &.p-button-outlined {
-        border: none !important;
-        background: transparent !important;
-      }
+    // Variantes de color por acción (se aplican desde el componente)
+    .row-action-danger .p-button:hover:not(:disabled) {
+      background: var(--app-danger-soft) !important;
+      color: var(--app-danger-strong);
+    }
 
-      .p-button-label {
-        display: none !important;
-      }
+    .row-action-primary .p-button:hover:not(:disabled),
+    .row-action-info .p-button:hover:not(:disabled) {
+      background: var(--primary-50) !important;
+      color: var(--primary-600);
+    }
 
-      .p-button-icon {
-        margin: 0 !important;
-      }
+    .row-action-success .p-button:hover:not(:disabled) {
+      background: var(--app-success-soft) !important;
+      color: var(--app-success-strong);
+    }
+
+    .row-action-warning .p-button:hover:not(:disabled) {
+      background: var(--app-warning-soft) !important;
+      color: var(--app-warning-strong);
     }
   }
 
-  // ===========================
-  // ALINEACIÓN DE ACCIONES
-  // ===========================
   .d-flex {
-    @include flex-center;
-    gap: 4px !important;
+    display: flex;
+    align-items: center;
+    gap: 2px;
   }
 
-  // ===========================
-  // 🔥 PAGINADOR FIJO (PARTE INFERIOR)
-  // Estos estilos se aplican al componente p-paginator de PrimeNG
-  // que se renderiza automáticamente en la parte inferior de la tabla
-  // ===========================
-.p-paginator {
-    background: $table-header-bg !important;
-    border: none !important;
-    border-top: 1px solid $table-border-color !important;
-    @include flex-center;
-    gap: 12px !important;
-    padding: 0 !important;
-    flex-shrink: 0 !important;
-    position: relative !important;
-    z-index: 10 !important;
+  // ---------- Paginador ----------
+  .p-paginator {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    height: 52px;
+    padding: 0 12px;
+    background: #fff;
+    border: 0;
+    border-top: 1px solid $table-border;
+    border-radius: 0;
 
-    // 🔥 OCULTAR COMPLETAMENTE LOS NÚMEROS DE PÁGINA
-    .p-paginator-pages {
-      display: none !important;
-    }
-
-    // 🔥 OCULTAR BOTONES DE PRIMERA Y ÚLTIMA PÁGINA
+    .p-paginator-pages,
     .p-paginator-first,
-    .p-paginator-last {
-      display: none !important;
-    }
-
-    // 🔥 OCULTAR OPCIONES DE FILAS POR PÁGINA
+    .p-paginator-last,
     .p-paginator-rpp-options {
-      display: none !important;
+      display: none;
     }
 
-    // 🔥 MOSTRAR Y ESTILIZAR EL TEXTO DE ELEMENTOS ACTUALES
     .p-paginator-current {
-     
-      font-size: 14px !important;
-      color: $table-text-color !important;
-      font-weight: 500 !important;
-      margin: 0 !important;
-      order: 2 !important; // Colocar en el centro
+      order: 1;
+      margin: 0 8px 0 0;
+      height: auto;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--app-text-muted);
+      background: transparent;
     }
 
-    // 🔥 BOTONES DE NAVEGACIÓN ANTERIOR/SIGUIENTE (<, >)
-    .p-paginator-prev {
-      background: transparent !important;
-      border: none !important;
-      color: $table-secondary-color !important;
-      padding: 8px !important;
-      margin: 0 !important;
-      height: 40px !important;
-      width: 40px !important;
-      @include flex-center;
-      border-radius: 50% !important;
-      transition: $transition-base !important;
-      font-size: 14px !important;
-      order: 1 !important; // Colocar a la izquierda
-
-      &:hover:not(.p-disabled) {
-        background-color: #ffffff !important;
-        color: #374151 !important;
-        transform: scale(1.05) !important;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
-      }
-
-      &.p-disabled {
-        color: #d1d5db !important;
-        cursor: not-allowed !important;
-        opacity: 0.4 !important;
-      }
-    }
-
+    .p-paginator-prev,
     .p-paginator-next {
-      background: transparent !important;
-      border: none !important;
-      color: $table-secondary-color !important;
-      padding: 8px !important;
-      margin: 0 !important;
-      height: 40px !important;
-      width: 40px !important;
-      @include flex-center;
-      border-radius: 50% !important;
-      transition: $transition-base !important;
-      font-size: 14px !important;
-      order: 3 !important; // Colocar a la derecha
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      margin: 0;
+      border: 1px solid $table-border;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--app-text);
+      transition: $transition-base;
 
       &:hover:not(.p-disabled) {
-        background-color: #ffffff !important;
-        color: #374151 !important;
-        transform: scale(1.05) !important;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+        background: var(--app-hover);
+        border-color: var(--app-border-strong);
+        color: var(--app-text-strong);
       }
 
       &.p-disabled {
-        color: #d1d5db !important;
-        cursor: not-allowed !important;
-        opacity: 0.4 !important;
+        opacity: 0.45;
+        cursor: not-allowed;
       }
     }
 
-    // 🔥 ORGANIZAR EL LAYOUT: [<] [1-25 de 150 elementos] [>]
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    flex-wrap: nowrap !important;
+    .p-paginator-prev { order: 2; }
+    .p-paginator-next { order: 3; }
+  }
 
-    // 🔥 RESPONSIVE: En móviles apilar verticalmente
-    @media (max-width: 576px) {
-      flex-direction: column !important;
-      gap: 8px !important;
-      padding: 10px !important;
+  // ---------- Empty state ----------
+  .p-datatable-emptymessage > td {
+    height: auto !important;
+    border-bottom: 0 !important;
+  }
 
-      .p-paginator-current {
-        order: 1 !important;
-        font-size: 12px !important;
-        margin-bottom: 4px !important;
-      }
+  .table-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 48px 16px;
+    text-align: center;
 
-      .p-paginator-prev {
-        order: 2 !important;
-      }
-
-      .p-paginator-next {
-        order: 3 !important;
-      }
-
-      // Contenedor para los botones en móvil
-      .p-paginator-prev,
-      .p-paginator-next {
-        height: 36px !important;
-        width: 36px !important;
-      }
+    .table-empty-icon {
+      width: 52px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 6px;
+      border-radius: 14px;
+      background: var(--app-neutral-soft);
+      color: var(--app-text-subtle);
     }
+
+    strong {
+      color: var(--app-text-strong);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    span {
+      color: var(--app-text-muted);
+      font-size: 0.8125rem;
+    }
+  }
+
+  // Celda "nombre + subtítulo"
+  .name-with-subtitle {
+    .fw-semibold { color: var(--app-text-strong) !important; font-weight: 600; }
+    small { color: var(--app-text-muted); font-size: 0.75rem; }
   }
 }
 
-// ===========================
-// CLASES DE VARIANTES DE ALTURA
-// ===========================
+// ---------- Variantes de altura ----------
 @each $variant, $height in (
   'table-small': 300px,
   'table-medium': 400px,
   'table-large': 600px,
   'table-xl': 700px
 ) {
-  .custom-datatable-wrapper.#{$variant} {
-    .p-datatable {
-      height: $height !important;
-    }
+  .custom-datatable-wrapper.#{$variant} .p-datatable {
+    max-height: $height;
   }
 }
 
-// Altura automática basada en viewport
-.custom-datatable-wrapper.table-viewport {
-  .p-datatable {
-    height: calc(100vh - 200px) !important;
-  }
+.custom-datatable-wrapper.table-viewport .p-datatable {
+  max-height: calc(100vh - 200px);
 }
 
-// ===========================
-// RESPONSIVE DESIGN
-// ===========================
-@media (max-width: 480px) {
+// ---------- Responsive ----------
+@media (max-width: 768px) {
   .custom-datatable-wrapper .p-datatable {
-    height: map-get($heights, 'mobile-small') !important;
-  }
-}
-
-@media (min-width: 481px) and (max-width: 768px) {
-  .custom-datatable-wrapper .p-datatable {
-    height: map-get($heights, 'mobile-large') !important;
-    
     .p-datatable-tbody > tr > td,
     .p-datatable-thead > tr > th {
-      padding: 8px !important;
-      font-size: 12px !important;
-      height: 44px !important;
+      padding: 0 10px;
+      font-size: 0.75rem;
     }
 
-    .p-button {
-      padding: 4px 6px !important;
-    }
+    .p-datatable-tbody > tr > td { height: 48px; }
   }
 }
 
-@media (min-width: 769px) and (max-width: 1024px) {
-  .custom-datatable-wrapper .p-datatable {
-    height: map-get($heights, 'tablet') !important;
-  }
+// ---------- Utilidades ----------
+.scrollable-table .p-datatable-wrapper {
+  max-height: 400px;
+  overflow-y: auto;
 }
 
-@media (min-width: 1025px) and (max-width: 1440px) {
-  .custom-datatable-wrapper .p-datatable {
-    height: map-get($heights, 'desktop-small') !important;
-  }
-}
-
-@media (min-width: 1441px) {
-  .custom-datatable-wrapper .p-datatable {
-    height: map-get($heights, 'desktop-large') !important;
-  }
-}
-
-// ===========================
-// CLASES UTILITARIAS
-// ===========================
-.scrollable-table {
-  .p-datatable-wrapper {
-    max-height: 400px !important;
-    overflow-y: auto !important;
-  }
-}
-
-.fixed-header-table {
-  .p-datatable-thead th {
-    position: sticky !important;
-    top: 0 !important;
-    z-index: 10 !important;
-    background: $table-header-bg !important;
-  }
+.fixed-header-table .p-datatable-thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: $table-header-bg;
 }

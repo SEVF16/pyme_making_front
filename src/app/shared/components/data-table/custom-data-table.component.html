@@ -46,6 +46,7 @@
               <div class="d-flex gap-1 justify-content-center">
                 @for (action of getVisibleActions(col.actions, rowData); track action.label) {
                   <p-button
+                    [class]="'row-action-' + (action.severity || 'secondary')"
                     [outlined]="true"
                     size="small"
                     [disabled]="isActionDisabled(action, rowData)"
@@ -93,10 +94,13 @@
     <!-- Empty State -->
     <ng-template pTemplate="emptymessage">
       <tr>
-        <td [attr.colspan]="visibleColumns().length" class="text-center py-4">
-          <div class="empty-state">
-            <h6 class="text-muted mb-2">{{ config.emptyMessage || 'No se encontraron datos' }}</h6>
-            <p class="text-muted small mb-0">No hay registros para mostrar</p>
+        <td [attr.colspan]="visibleColumns().length">
+          <div class="table-empty">
+            <span class="table-empty-icon">
+              <lucide-angular [img]="InboxIcon" size="24"></lucide-angular>
+            </span>
+            <strong>{{ config.emptyMessage || 'No se encontraron datos' }}</strong>
+            <span>Cuando agregues registros aparecerán aquí.</span>
           </div>
         </td>
       </tr>

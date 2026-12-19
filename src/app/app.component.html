@@ -1,31 +1,39 @@
 @if (!isAuthenticated && isLoginPage) {
-  <!-- Solo mostrar el router outlet para login cuando no está autenticado Y está en página de login -->
+  <!-- Pantalla pública (login) -->
   <p-toast></p-toast>
   <router-outlet></router-outlet>
 } @else if (isAuthenticated && !isLoginPage && !isPucharsePage) {
-  <!-- Layout normal con header y sidebar cuando está autenticado Y NO está en página de login Y NO en pucharse -->
+  <!-- Layout principal (la pantalla de compra se muestra sin header ni sidebar) -->
   <div class="layout-wrapper">
-    <!-- Header Component -->
-    <app-header (toggleSidebar)="onToggleSidebar()"></app-header>
-    
-    <!-- Sidebar Component -->
-    <app-sidebar [isExpanded]="sidebarExpanded"></app-sidebar>
-    
-    <!-- Contenido principal -->
-    <div class="layout-main" [class.sidebar-expanded]="sidebarExpanded">
+    <app-sidebar
+      [isExpanded]="sidebarExpanded"
+      [isMobile]="isMobile"
+      (expandRequest)="expandSidebar()"
+      (toggleRequest)="onToggleSidebar()"
+      (navigated)="onSidebarNavigate()">
+    </app-sidebar>
+
+    @if (isMobile && sidebarExpanded) {
+      <div class="layout-backdrop" (click)="collapseSidebar()" aria-hidden="true"></div>
+    }
+
+    <app-header [sidebarExpanded]="sidebarExpanded && !isMobile" (toggleSidebar)="onToggleSidebar()"></app-header>
+
+    <main class="layout-main" [class.sidebar-expanded]="sidebarExpanded && !isMobile">
       <div class="layout-content">
         <p-toast></p-toast>
         <router-outlet></router-outlet>
       </div>
-    </div>
+    </main>
   </div>
 } @else if (isAuthenticated && isPucharsePage) {
   <!-- Solo contenido sin header/sidebar para pucharse -->
   <p-toast></p-toast>
   <router-outlet></router-outlet>
 } @else {
-  <!-- Estado de carga o transición -->
-  <div class="loading-container">
-    <p>Verificando autenticación...</p>
+  <!-- Transición (verificando sesión / redirigiendo) -->
+  <div class="app-loading">
+    <span class="app-loading-mark"></span>
+    <span>Cargando…</span>
   </div>
 }

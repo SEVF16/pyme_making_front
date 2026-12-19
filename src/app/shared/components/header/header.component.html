@@ -1,34 +1,73 @@
-    <div class="layout-topbar">
-      <div class="topbar-left">
-        <button
-          pButton
-          type="button"
-          class="p-button-text p-button-rounded p-button-plain"
-          (click)="onToggleSidebar()">
-          <lucide-angular [img]="MenuIcon" size="20"></lucide-angular>
-        </button>
-        
-        <div class="layout-topbar-logo">
-          <span>Mi Aplicación</span>
+<header class="layout-topbar" [class.sidebar-expanded]="sidebarExpanded">
+  <div class="topbar-left">
+    <button type="button" class="topbar-icon-btn" (click)="onToggleSidebar()" aria-label="Mostrar u ocultar menú">
+      <lucide-angular [img]="MenuIcon" size="20"></lucide-angular>
+    </button>
+
+    <nav class="topbar-breadcrumb" aria-label="Ruta de navegación">
+      @for (crumb of crumbs; track $index; let last = $last) {
+        @if (last) {
+          <span class="crumb-current" aria-current="page">{{ crumb.label }}</span>
+        } @else {
+          <span class="crumb">{{ crumb.label }}</span>
+          <span class="crumb-sep"><lucide-angular [img]="ChevronRightIcon" size="14"></lucide-angular></span>
+        }
+      }
+    </nav>
+  </div>
+
+  <div class="topbar-right">
+    @if (companyName) {
+      <span class="topbar-company">
+        <lucide-angular [img]="CompanyIcon" size="14"></lucide-angular>
+        {{ companyName }}
+      </span>
+    }
+
+    <button type="button" class="topbar-icon-btn" routerLink="/inventory"
+            [pTooltip]="stockAlerts ? stockAlerts + ' producto(s) sin stock' : 'Sin alertas de inventario'"
+            tooltipPosition="bottom" aria-label="Alertas de inventario">
+      <lucide-angular [img]="BellIcon" size="19"></lucide-angular>
+      @if (stockAlerts) {
+        <span class="dot">{{ stockAlerts > 9 ? '9+' : stockAlerts }}</span>
+      }
+    </button>
+
+    <div class="user-menu">
+      <button type="button" class="user-trigger" [class.open]="menuOpen" (click)="toggleMenu($event)"
+              [attr.aria-expanded]="menuOpen" aria-haspopup="menu">
+        <span class="user-avatar">{{ initials }}</span>
+        <span class="user-info">
+          <span class="user-name">{{ displayName }}</span>
+          <span class="user-role">{{ roleLabel }}</span>
+        </span>
+        <lucide-angular [img]="ChevronDownIcon" size="16" class="text-muted"></lucide-angular>
+      </button>
+
+      @if (menuOpen) {
+        <div class="user-dropdown" role="menu">
+          <div class="user-dropdown-header">
+            <span class="user-avatar lg">{{ initials }}</span>
+            <div class="min-w-0">
+              <div class="name">{{ displayName }}</div>
+              <div class="email">{{ user?.email }}</div>
+            </div>
+          </div>
+
+          <button type="button" class="user-dropdown-item" role="menuitem" (click)="goTo('/users')">
+            <lucide-angular [img]="UserIcon" size="16"></lucide-angular> Usuarios
+          </button>
+          <button type="button" class="user-dropdown-item" role="menuitem" (click)="goTo('/config')">
+            <lucide-angular [img]="SettingsIcon" size="16"></lucide-angular> Configuración
+          </button>
+
+          <div class="user-dropdown-divider"></div>
+
+          <button type="button" class="user-dropdown-item danger" role="menuitem" (click)="logout()">
+            <lucide-angular [img]="LogOutIcon" size="16"></lucide-angular> Cerrar sesión
+          </button>
         </div>
-      </div>
-
-      <div class="topbar-right">
-        <!-- Notificaciones -->
-        <button
-          pButton
-          type="button"
-          class="p-button-text p-button-rounded p-button-plain"
-          pBadge="3"
-          badgeClass="p-badge-danger">
-          <lucide-angular [img]="BellIcon" size="20"></lucide-angular>
-        </button>
-
-        <!-- Menú de usuario -->
-        <p-menubar [model]="navbarItems" styleClass="topbar-menu">
-          <ng-template pTemplate="start">
-            <div class="user-avatar-placeholder"></div>
-          </ng-template>
-        </p-menubar>
-      </div>
+      }
     </div>
+  </div>
+</header>

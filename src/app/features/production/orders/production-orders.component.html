@@ -1,0 +1,201 @@
+<p-toast></p-toast>
+
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="FactoryIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Órdenes de producción</h1>
+      <p class="page-subtitle">Planifica, confirma y ejecuta la fabricación de tus productos.</p>
+    </div>
+  </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nueva orden', icon: PlusIcon, variant: 'primary' }" (buttonClick)="create()"></app-button-lib>
+  </div>
+</header>
+
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">En borrador</span></div>
+    <span class="kpi-value num">{{ stats().draft }}</span>
+    <span class="kpi-meta">Por confirmar</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Listas para producir</span></div>
+    <span class="kpi-value num">{{ stats().ready }}</span>
+    <span class="kpi-meta">Confirmadas o en proceso</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Finalizadas</span></div>
+    <span class="kpi-value num">{{ stats().finished }}</span>
+    <span class="kpi-meta">Producción ingresada al inventario</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Costo producido</span></div>
+    <span class="kpi-value num">{{ formatCurrency(stats().producedCost) }}</span>
+    <span class="kpi-meta">Costo real de órdenes finalizadas</span>
+  </article>
+</section>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <label class="search-box mb-0">
+      <span class="search-icon"><lucide-angular [img]="SearchIcon" size="16"></lucide-angular></span>
+      <input type="search" placeholder="Buscar por código, producto, receta o bodega" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar órdenes" />
+    </label>
+  </div>
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of statusFilters; track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="status.set(f.value)">{{ f.label }}</button>
+      }
+    </div>
+    <button type="button" class="icon-btn" pTooltip="Actualizar" tooltipPosition="top" (click)="load()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16" [class.spin]="loading()"></lucide-angular>
+    </button>
+  </div>
+</div>
+
+<div class="surface-card">
+  @if (loading() && !orders().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudieron cargar las órdenes</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Reintentar', variant: 'primary', icon: RefreshIcon }" (buttonClick)="load()"></app-button-lib>
+      </div>
+    </div>
+  } @else if (!orders().length) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="FactoryIcon" size="24"></lucide-angular></span>
+      <h3>Aún no hay órdenes de producción</h3>
+      <p>Crea una orden a partir de una receta activa para fabricar productos y llevar su costo real.</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Nueva orden', icon: PlusIcon, variant: 'primary' }" (buttonClick)="create()"></app-button-lib>
+      </div>
+    </div>
+  } @else if (!filtered().length) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="SearchIcon" size="24"></lucide-angular></span>
+      <h3>Sin resultados</h3>
+      <p>Ninguna orden coincide con la búsqueda o el filtro seleccionado.</p>
+    </div>
+  } @else {
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Orden</th>
+            <th>Producto</th>
+            <th>Bodega</th>
+            <th class="text-end">Lotes</th>
+            <th class="text-end">Unidades</th>
+            <th>Programada</th>
+            <th class="text-end">Costo</th>
+            <th>Estado</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of filtered(); track o.id) {
+            <tr class="row-link" (click)="view(o)">
+              <td class="text-nowrap">
+                <div class="cell-title font-mono">{{ shortCode(o.id) }}</div>
+                <div class="cell-sub">Creada {{ formatDate(o.createdAt) }}</div>
+              </td>
+              <td>
+                <div>{{ o.product?.name || '—' }}</div>
+                <div class="cell-sub">{{ o.recipe?.name || 'Receta eliminada' }}</div>
+              </td>
+              <td class="text-nowrap">{{ o.warehouse?.name || '—' }}</td>
+              <td class="text-end num">{{ formatQty(o.quantity) }}</td>
+              <td class="text-end num">{{ units(o) !== null ? formatQty(units(o)) : '—' }}</td>
+              <td class="text-nowrap">{{ formatDate(o.scheduledDate) }}</td>
+              <td class="text-end num">
+                @if (o.status === 'finished') {
+                  {{ formatCurrency(o.actualCost) }}
+                  <div class="cell-sub">real</div>
+                } @else {
+                  {{ o.estimatedCost !== null ? formatCurrency(o.estimatedCost) : '—' }}
+                  <div class="cell-sub">estimado</div>
+                }
+              </td>
+              <td class="text-nowrap"><span class="badge with-dot" [ngClass]="statusBadge[o.status]">{{ statusLabels[o.status] }}</span></td>
+              <td class="text-end">
+                <div class="row-actions">
+                  @switch (nextAction(o)) {
+                    @case ('confirm') {
+                      <button type="button" class="btn btn-sm btn-outline-primary" (click)="ask('confirm', o, $event)" [disabled]="busyId() === o.id">
+                        <lucide-angular [img]="ConfirmIcon" size="14"></lucide-angular> Confirmar
+                      </button>
+                    }
+                    @case ('execute') {
+                      <button type="button" class="btn btn-sm btn-primary" (click)="ask('execute', o, $event)" [disabled]="busyId() === o.id">
+                        <lucide-angular [img]="FactoryIcon" size="14"></lucide-angular> Ejecutar
+                      </button>
+                    }
+                  }
+                  @if (can(o, 'cancel')) {
+                    <button type="button" class="icon-btn" pTooltip="Cancelar orden" tooltipPosition="top" (click)="ask('cancel', o, $event)" [disabled]="busyId() === o.id" aria-label="Cancelar orden">
+                      <lucide-angular [img]="CancelIcon" size="16"></lucide-angular>
+                    </button>
+                  }
+                  <button type="button" class="icon-btn" pTooltip="Ver detalle" tooltipPosition="top" (click)="view(o); $event.stopPropagation()" aria-label="Ver detalle">
+                    <lucide-angular [img]="EyeIcon" size="16"></lucide-angular>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (pendingAction(); as p) {
+  <div class="confirm-overlay" (click)="closeDialog()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      @switch (p.action) {
+        @case ('confirm') {
+          <span class="confirm-icon"><lucide-angular [img]="ConfirmIcon" size="20"></lucide-angular></span>
+          <h3>¿Confirmar la orden {{ shortCode(p.order.id) }}?</h3>
+          <p>Se validará que la bodega <strong>{{ p.order.warehouse?.name }}</strong> tenga stock suficiente de todos los insumos. Aún no se descuenta nada.</p>
+        }
+        @case ('start') {
+          <span class="confirm-icon"><lucide-angular [img]="PlayIcon" size="20"></lucide-angular></span>
+          <h3>¿Iniciar la producción?</h3>
+          <p>La orden pasará a «En proceso». El stock se descuenta recién al ejecutarla.</p>
+        }
+        @case ('execute') {
+          <span class="confirm-icon warning"><lucide-angular [img]="FactoryIcon" size="20"></lucide-angular></span>
+          <h3>¿Ejecutar la producción de {{ p.order.product?.name }}?</h3>
+          <p>Se descontarán los insumos de <strong>{{ p.order.warehouse?.name }}</strong>, ingresarán {{ units(p.order) !== null ? formatQty(units(p.order)) : '' }} unidades al inventario y se calculará el costo real. <strong>Esta acción no se puede deshacer.</strong></p>
+        }
+        @case ('cancel') {
+          <span class="confirm-icon warning"><lucide-angular [img]="CancelIcon" size="20"></lucide-angular></span>
+          <h3>¿Cancelar la orden {{ shortCode(p.order.id) }}?</h3>
+          <p>La orden no se podrá ejecutar. No se modifica el inventario.</p>
+          <textarea pInputTextarea rows="2" [(ngModel)]="cancelReason" placeholder="Motivo de la cancelación (opcional)" aria-label="Motivo de la cancelación"></textarea>
+        }
+      }
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary', disabled: !!busyId() }" (buttonClick)="closeDialog()"></app-button-lib>
+        <app-button-lib
+          [configuration]="{
+            text: p.action === 'confirm' ? 'Confirmar' : p.action === 'start' ? 'Iniciar' : p.action === 'execute' ? 'Ejecutar producción' : 'Cancelar orden',
+            variant: p.action === 'cancel' ? 'danger' : p.action === 'execute' ? 'warning' : 'primary',
+            loading: !!busyId(),
+            disabled: !!busyId()
+          }"
+          (buttonClick)="runAction()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}

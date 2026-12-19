@@ -1,0 +1,252 @@
+<p-toast></p-toast>
+
+<button type="button" class="back-link" (click)="back()">
+  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> Volver a órdenes
+</button>
+
+@if (loading() && !order()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 280px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 60%"></span>
+      </div>
+    </div>
+  </div>
+} @else if (error()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar la orden</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions d-flex gap-2">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="back()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Reintentar', variant: 'primary' }" (buttonClick)="load()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (order()) {
+  @if (order(); as o) {
+  <header class="page-header">
+    <div class="page-header-main">
+      <span class="page-header-icon"><lucide-angular [img]="FactoryIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title">Orden {{ shortCode(o.id) }}</h1>
+          <span class="badge with-dot badge-lg" [ngClass]="statusBadge[o.status]">{{ statusLabels[o.status] }}</span>
+        </div>
+        <p class="page-subtitle">
+          {{ formatQty(o.quantity) }} lote(s) de <strong>{{ o.product?.name || 'producto' }}</strong> · Receta
+          @if (o.recipe) {
+            <a [routerLink]="['/production/recipes', o.recipeId]">{{ o.recipe.name }}</a>
+          } @else { eliminada }
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      @if (can('cancel')) {
+        <app-button-lib [configuration]="{ text: 'Cancelar orden', icon: CancelIcon, variant: 'secondary', disabled: busy() }" (buttonClick)="ask('cancel')"></app-button-lib>
+      }
+      @if (can('start')) {
+        <app-button-lib [configuration]="{ text: 'Iniciar', icon: PlayIcon, variant: 'secondary', disabled: busy() }" (buttonClick)="ask('start')"></app-button-lib>
+      }
+      @if (can('confirm')) {
+        <app-button-lib [configuration]="{ text: 'Confirmar orden', icon: ConfirmIcon, variant: 'primary', disabled: busy() }" (buttonClick)="ask('confirm')"></app-button-lib>
+      }
+      @if (can('execute')) {
+        <app-button-lib [configuration]="{ text: 'Ejecutar producción', icon: FactoryIcon, variant: 'primary', disabled: busy() || shortages().length > 0 }" (buttonClick)="ask('execute')"></app-button-lib>
+      }
+      @if (o.status === 'finished') {
+        <app-button-lib [configuration]="{ text: 'Ver kardex del producto', icon: HistoryIcon, variant: 'secondary' }" (buttonClick)="goToKardex(o.productId)"></app-button-lib>
+      }
+    </div>
+  </header>
+
+  <!-- Línea de tiempo -->
+  <ol class="order-steps mb-4" aria-label="Estado de la orden">
+    @for (step of steps(); track step.label; let i = $index) {
+      <li [ngClass]="step.state">
+        <span class="step-dot">
+          @if (step.state === 'done') { <lucide-angular [img]="CheckIcon" size="11"></lucide-angular> }
+        </span>
+        <strong>{{ step.label }}</strong>
+        <span>{{ step.date ? formatDateTime(step.date) : 'Pendiente' }}</span>
+      </li>
+    }
+  </ol>
+
+  @if (o.status === 'cancelled') {
+    <div class="alert alert-danger">
+      <lucide-angular [img]="CancelIcon" size="16"></lucide-angular>
+      <span>
+        Orden cancelada el {{ formatDateTime(o.cancelledAt) }}.
+        @if (o.cancellationReason) { Motivo: <strong>{{ o.cancellationReason }}</strong> }
+      </span>
+    </div>
+  } @else if (isOpen() && shortages().length) {
+    <div class="alert alert-warning">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Falta stock de {{ shortages().length }} insumo(s) en <strong>{{ o.warehouse?.name }}</strong>. Registra una entrada o transfiere stock desde otra bodega antes de {{ o.status === 'draft' ? 'confirmar' : 'ejecutar' }}.</span>
+    </div>
+  }
+
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Unidades a producir</span></div>
+      <span class="kpi-value num">{{ formatQty(unitsToProduce()) }} <small>{{ o.product?.unit || 'u.' }}</small></span>
+      <span class="kpi-meta">{{ formatQty(o.recipe?.yieldQuantity) }} por lote</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Costo estimado</span></div>
+      <span class="kpi-value num">{{ formatCurrency(o.estimatedCost) }}</span>
+      <span class="kpi-meta">Al crear la orden</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Costo real</span></div>
+      <span class="kpi-value num">{{ formatCurrency(o.actualCost) }}</span>
+      <span class="kpi-meta">{{ o.actualCost !== null ? 'Calculado al ejecutar' : 'Se calcula al ejecutar' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Costo unitario real</span></div>
+      <span class="kpi-value num">{{ formatCurrency(o.actualUnitCost) }}</span>
+      <span class="kpi-meta">Por unidad producida</span>
+    </article>
+  </section>
+
+  <div class="prod-layout">
+    <section class="surface-card min-w-0">
+      <div class="surface-card-header">
+        <div>
+          <h2>Insumos</h2>
+          <p>
+            @if (isOpen()) {
+              Requeridos para {{ formatQty(o.quantity) }} lote(s) y stock disponible en {{ o.warehouse?.name }}.
+            } @else if (o.status === 'finished') {
+              Cantidades consumidas en la producción.
+            } @else {
+              Cantidades que requería la orden.
+            }
+          </p>
+        </div>
+      </div>
+      @if (!requirements().length) {
+        <div class="surface-card-body small text-muted">La receta no tiene insumos registrados.</div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Insumo</th>
+                <th class="text-end">Por lote</th>
+                <th class="text-end">{{ o.status === 'finished' ? 'Consumido' : 'Requerido' }}</th>
+                @if (isOpen()) {
+                  <th class="text-end">Disponible</th>
+                  <th>Estado</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of requirements(); track row.id) {
+                <tr>
+                  <td>
+                    <div class="cell-title">{{ row.name }}</div>
+                    @if (row.sku) { <div class="cell-sub font-mono">{{ row.sku }}</div> }
+                  </td>
+                  <td class="text-end num">{{ formatQty(row.perBatch) }} {{ row.unit }}</td>
+                  <td class="text-end num"><strong>{{ formatQty(row.required) }}</strong> {{ row.unit }}</td>
+                  @if (isOpen()) {
+                    <td class="text-end num">{{ row.available === null ? '—' : formatQty(row.available) }}</td>
+                    <td>
+                      @if (row.available === null) {
+                        <span class="badge neutral">Sin datos</span>
+                      } @else if (row.shortage > 0) {
+                        <span class="badge danger with-dot">Faltan {{ formatQty(row.shortage) }}</span>
+                      } @else {
+                        <span class="badge success with-dot">Suficiente</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <aside class="prod-aside">
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Detalles</h3></div>
+        <div class="surface-card-body">
+          <dl class="detail-list">
+            <div><dt>Producto</dt><dd>{{ o.product?.name || '—' }}</dd></div>
+            <div><dt>Bodega</dt><dd>{{ o.warehouse?.name || '—' }}</dd></div>
+            <div><dt>Programada</dt><dd>{{ formatDate(o.scheduledDate) }}</dd></div>
+            <div><dt>Creada</dt><dd>{{ formatDate(o.createdAt) }}</dd></div>
+          </dl>
+          @if (o.notes) {
+            <p class="small text-muted mt-3 mb-0" style="white-space: pre-line"><strong class="d-block text-body">Notas</strong>{{ o.notes }}</p>
+          }
+        </div>
+      </section>
+
+      @if (isOpen()) {
+        <section class="surface-card">
+          <div class="surface-card-body">
+            <strong class="small d-block mb-2">Próximos pasos</strong>
+            <ul class="hint-list">
+              @if (o.status === 'draft') {
+                <li><strong>Confirmar</strong> valida que haya stock suficiente en la bodega.</li>
+              }
+              <li><strong>Ejecutar</strong> descuenta los insumos, ingresa {{ formatQty(unitsToProduce()) }} {{ o.product?.unit || 'u.' }} y calcula el costo real.</li>
+              <li>Cada movimiento queda registrado en el kardex con la referencia de la orden.</li>
+            </ul>
+          </div>
+        </section>
+      }
+    </aside>
+  </div>
+  }
+}
+
+@if (pendingAction(); as action) {
+  <div class="confirm-overlay" (click)="closeDialog()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      @switch (action) {
+        @case ('confirm') {
+          <span class="confirm-icon"><lucide-angular [img]="ConfirmIcon" size="20"></lucide-angular></span>
+          <h3>¿Confirmar la orden?</h3>
+          <p>Se validará que <strong>{{ order()?.warehouse?.name }}</strong> tenga stock suficiente de todos los insumos. Aún no se descuenta nada.</p>
+        }
+        @case ('start') {
+          <span class="confirm-icon"><lucide-angular [img]="PlayIcon" size="20"></lucide-angular></span>
+          <h3>¿Iniciar la producción?</h3>
+          <p>La orden pasará a «En proceso». El stock se descuenta recién al ejecutarla.</p>
+        }
+        @case ('execute') {
+          <span class="confirm-icon warning"><lucide-angular [img]="FactoryIcon" size="20"></lucide-angular></span>
+          <h3>¿Ejecutar la producción?</h3>
+          <p>Se descontarán los insumos de <strong>{{ order()?.warehouse?.name }}</strong>, ingresarán {{ formatQty(unitsToProduce()) }} unidades de {{ order()?.product?.name }} y se calculará el costo real. <strong>Esta acción no se puede deshacer.</strong></p>
+        }
+        @case ('cancel') {
+          <span class="confirm-icon warning"><lucide-angular [img]="CancelIcon" size="20"></lucide-angular></span>
+          <h3>¿Cancelar la orden?</h3>
+          <p>La orden no se podrá ejecutar. No se modifica el inventario.</p>
+          <textarea pInputTextarea rows="2" [(ngModel)]="cancelReason" placeholder="Motivo de la cancelación (opcional)" aria-label="Motivo de la cancelación"></textarea>
+        }
+      }
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary', disabled: busy() }" (buttonClick)="closeDialog()"></app-button-lib>
+        <app-button-lib
+          [configuration]="{
+            text: action === 'confirm' ? 'Confirmar' : action === 'start' ? 'Iniciar' : action === 'execute' ? 'Ejecutar producción' : 'Cancelar orden',
+            variant: action === 'cancel' ? 'danger' : action === 'execute' ? 'warning' : 'primary',
+            loading: busy(),
+            disabled: busy()
+          }"
+          (buttonClick)="runAction()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}

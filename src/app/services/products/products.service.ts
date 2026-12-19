@@ -12,8 +12,9 @@ import {
   UpdateProductDto, 
   UpdateStockDto, 
   ProductQueryParams, 
-  PaginatedProductsResponse, 
-  StockMovementResponseDto
+  PaginatedProductsResponse,
+  StockMovementResponseDto,
+  ProductSummary
 } from '../../interfaces/product.interfaces';
 import { ApiPaginatedResponse, ApiResponse } from '../../interfaces/api-response.interfaces';
 
@@ -138,9 +139,9 @@ export class ProductsService extends BaseApiService {
 
   getProductsSummary(params: ProductQueryParams): Observable<ApiPaginatedResponse<Product>> {
     this.ensureTenantId();
-    
+
     const queryParams: any = { ...params };
-    
+
     // Asegurar valores por defecto
     if (!queryParams.limit) queryParams.limit = 20;
     if (!queryParams.offset) queryParams.offset = 0;
@@ -161,11 +162,75 @@ export class ProductsService extends BaseApiService {
       map(response => response)
     );
   }
+
+  getProductById(id: string): Observable<ApiResponse<Product>> {
+    this.ensureTenantId();
+    return this.get<ApiResponse<Product>>(`products/${id}`);
+  }
+
+  deleteProduct(id: string): Observable<void> {
+    this.ensureTenantId();
+    return this.delete<void>(`products/${id}`);
+  }
+
+  /**
+   * Búsqueda rápida de productos por nombre, SKU, descripción o código de barras
+   * (GET /products/search/summary?q=). Devuelve directamente el arreglo.
+   */
+  searchProductsSummary(query: string): Observable<ProductSummary[]> {
+    this.ensureTenantId();
+    return this.getData<ProductSummary[]>('products/search/summary', { q: query }).pipe(
+      map(list => list || [])
+    );
+  }
+
+  /**
+   * Catálogo de venta: productos y servicios ACTIVOS con tipo, unidad y stock
+   * (GET /products?status=active). Normaliza los decimales que llegan como string.
+   */
+  getSalesCatalog(search?: string, limit: number = 100): Observable<Product[]> {
+    this.ensureTenantId();
+    return this.getData<{ result: Product[] }>('products', {
+      limit,
+      offset: 0,
+      sortField: 'name',
+      sortDirection: 'ASC',
+      status: 'active',
+      search: search?.trim() || undefined,
+    }).pipe(
+      map(page => (page?.result || []).map(p => ({
+        ...p,
+        price: Number(p.price) || 0,
+        costPrice: p.costPrice !== undefined && p.costPrice !== null ? Number(p.costPrice) : undefined,
+        stock: Number(p.stock) || 0,
+      })))
+    );
+  }
+
+  /**
+   * Primera página de productos (para selectores sin término de búsqueda)
+   */
+  getProductOptions(limit: number = 20): Observable<ProductSummary[]> {
+    this.ensureTenantId();
+    return this.getData<{ result: ProductSummary[] }>('products/summary', {
+      limit,
+      offset: 0,
+      sortField: 'name',
+      sortDirection: 'ASC',
+    }).pipe(map(page => page?.result || []));
+  }
+
   // ===== MÉTODOS DE VALIDACIÓN =====
 
   private ensureTenantId(): void {
+    // Resincronizar con la sesión (HeadersService es la fuente única del tenant)
+    const sessionTenant = this.headersService.getTenantId();
+    if (sessionTenant && sessionTenant !== this.currentTenantId) {
+      this.setTenantId(sessionTenant);
+    }
+
     if (!this.currentTenantId) {
-      throw new Error('Tenant ID no está configurado. Llama a setTenantId() primero.');
+      throw new Error('Tenant ID no está configurado. Inicia sesión nuevamente.');
     }
   }
 

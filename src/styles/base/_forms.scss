@@ -1,85 +1,138 @@
-// Estilos para todos los labels en formularios PrimeNG
+// =============================================
+// FORMULARIOS - Labels, alturas y estados
+// =============================================
+
+// Labels de formularios
 .p-field label,
 .p-float-label label,
 .p-inputgroup label,
 label {
-  font-weight: 500 !important;
-  color: #374151 !important;
-  font-size: 0.875rem !important;
-}
-
-// Si usas p-floatLabel específicamente
-.p-float-label label {
-  font-weight: 500 !important;
-  color: #374151 !important;
-  font-size: 0.875rem !important;
-}
-
-// Asterisco rojo para labels requeridos
-label.required::after {
-  content: " *";
-  color: #ef4444 !important; /* Rojo */
   font-weight: 500;
+  color: var(--app-text);
+  font-size: 0.8125rem;
+  margin-bottom: 0.375rem;
 }
 
-/* Variante más específica si necesitas mayor especificidad */
+.p-float-label label {
+  margin-bottom: 0;
+}
+
+// Asterisco para campos requeridos
+label.required::after,
 .p-field label.required::after,
 .p-float-label label.required::after {
   content: " *";
-  color: #ef4444 !important;
+  color: var(--app-danger);
   font-weight: 500;
 }
-// Altura uniforme para todos los inputs de PrimeNG
+
+// Texto de ayuda bajo un campo
+.field-hint {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--app-text-muted);
+}
+
+.p-error,
+small.p-error {
+  color: var(--app-danger) !important;
+  font-size: 0.75rem;
+}
+
+// Altura uniforme (42px) para controles PrimeNG
 .p-inputtext,
 .p-dropdown,
 .p-multiselect,
 .p-calendar input,
 .p-inputnumber input,
 .p-password input,
-.p-chips .p-inputtext,
 .p-autocomplete .p-inputtext,
 .p-cascadeselect,
 .p-treeselect,
-.p-listbox,
-.p-selectbutton .p-button,
-.p-togglebutton,
 .p-inputgroup .p-inputtext {
-  height: 48px !important;
-  min-height: 48px !important;
-  line-height: 48px !important;
-  display: flex !important;
-  align-items: center !important;
+  min-height: 42px;
 }
 
-// Para dropdowns y multiselects que tienen contenido interno
-.p-dropdown .p-dropdown-label,
-.p-multiselect .p-multiselect-label {
-  line-height: 48px !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  display: flex !important;
-  align-items: center !important;
+.p-inputtext {
+  font-family: var(--font-family);
+  font-size: 0.875rem;
+  color: var(--app-text-strong);
+  border-color: var(--app-border-strong);
+  border-radius: var(--border-radius);
+  padding: 0.5rem 0.75rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &::placeholder {
+    color: var(--app-text-subtle);
+  }
+
+  &:enabled:hover {
+    border-color: var(--app-text-subtle);
+  }
+
+  &:enabled:focus {
+    border-color: var(--primary-500);
+    box-shadow: var(--focus-ring);
+    outline: none;
+  }
+
+  &[readonly] {
+    background: var(--app-hover);
+  }
 }
 
-// Para calendarios
+textarea.p-inputtext {
+  min-height: 88px;
+  line-height: 1.5;
+}
+
+.p-dropdown,
+.p-multiselect,
 .p-calendar .p-inputtext {
-  height: 48px !important;
-  line-height: 48px !important;
+  border-color: var(--app-border-strong);
+  border-radius: var(--border-radius);
 }
 
-// Para input number con botones
-.p-inputnumber .p-inputnumber-input {
-  height: 48px !important;
+.p-dropdown,
+.p-multiselect {
+  display: inline-flex;
+  align-items: center;
+
+  .p-dropdown-label,
+  .p-multiselect-label {
+    font-size: 0.875rem;
+    display: flex;
+    align-items: center;
+  }
+
+  &:not(.p-disabled):hover {
+    border-color: var(--app-text-subtle);
+  }
+
+  &:not(.p-disabled).p-focus {
+    border-color: var(--primary-500);
+    box-shadow: var(--focus-ring);
+  }
 }
 
-// Para chips
-.p-chips .p-chips-multiple-container {
-  min-height: 48px !important;
-  padding: 4px 8px !important;
+.p-inputnumber {
+  width: 100%;
+
+  .p-inputnumber-input {
+    width: 100%;
+  }
 }
 
-// Para autocomplete
+.p-chips .p-chips-multiple-container,
 .p-autocomplete .p-autocomplete-multiple-container {
-  min-height: 48px !important;
-  padding: 4px 8px !important;
+  min-height: 42px;
+  padding: 4px 8px;
+}
+
+// Inputs inválidos (Angular forms)
+.ng-invalid.ng-touched > .p-inputtext,
+.p-inputtext.ng-invalid.ng-touched,
+.p-dropdown.ng-invalid.ng-touched {
+  border-color: var(--app-danger);
 }

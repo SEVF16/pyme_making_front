@@ -1,0 +1,112 @@
+<div class="row g-4">
+  <div class="col">
+    <app-select-lib
+      [label]="'Tipo de Negocio'"
+      [placeholder]="'Selecciona tipo de negocio'"
+      [options]="businessTypeOptions"
+      [control]="supplierForm.get('businessType')">
+    </app-select-lib>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'RUT'"
+      [placeholder]="'12.345.678-9'"
+      [control]="supplierForm.get('rut')"
+      [mask]="rutMask"
+      [minLength]="3">
+    </app-input>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-input
+      [label]="'Nombre / Razón Social'"
+      [placeholder]="'Nombre comercial'"
+      [control]="supplierForm.get('firstName')"
+      [minLength]="2">
+    </app-input>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'Complemento'"
+      [placeholder]="'Opcional'"
+      [control]="supplierForm.get('lastName')">
+    </app-input>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-input
+      [label]="'Email'"
+      [placeholder]="'ventas@proveedor.cl'"
+      [control]="supplierForm.get('email')"
+      type="email">
+    </app-input>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'Teléfono'"
+      [placeholder]="'+56 9 1234 5678'"
+      [mask]="phoneMask"
+      [control]="supplierForm.get('phone')"
+      [minLength]="8">
+    </app-input>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-input
+      [label]="'Sitio Web'"
+      [placeholder]="'https://www.proveedor.cl'"
+      [control]="supplierForm.get('website')"
+      type="url">
+    </app-input>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'Código de Proveedor'"
+      [placeholder]="'SUP-001'"
+      [control]="supplierForm.get('supplierCode')">
+    </app-input>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-input
+      [label]="'Dirección'"
+      [placeholder]="'Dirección completa'"
+      [control]="supplierForm.get('address')"
+      [minLength]="5">
+    </app-input>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'Ciudad'"
+      [placeholder]="'Ciudad'"
+      [control]="supplierForm.get('city')"
+      [minLength]="2">
+    </app-input>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-select-lib
+      [label]="'Región'"
+      [placeholder]="'Selecciona una región'"
+      [options]="regions"
+      [control]="supplierForm.get('region')">
+    </app-select-lib>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'Código Postal'"
+      [placeholder]="'8320000'"
+      [control]="supplierForm.get('postalCode')">
+    </app-input>
+  </div>
+</div>

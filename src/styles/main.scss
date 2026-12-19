@@ -2,31 +2,41 @@
 // MAIN STYLESHEET - ORDEN DE IMPORTACIÓN
 // =============================================
 
-// 1. Abstracts (variables, mixins, funciones)
+// 1. Abstracts (variables, mixins, funciones) - no generan CSS
 @import './abstracts/variables';
 @import './abstracts/mixins';
 @import './abstracts/primeng-variables';
 
-// 
+// 2. Vendors (primero, para que el design system pueda sobrescribirlos)
+@import 'vendors/bootstrap';
+@import 'vendors/primeng';
+
+// 3. Tokens del tema (CSS custom properties)
+@import 'themes/theme-variables';
+@import 'themes/dark-theme';
+
+// 4. Base (tipografía, body, formularios)
+@import './base/base';
 @import './base/forms';
-//
+
+// 5. Componentes
 @import './components/app';
-@import './components/table-custom';
 @import './components/sidebar';
 @import './components/header';
+@import './components/ui';
+@import './components/primeng-overrides';
+@import './components/table-custom';
 @import './components/siderar_view';
 @import './components/button';
 @import './components/select-lib';
 @import './components/upload_file';
 @import './components/card';
 
-
+// 6. Páginas
+@import './pages/inventory';
+@import './pages/dashboard';
+@import './pages/reporting';
+@import './pages/pos';
+@import './pages/production';
 @import './pages/purchase';
-// 2. Vendors (librerías externas)
-@import 'vendors/bootstrap';
-@import 'vendors/primeng';
-
-
-// 4. Themes (temas y variables de color)
-@import 'themes/dark-theme';
-@import 'themes/theme-variables';
+@import './pages/login';

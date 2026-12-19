@@ -1,0 +1,222 @@
+<p-toast></p-toast>
+
+<button type="button" class="back-link" (click)="back()">
+  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> Volver a recetas
+</button>
+
+@if (loading() && !recipe()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 280px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 60%"></span>
+      </div>
+    </div>
+  </div>
+} @else if (error()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar la receta</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions d-flex gap-2">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="back()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Reintentar', variant: 'primary' }" (buttonClick)="load()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (recipe()) {
+  @if (recipe(); as r) {
+  <header class="page-header">
+    <div class="page-header-main">
+      <span class="page-header-icon"><lucide-angular [img]="RecipeIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title">{{ r.name }}</h1>
+          <span class="badge with-dot" [class.success]="r.isActive" [class.neutral]="!r.isActive">{{ r.isActive ? 'Activa' : 'Inactiva' }}</span>
+        </div>
+        <p class="page-subtitle">
+          Fabrica <strong>{{ r.finishedProduct?.name || 'producto' }}</strong>
+          @if (r.finishedProduct?.sku) { <span class="code-chip ms-1">{{ r.finishedProduct?.sku }}</span> }
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      <app-button-lib [configuration]="{ text: r.isActive ? 'Desactivar' : 'Activar', icon: r.isActive ? PowerOffIcon : PowerIcon, variant: 'secondary', loading: busy(), disabled: busy() }" (buttonClick)="toggleActive()"></app-button-lib>
+      <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'secondary' }" (buttonClick)="edit()"></app-button-lib>
+      <app-button-lib [configuration]="{ text: 'Crear orden', icon: FactoryIcon, variant: 'primary', disabled: !canProduce() }" (buttonClick)="newOrder()"></app-button-lib>
+    </div>
+  </header>
+
+  @if (!r.recipeItems.length) {
+    <div class="alert alert-warning">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Esta receta no tiene insumos. Agrégalos con <strong>Editar</strong> para poder crear órdenes de producción.</span>
+    </div>
+  } @else if (!r.isActive) {
+    <div class="alert alert-info">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>La receta está inactiva: actívala para crear órdenes de producción.</span>
+    </div>
+  }
+
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Rinde por lote</span></div>
+      <span class="kpi-value num">{{ formatQty(r.yieldQuantity) }} <small>{{ r.finishedProduct?.unit || 'u.' }}</small></span>
+      <span class="kpi-meta">Tiempo: {{ formatMinutes(r.productionTimeMinutes) }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Costo por lote</span></div>
+      <span class="kpi-value num">{{ formatCurrency(batchCost()) }}</span>
+      <span class="kpi-meta">{{ r.recipeItems.length }} {{ r.recipeItems.length === 1 ? 'insumo' : 'insumos' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Costo por unidad</span></div>
+      <span class="kpi-value num">{{ formatCurrency(unitCost()) }}</span>
+      <span class="kpi-meta">
+        @if (missingCosts()) {
+          <span class="badge warning with-dot">{{ missingCosts() }} sin costo registrado</span>
+        } @else {
+          Según precio de costo vigente
+        }
+      </span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Margen bruto estimado</span></div>
+      <span class="kpi-value num">{{ formatPercent(margin()) }}</span>
+      <span class="kpi-meta">{{ salePrice() ? 'Precio de venta ' + formatCurrency(salePrice()) : 'El producto no tiene precio de venta' }}</span>
+    </article>
+  </section>
+
+  <div class="prod-layout">
+    <section class="surface-card min-w-0">
+      <div class="surface-card-header">
+        <div>
+          <h2>Insumos por lote</h2>
+          <p>Se descuentan de la bodega de la orden al ejecutar la producción.</p>
+        </div>
+      </div>
+      @if (!r.recipeItems.length) {
+        <div class="surface-card-body">
+          <div class="items-empty">
+            <lucide-angular [img]="EmptyIcon" size="24"></lucide-angular>
+            <span>Sin insumos registrados.</span>
+            <app-button-lib [configuration]="{ text: 'Agregar insumos', icon: EditIcon, variant: 'primary', size: 'small' }" (buttonClick)="edit()"></app-button-lib>
+          </div>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Insumo</th>
+                <th class="text-end">Cantidad</th>
+                <th class="text-end">Costo unit.</th>
+                <th class="text-end">Subtotal</th>
+                <th class="text-end">Stock total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of r.recipeItems; track item.id) {
+                <tr>
+                  <td>
+                    <div class="cell-title">{{ item.ingredient?.name || 'Producto eliminado' }}</div>
+                    <div class="cell-sub">
+                      @if (item.ingredient?.sku) { <span class="font-mono">{{ item.ingredient?.sku }}</span> }
+                      @if (item.notes) { · {{ item.notes }} }
+                    </div>
+                  </td>
+                  <td class="text-end num">{{ formatQty(item.quantity) }} {{ item.unit || item.ingredient?.unit || 'u.' }}</td>
+                  <td class="text-end num">
+                    @if (item.ingredient?.costPrice) {
+                      {{ formatCurrency(item.ingredient?.costPrice) }}
+                    } @else {
+                      <span class="badge warning">Sin costo</span>
+                    }
+                  </td>
+                  <td class="text-end num">{{ formatCurrency(itemCost(item.ingredient?.costPrice, item.quantity)) }}</td>
+                  <td class="text-end num">
+                    <span [class.text-danger]="(item.ingredient?.stock ?? 0) < item.quantity">{{ formatQty(item.ingredient?.stock) }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3"><strong>Costo total por lote</strong></td>
+                <td class="text-end num"><strong>{{ formatCurrency(batchCost()) }}</strong></td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    </section>
+
+    <aside class="prod-aside">
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Detalles</h3></div>
+        <div class="surface-card-body">
+          <dl class="detail-list">
+            <div><dt>Producto terminado</dt><dd>{{ r.finishedProduct?.name || '—' }}</dd></div>
+            <div><dt>Creada</dt><dd>{{ formatDate(r.createdAt) }}</dd></div>
+            <div><dt>Última modificación</dt><dd>{{ formatDate(r.updatedAt) }}</dd></div>
+          </dl>
+          @if (r.description) {
+            <p class="small text-muted mt-3 mb-0"><strong class="d-block text-body">Descripción</strong>{{ r.description }}</p>
+          }
+          @if (r.notes) {
+            <p class="small text-muted mt-3 mb-0" style="white-space: pre-line"><strong class="d-block text-body">Instrucciones</strong>{{ r.notes }}</p>
+          }
+        </div>
+      </section>
+
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <h3>Órdenes recientes</h3>
+          <a routerLink="/production/orders" class="link-more">Ver todas</a>
+        </div>
+        @if (!orders().length) {
+          <div class="surface-card-body small text-muted">
+            Aún no hay órdenes con esta receta.
+          </div>
+        } @else {
+          <div class="table-responsive">
+            <table class="table table-sm">
+              <tbody>
+                @for (o of orders(); track o.id) {
+                  <tr class="row-link" (click)="openOrder(o)">
+                    <td>
+                      <div class="cell-title font-mono">{{ shortCode(o.id) }}</div>
+                      <div class="cell-sub">{{ formatQty(o.quantity) }} lote(s) · {{ formatDate(o.createdAt) }}</div>
+                    </td>
+                    <td class="text-end">
+                      <span class="badge with-dot" [ngClass]="statusBadge[o.status]">{{ statusLabels[o.status] }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    </aside>
+  </div>
+  }
+}
+
+@if (confirmDeactivate()) {
+  <div class="confirm-overlay" (click)="cancelConfirm()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon warning"><lucide-angular [img]="PowerOffIcon" size="20"></lucide-angular></span>
+      <h3>¿Desactivar la receta?</h3>
+      <p>No se podrá usar en nuevas órdenes de producción. Las órdenes existentes no se modifican.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: busy() }" (buttonClick)="cancelConfirm()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Desactivar', variant: 'warning', loading: busy(), disabled: busy() }" (buttonClick)="setActive(false)"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}

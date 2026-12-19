@@ -1,59 +1,80 @@
-<div class="layout-sidebar" [class.expanded]="isExpanded">
+<aside class="layout-sidebar" [class.expanded]="isExpanded" aria-label="Navegación principal">
+  <!-- Marca -->
+  <a class="sidebar-brand" routerLink="/dashboard" (click)="onNavigate()">
+    <span class="brand-mark">E</span>
+    <span class="brand-text">
+      <strong>ERP Pyme</strong>
+      <span>Gestión empresarial</span>
+    </span>
+  </a>
+
+  <!-- Navegación -->
   <nav class="sidebar-nav">
-    <div class="sidebar-menu">
-      @for (item of menuItems; track trackByFn($index, item)) {
-        <div class="menu-item">
-          
-          <!-- Item sin submenús -->
+    @for (section of visibleSections; track section.title) {
+      <div class="nav-section">
+        <div class="nav-section-title"><span class="title-text">{{ section.title }}</span></div>
+
+        @for (item of section.items; track item.label) {
           @if (!item.items) {
+            <a class="menu-link"
+               [routerLink]="item.routerLink"
+               [class.active]="isActive(item)"
+               [attr.aria-current]="isActive(item) ? 'page' : null"
+               [pTooltip]="item.label"
+               tooltipPosition="right"
+               [tooltipDisabled]="isExpanded || isMobile"
+               (click)="onNavigate()">
+              <span class="menu-icon"><lucide-angular [img]="item.icon" size="19"></lucide-angular></span>
+              <span class="menu-label">{{ item.label }}</span>
+              @if (item.badge) { <span class="menu-badge">{{ item.badge }}</span> }
+            </a>
+          } @else {
             <div class="menu-link"
-                 [routerLink]="item.routerLink"
-                 routerLinkActive="active"
+                 role="button"
+                 tabindex="0"
+                 [class.group-active]="isGroupActive(item)"
+                 [attr.aria-expanded]="item.expanded && (isExpanded || isMobile)"
                  [pTooltip]="item.label"
                  tooltipPosition="right"
-                 [showDelay]="isExpanded ? 9999 : 500">
-              <div class="menu-icon">
-                <lucide-angular [img]="getIconComponent(item.icon)" size="20"></lucide-angular>
-              </div>
-              <span class="menu-label" [class.visible]="isExpanded">{{item.label}}</span>
+                 [tooltipDisabled]="isExpanded || isMobile"
+                 (click)="toggleGroup(item)"
+                 (keydown.enter)="toggleGroup(item)"
+                 (keydown.space)="$event.preventDefault(); toggleGroup(item)">
+              <span class="menu-icon"><lucide-angular [img]="item.icon" size="19"></lucide-angular></span>
+              <span class="menu-label">{{ item.label }}</span>
+              <span class="menu-arrow" [class.rotated]="item.expanded">
+                <lucide-angular [img]="ChevronDownIcon" size="15"></lucide-angular>
+              </span>
             </div>
-          }
-          
-          <!-- Item con submenús -->
-          @if (item.items) {
-            <div class="menu-group">
-              <div class="menu-link menu-parent"
-                   (click)="toggleMenuItem(item)"
-                   [pTooltip]="item.label"
-                   tooltipPosition="right"
-                   [showDelay]="isExpanded ? 9999 : 500">
-                <div class="menu-icon">
-                  <lucide-angular [img]="getIconComponent(item.icon)" size="20"></lucide-angular>
-                </div>
-                <span class="menu-label" [class.visible]="isExpanded">{{item.label}}</span>
-                <div class="menu-arrow" [class.visible]="isExpanded" [class.rotated]="item.expanded">
-                  <i class="pi pi-chevron-down"></i>
-                </div>
-              </div>
-              
-              <!-- Submenús -->
-              <div class="submenu" [class.expanded]="item.expanded && isExpanded">
-                @for (subitem of item.items; track trackByFn($index, subitem)) {
-                  <div class="submenu-item"
-                       [routerLink]="subitem.routerLink"
-                       routerLinkActive="active">
-                    <div class="submenu-icon">
-                      <lucide-angular [img]="getIconComponent(subitem.icon)" size="16"></lucide-angular>
-                    </div>
-                    <span class="submenu-label">{{subitem.label}}</span>
-                  </div>
+
+            <div class="submenu" [class.expanded]="item.expanded && (isExpanded || isMobile)">
+              <div class="submenu-inner">
+                @for (sub of item.items; track sub.label) {
+                  <a class="submenu-item"
+                     [routerLink]="sub.routerLink"
+                     [class.active]="isActive(sub)"
+                     [attr.aria-current]="isActive(sub) ? 'page' : null"
+                     [attr.tabindex]="item.expanded && (isExpanded || isMobile) ? 0 : -1"
+                     (click)="onNavigate()">
+                    {{ sub.label }}
+                  </a>
                 }
               </div>
             </div>
           }
-          
-        </div>
-      }
-    </div>
+        }
+      </div>
+    }
   </nav>
-</div>
+
+  <!-- Contraer / expandir (escritorio) -->
+  <div class="sidebar-footer">
+    <button type="button" class="sidebar-collapse-btn" (click)="toggleRequest.emit()"
+            [attr.aria-label]="isExpanded ? 'Contraer menú' : 'Expandir menú'">
+      <span class="menu-icon">
+        <lucide-angular [img]="isExpanded ? CollapseIcon : ExpandIcon" size="18"></lucide-angular>
+      </span>
+      <span class="menu-label">Contraer menú</span>
+    </button>
+  </div>
+</aside>

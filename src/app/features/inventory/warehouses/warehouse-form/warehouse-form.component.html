@@ -1,0 +1,85 @@
+<form [formGroup]="form" class="wh-form" novalidate>
+  <section class="form-section">
+    <header>
+      <h4>Identificación</h4>
+      <p>Nombre visible y código único de la bodega.</p>
+    </header>
+
+    <div class="form-grid two">
+      <div class="form-field">
+        <label for="wh-name" class="required">Nombre</label>
+        <input id="wh-name" pInputText formControlName="name" placeholder="Ej: Bodega Central" maxlength="100" class="w-100" />
+        @if (isInvalid('name')) {
+          <small class="p-error">El nombre es obligatorio (máx. 100 caracteres)</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="wh-code" class="required">Código</label>
+        <input id="wh-code" pInputText formControlName="code" placeholder="Ej: BOD-001" maxlength="50"
+               class="w-100 font-mono" (blur)="normalizeCode()" />
+        @if (isEdit) {
+          <span class="field-hint">El código no se puede modificar.</span>
+        } @else if (isInvalid('code')) {
+          <small class="p-error">Usa solo letras, números, guiones o guion bajo</small>
+        } @else {
+          <span class="field-hint">Único por empresa. Se guarda en mayúsculas.</span>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <header>
+      <h4>Ubicación</h4>
+      <p>Dónde se encuentra físicamente la bodega.</p>
+    </header>
+
+    <div class="form-grid two">
+      <div class="form-field">
+        <label for="wh-location">Comuna / ciudad</label>
+        <input id="wh-location" pInputText formControlName="location" placeholder="Ej: Santiago, RM" maxlength="100" class="w-100" />
+      </div>
+      <div class="form-field">
+        <label for="wh-address">Dirección</label>
+        <input id="wh-address" pInputText formControlName="address" placeholder="Ej: Av. Industrial 1234" maxlength="255" class="w-100" />
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section">
+    <header>
+      <h4>Operación</h4>
+      <p>Capacidad y uso de la bodega.</p>
+    </header>
+
+    <div class="form-grid two">
+      <div class="form-field">
+        <label for="wh-capacity">Capacidad (unidades)</label>
+        <p-inputNumber inputId="wh-capacity" formControlName="capacity" [min]="0" [useGrouping]="true"
+                       locale="es-CL" placeholder="Sin límite" styleClass="w-100" inputStyleClass="w-100"></p-inputNumber>
+        <span class="field-hint">Déjalo vacío o en 0 si no tiene límite.</span>
+      </div>
+
+      @if (!isEdit) {
+        <div class="form-field">
+          <label>&nbsp;</label>
+          <label class="check-card" for="wh-default">
+            <p-checkbox inputId="wh-default" formControlName="isDefault" [binary]="true"></p-checkbox>
+            <span>
+              <strong>Bodega por defecto</strong>
+              <small>Se usará automáticamente en ventas y movimientos.</small>
+            </span>
+          </label>
+        </div>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="wh-description">Descripción</label>
+      <textarea id="wh-description" pInputTextarea formControlName="description" rows="3" maxlength="200"
+                placeholder="Uso de la bodega, horarios, responsable…" class="w-100"></textarea>
+      <span class="field-hint">{{ (form.value.description || '').length }}/200</span>
+    </div>
+  </section>
+</form>

@@ -6,8 +6,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { IUserQuery } from '../../interfaces/users/users-query-params.interfaces';
 import { map, Observable } from 'rxjs';
 import { ApiPaginatedResponse, ApiResponse } from '../../interfaces/api-response.interfaces';
-import { ICreateUserDto, IUser } from '../../interfaces/users/user-interfaces';
-import { UpdateUserDto } from '../../interfaces/users/user.models';
+import { ICreateUserInvitationDto, IUpdateUserDto, IUser } from '../../interfaces/users/users.interfaces';
 
 @Injectable({
   providedIn: 'root'
@@ -65,40 +64,51 @@ private currentTenantId: string | null = null;
     }
   }
 
-  createUser(dto: ICreateUserDto): Observable<ApiResponse<IUser>> {
+  getUsersSummary(params: IUserQuery): Observable<ApiPaginatedResponse<IUser>> {
     this.ensureTenantId();
-    return this.post<ApiResponse<IUser>>('users', dto).pipe(
-      map(response => response)
-    );
-  }
 
-    updateUser(id: string, dto: UpdateUserDto): Observable<ApiResponse<IUser>> {
-    this.ensureTenantId();
-   
-
-    
-    return this.put<ApiResponse<IUser>>(`users/${id}`, dto).pipe(
-      map(response => response)
-    );
-  }
-  getUsers(params: IUserQuery): Observable<ApiPaginatedResponse<IUser[]>> {
-    this.ensureTenantId();
-    
     const queryParams: any = { ...params };
-    
+
     // Asegurar valores por defecto
     if (!queryParams.limit) queryParams.limit = 20;
     if (!queryParams.offset) queryParams.offset = 0;
     if (!queryParams.sortField) queryParams.sortField = 'createdAt';
     if (!queryParams.sortDirection) queryParams.sortDirection = 'DESC';
 
-    return this.get<ApiPaginatedResponse<IUser[]>>('users/summary', queryParams).pipe(
+    return this.get<ApiPaginatedResponse<IUser>>('users/summary', queryParams).pipe(
       map(response => response)
     );
   }
+
+  getUserById(id: string): Observable<ApiResponse<IUser>> {
+    this.ensureTenantId();
+    return this.get<ApiResponse<IUser>>(`users/${id}`);
+  }
+
+  inviteUser(dto: ICreateUserInvitationDto): Observable<ApiResponse<{ user: IUser; invitationSent: boolean; notificationError?: string }>> {
+    this.ensureTenantId();
+    return this.post<ApiResponse<{ user: IUser; invitationSent: boolean; notificationError?: string }>>('users/invite', dto);
+  }
+
+  updateUser(id: string, dto: IUpdateUserDto): Observable<ApiResponse<IUser>> {
+    this.ensureTenantId();
+    return this.put<ApiResponse<IUser>>(`users/${id}`, dto);
+  }
+
+  deleteUser(id: string): Observable<void> {
+    this.ensureTenantId();
+    return this.delete<void>(`users/${id}`);
+  }
+
   private ensureTenantId(): void {
+    // Resincronizar con la sesión (HeadersService es la fuente única del tenant)
+    const sessionTenant = this.headersService.getTenantId();
+    if (sessionTenant && sessionTenant !== this.currentTenantId) {
+      this.setTenantId(sessionTenant);
+    }
+
     if (!this.currentTenantId) {
-      throw new Error('Tenant ID no está configurado. Llama a setTenantId() primero.');
+      throw new Error('Tenant ID no está configurado. Inicia sesión nuevamente.');
     }
   }
 

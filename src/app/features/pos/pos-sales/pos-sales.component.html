@@ -1,0 +1,136 @@
+<p-toast></p-toast>
+
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon">
+      <lucide-angular [img]="StoreIcon" size="22"></lucide-angular>
+    </span>
+    <div>
+      <h1 class="page-title">Ventas POS</h1>
+      <p class="page-subtitle">Ventas realizadas en el punto de venta</p>
+    </div>
+  </div>
+
+  <div class="page-actions">
+    <a routerLink="/pos/sessions" class="btn btn-secondary">Sesiones de caja</a>
+    <button type="button" class="btn btn-primary" (click)="router.navigate(['/pos/sales/new'])">
+      <lucide-angular [img]="PlusIcon" size="16"></lucide-angular> Nueva venta
+    </button>
+  </div>
+</header>
+
+<!-- Indicadores (según el rango de fechas filtrado) -->
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Total vendido</span>
+      <span class="kpi-icon"><lucide-angular [img]="RevenueIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading() && !stats()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ money(stats()?.totalRevenue) }}</span>
+      <span class="kpi-meta">ventas completadas{{ startDate || endDate ? ' en el rango' : '' }}</span>
+    }
+  </article>
+
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Ventas completadas</span>
+      <span class="kpi-icon success"><lucide-angular [img]="TicketIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading() && !stats()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ stats()?.completedSales ?? 0 }}</span>
+      <span class="kpi-meta">de {{ stats()?.totalSales ?? 0 }} registradas</span>
+    }
+  </article>
+
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Ticket promedio</span>
+      <span class="kpi-icon info"><lucide-angular [img]="SalesIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading() && !stats()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ money(stats()?.averageTicket) }}</span>
+      <span class="kpi-meta">por venta completada</span>
+    }
+  </article>
+
+  <article class="kpi-card" [class.clickable]="pendingCount() > 0" (click)="pendingCount() > 0 && showPending()">
+    <div class="kpi-top">
+      <span class="kpi-label">Pendientes de documento</span>
+      <span class="kpi-icon" [class.warning]="pendingCount() > 0" [class.neutral]="!pendingCount()">
+        <lucide-angular [img]="PendingIcon" size="18"></lucide-angular>
+      </span>
+    </div>
+    @if (loading() && !stats()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ pendingCount() }}</span>
+      <span class="kpi-meta">{{ pendingCount() ? 'ver y finalizar' : 'todo al día' }}</span>
+    }
+  </article>
+</section>
+
+<!-- Filtros -->
+<div class="pos-filters">
+  <div class="pos-filter">
+    <label for="pf-status">Estado</label>
+    <p-dropdown inputId="pf-status" [options]="statusOptions" [(ngModel)]="status" optionLabel="label" optionValue="value"
+                (onChange)="applyFilters()" appendTo="body" styleClass="pos-filter-select"></p-dropdown>
+  </div>
+  <div class="pos-filter">
+    <label for="pf-method">Medio de pago</label>
+    <p-dropdown inputId="pf-method" [options]="paymentOptions" [(ngModel)]="paymentMethod" optionLabel="label" optionValue="value"
+                (onChange)="applyFilters()" appendTo="body" styleClass="pos-filter-select"></p-dropdown>
+  </div>
+  <div class="pos-filter">
+    <label for="pf-from">Desde</label>
+    <input id="pf-from" type="date" class="p-inputtext pos-filter-date" [(ngModel)]="startDate" (change)="applyFilters()" />
+  </div>
+  <div class="pos-filter">
+    <label for="pf-to">Hasta</label>
+    <input id="pf-to" type="date" class="p-inputtext pos-filter-date" [(ngModel)]="endDate" (change)="applyFilters()" />
+  </div>
+  @if (sessionId()) {
+    <span class="pos-chip-filter">
+      Sesión {{ sessionLabel() || '' }}
+      <button type="button" (click)="clearSession()" aria-label="Quitar filtro de sesión">×</button>
+    </span>
+  }
+  <div class="pos-filter-actions">
+    @if (filtersActive) {
+      <button type="button" class="link-button" (click)="clearFilters()">Limpiar filtros</button>
+    }
+    <button type="button" class="icon-btn" pTooltip="Actualizar" tooltipPosition="top" (click)="load()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16" [class.spin]="loading()"></lucide-angular>
+    </button>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert alert-danger justify-content-between align-items-center">
+    <span class="d-flex align-items-center gap-2">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular> {{ error() }}
+    </span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">Reintentar</button>
+  </div>
+}
+
+<div class="pos-list" [class.is-refreshing]="loading() && sales().length">
+  @if (loading() && !sales().length) {
+    <div class="surface-card surface-card-body">
+      @for (i of [1, 2, 3, 4, 5]; track i) { <span class="skeleton line mb-3"></span> }
+    </div>
+  } @else {
+    <app-custom-data-table [data]="rows()" [columns]="columns" [config]="tableConfig"></app-custom-data-table>
+
+    @if (page() > 1 || hasNext()) {
+      <div class="pos-pager">
+        <span>Página {{ page() }}</span>
+        <button type="button" class="icon-btn" (click)="prevPage()" [disabled]="page() === 1 || loading()" aria-label="Página anterior">
+          <lucide-angular [img]="PrevIcon" size="16"></lucide-angular>
+        </button>
+        <button type="button" class="icon-btn" (click)="nextPage()" [disabled]="!hasNext() || loading()" aria-label="Página siguiente">
+          <lucide-angular [img]="NextIcon" size="16"></lucide-angular>
+        </button>
+      </div>
+    }
+  }
+</div>

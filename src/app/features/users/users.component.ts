@@ -1,69 +1,147 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
-import { Pencil, Trash2, LucideAngularModule, Plus, Users } from 'lucide-angular';
+import { FormsModule } from '@angular/forms';
+import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
+import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
+import { Building2, LucideAngularModule, Plus } from 'lucide-angular';
+import { ButtonLibComponent } from '../../shared/components/buttonlib/button-lib.component';
+import { SidebarViewComponent } from '../../shared/components/sidebar-view/sidebar-view.component';
 import { UsersService } from '../../services/users/users.service';
+import { AuthService } from '../../services/auth.service';
+import { TableColumn, TableConfig } from '../../shared/components/data-table/models/data-table.models';
 import { IUserQuery } from '../../interfaces/users/users-query-params.interfaces';
 import { ApiPaginatedResponse, ApiResponse } from '../../interfaces/api-response.interfaces';
-import { ICreateUserDto, IUpdateUserDto, IUser } from '../../interfaces/users/user-interfaces';
-import { ButtonModule } from 'primeng/button';
-import { SidebarViewComponent } from '../../shared/components/sidebar-view/sidebar-view.component';
-import { FormMode, UserFormComponent } from './user-form/user-form.component';
-import { ButtonLibComponent } from '../../shared/components/buttonlib/button-lib.component';
 import { SidebarConfig } from '../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
-import { CreateUserDto, User } from '../../interfaces/users/user.models';
+import { UserFormComponent } from './user-form/user-form.component';
 import { DataChangeEvent } from '../../shared/interfaces/data-change-event.interface';
-import { NotificationService } from '../../shared/services/notification.service';
+import { ICreateUserInvitationDto, IUser, USER_ROLE_LABELS, USER_STATUS_LABELS } from '../../interfaces/users/users.interfaces';
+
+const MANAGE_ROLES = ['admin', 'manager'];
 
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [
-    CommonModule,
-    LucideAngularModule,
-    ButtonModule,
-    SidebarViewComponent,
-    UserFormComponent,
-    ButtonLibComponent
-  ],
+  imports: [CommonModule, FormsModule, CustomDataTableComponent,
+    LucideAngularModule, ButtonLibComponent, SidebarViewComponent, UserFormComponent, ToastModule],
   templateUrl: './users.component.html',
-  styleUrl: './users.component.scss'
+  styleUrl: './users.component.scss',
+  providers: [MessageService]
 })
 export class UsersComponent implements OnInit {
-  // State management con signals
-  users = signal<IUser[]>([]);
-  createUserDto= signal<ICreateUserDto | null>(null);
-  updateUserDto= signal<IUpdateUserDto | null>(null);
-  userDto= signal<IUser | null>(null);
-  loading = signal<boolean>(false);
-  error = signal<string | null>(null);
-  formSidebarConfig: SidebarConfig = { visible: false, position: 'right', size: 'full'  };
-  // Pagination properties
+  readonly Building2Icon = Building2;
+  readonly PlusIcon = Plus;
+
+  loading = false;
+  error: string | null = null;
   currentPage = 1;
-  itemsPerPage = 12;
+  itemsPerPage = 10;
   totalItems = 0;
   hasNext = false;
-  public mode : FormMode = FormMode.CREATE
-  // Lucide icons
-  readonly PencilIcon = Pencil;
-  readonly Trash2Icon = Trash2;
-  readonly PlusIcon = Plus;
-  readonly UsersIcon = Users;
-  isDisabled : boolean = false;
-  constructor(private usersService: UsersService,
-        private notificationService: NotificationService,
+  isDisabled = false;
+  saving = false;
+  deleting = false;
+
+  selectedUser: IUser | null = null;
+  private pendingDto: ICreateUserInvitationDto | null = null;
+  userToDelete: IUser | null = null;
+
+  /** Solo admin/manager pueden crear, editar o eliminar usuarios (reflejo del RoleGuard del backend) */
+  canManageUsers = false;
+
+  readonly tableColumns = signal<TableColumn[]>([
+    {
+      field: 'name',
+      header: 'Usuario',
+      template: 'nameWithSubtitle',
+      subtitle: 'email',
+    },
+    {
+      field: 'roleLabel',
+      header: 'Rol',
+    },
+    {
+      field: 'phone',
+      header: 'Teléfono',
+    },
+    {
+      field: 'statusLabel',
+      header: 'Estatus',
+    },
+    {
+      field: 'actions',
+      header: 'Acciones',
+      width: '150px',
+      align: 'center',
+      actions: [
+        {
+          label: 'Ver',
+          icon: 'eye',
+          severity: 'info',
+          tooltip: 'Ver detalles',
+          command: (rowData) => this.viewUser(rowData)
+        },
+        {
+          label: 'Editar',
+          icon: 'edit',
+          severity: 'primary',
+          tooltip: 'Editar usuario',
+          command: (rowData) => this.editUser(rowData),
+          visible: () => this.canManageUsers
+        },
+        {
+          label: 'Eliminar',
+          icon: 'delete',
+          severity: 'danger',
+          tooltip: 'Eliminar usuario',
+          command: (rowData) => this.confirmDeleteUser(rowData),
+          visible: (rowData) => this.canManageUsers && !rowData.isSelf
+        }
+      ]
+    }
+  ]);
+
+  readonly tableConfig = signal<TableConfig>({
+    showPaginator: true,
+    rows: 10,
+    rowsPerPageOptions: [5, 10, 25, 50],
+    responsive: true,
+    dataKey: 'id',
+    emptyMessage: 'No hay usuarios registrados',
+    tableStyleClass: 'table-hover'
+  });
+
+  public data: any = [];
+  formSidebarConfig: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
+  constructor(
+    private usersService: UsersService,
+    private authService: AuthService,
+    private messageService: MessageService,
   ) {}
 
   ngOnInit(): void {
+    const role = this.authService.currentUser?.role;
+    this.canManageUsers = !!role && MANAGE_ROLES.includes(role);
     this.loadUsers();
   }
 
-  /**
-   * Carga los usuarios desde el servicio
-   * @param page - Número de página a cargar (default: 1)
-   */
+  openFormSidebar(): void {
+    this.selectedUser = null;
+    this.pendingDto = null;
+    this.isDisabled = false;
+    this.formSidebarConfig.visible = true;
+  }
+
+  closeFormSidebar(): void {
+    this.formSidebarConfig.visible = false;
+    this.selectedUser = null;
+    this.pendingDto = null;
+  }
+
   loadUsers(page: number = 1): void {
-    this.loading.set(true);
-    this.error.set(null);
+    this.loading = true;
+    this.error = null;
 
     const offset = (page - 1) * this.itemsPerPage;
 
@@ -74,156 +152,147 @@ export class UsersComponent implements OnInit {
       sortDirection: 'DESC',
     };
 
-    this.usersService.getUsers(queryParams).subscribe({
-      next: (response: ApiPaginatedResponse<IUser[]>) => {
-        // El servicio retorna ApiPaginatedResponse<IUser[]>, pero la estructura real
-        // hace que response.data.result sea IUser[][]
-        // Usamos un type assertion para corregir esto
-        const users = response.data.result as unknown as IUser[];
-        this.users.set(users);
+    this.usersService.getUsersSummary(queryParams).subscribe({
+      next: (response: ApiPaginatedResponse<IUser>) => {
         this.hasNext = response.data.hasNext;
         this.currentPage = page;
-        this.loading.set(false);
+        this.loading = false;
+        this.setTable(response.data.result);
       },
       error: (error) => {
-        this.error.set('Error al cargar los usuarios');
-        this.loading.set(false);
+        this.error = 'Error al cargar los usuarios';
+        this.loading = false;
         console.error('Error loading users:', error);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: 'No se pudieron cargar los usuarios'
+        });
       }
     });
   }
 
-    openFormSidebar(): void {
-    this.formSidebarConfig.visible = true;
-  }
-  /**
-   * Maneja el evento de edición de usuario
-   * @param user - Usuario a editar
-   */
-  onEditUser(user: IUser): void {
-    console.log('Editando usuario:', user);
-    this.formSidebarConfig.visible = true;
-    this.mode = FormMode.EDIT;
-    this.userDto.set(user);
-    const userDto: ICreateUserDto = User.userToCreateDto(user);
-    this.createUserDto.set(userDto);
+  private setTable(users: IUser[]): void {
+    const currentUserId = this.authService.currentUser?.id;
+
+    this.data = users.map(user => ({
+      id: user.id,
+      name: `${user.firstName} ${user.lastName}`.trim(),
+      email: user.email,
+      phone: user.phone || '-',
+      role: user.role,
+      roleLabel: USER_ROLE_LABELS[user.role] || user.role,
+      status: user.status,
+      statusLabel: USER_STATUS_LABELS[user.status] || user.status,
+      isSelf: user.id === currentUserId,
+    }));
   }
 
-  onSaveNewUser(): void { 
-    if(this.mode === FormMode.EDIT){
-      this.editUser();
-    }else{
-      this.saveUser();
-    }
-
-  }
-  /**
-   * Maneja el evento de eliminación de usuario
-   * @param user - Usuario a eliminar
-   */
-  onDeleteUser(user: IUser): void {
-    console.log('Eliminando usuario:', user);
-    // TODO: Implementar lógica de eliminación (confirmación, llamada al servicio, etc.)
+  onUserChange(event: DataChangeEvent<ICreateUserInvitationDto>): void {
+    this.isDisabled = event.isValid;
+    this.pendingDto = event.data;
   }
 
-  /**
-   * Retorna el badge CSS class según el status del usuario
-   * @param status - Status del usuario
-   */
-  getStatusBadgeClass(status: string): string {
-    const statusMap: Record<string, string> = {
-      'active': 'badge-success',
-      'inactive': 'badge-secondary',
-      'suspended': 'badge-danger',
-      'pending': 'badge-warning'
-    };
-    return statusMap[status.toLowerCase()] || 'badge-secondary';
-  }
-
-  /**
-   * Retorna el texto traducido del status
-   * @param status - Status del usuario
-   */
-  getStatusLabel(status: string): string {
-    const statusLabels: Record<string, string> = {
-      'active': 'Activo',
-      'inactive': 'Inactivo',
-      'suspended': 'Suspendido',
-      'pending': 'Pendiente'
-    };
-    return statusLabels[status.toLowerCase()] || status;
-  }
-
-  /**
-   * Retorna el texto traducido del rol
-   * @param role - Rol del usuario
-   */
-  getRoleLabel(role: string): string {
-    const roleLabels: Record<string, string> = {
-      'admin': 'Administrador',
-      'manager': 'Gerente',
-      'employee': 'Empleado',
-      'viewer': 'Visor'
-    };
-    return roleLabels[role.toLowerCase()] || role;
-  }
-saveUser(): void {
-  const userDto = this.createUserDto();
-  if (userDto) {
-    this.usersService.createUser(userDto).subscribe({
+  viewUser(rowData: any): void {
+    if (!rowData?.id) return;
+    this.loading = true;
+    this.usersService.getUserById(rowData.id).subscribe({
       next: (response: ApiResponse<IUser>) => {
-        console.log('Customer enviado exitosamente:', response);
-        this.notificationService.showSuccess('Cliente creado con éxito');
-        this.formSidebarConfig.visible = false;
-        this.loadUsers();
+        this.loading = false;
+        this.selectedUser = response.data;
+        this.pendingDto = null;
+        this.formSidebarConfig.visible = true;
       },
       error: (error) => {
-        console.error('Error enviando customer:', error);
-        this.notificationService.showError(
-          error.message || 'Error al crear el cliente'
-        );
+        this.loading = false;
+        console.error('Error loading user:', error);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: 'No se pudo cargar el usuario'
+        });
       }
     });
-  } else {
-    console.warn('No user data available to save');
-    this.notificationService.showError('No hay datos de usuario para guardar');
   }
-}
-editUser(): void {
-  const userDto = this.updateUserDto();
-  const userId = this.userDto()?.id;
-  if (userDto && userId) {
-    this.usersService.updateUser(userId,userDto).subscribe({
-      next: (response: ApiResponse<IUser>) => {
-        console.log('Customer enviado exitosamente:', response);
-        this.notificationService.showSuccess('Cliente actualizado con éxito');
-        this.formSidebarConfig.visible = false;
-        this.loadUsers();
+
+  editUser(rowData: any): void {
+    this.viewUser(rowData);
+  }
+
+  confirmDeleteUser(rowData: any): void {
+    this.userToDelete = { id: rowData.id, firstName: rowData.name, email: rowData.email } as IUser;
+  }
+
+  cancelDelete(): void {
+    this.userToDelete = null;
+  }
+
+  deleteUser(): void {
+    if (!this.userToDelete?.id || this.deleting) return;
+
+    this.deleting = true;
+    const id = this.userToDelete.id;
+
+    this.usersService.deleteUser(id).subscribe({
+      next: () => {
+        this.deleting = false;
+        this.userToDelete = null;
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Éxito',
+          detail: 'Usuario eliminado con éxito'
+        });
+        this.loadUsers(this.currentPage);
       },
       error: (error) => {
-        console.error('Error enviando customer:', error);
-        this.notificationService.showError(
-          error.message || 'Error al actualizar el cliente'
-        );
+        this.deleting = false;
+        console.error('Error deleting user:', error);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: error?.error?.message || 'No se pudo eliminar el usuario'
+        });
       }
     });
-  } else {
-    console.warn('No user data available to save');
-    this.notificationService.showError('No hay datos de usuario para guardar');
   }
-}
 
-  public onUserEventChange(event: DataChangeEvent<ICreateUserDto>) {
-    console.log(event);
-    if (event.isValid) {
-      this.isDisabled = event.isValid;
-      if (this.mode === FormMode.CREATE) {
-        this.createUserDto.set(new CreateUserDto(event.data));
-      }else{
-        this.updateUserDto.set(CreateUserDto.createToUpdateDto(event.data));
-      }
+  saveUser(): void {
+    if (!this.pendingDto || !this.isDisabled || this.saving) return;
+
+    this.saving = true;
+
+    const onSuccess = (message: string) => {
+      this.saving = false;
+      this.messageService.add({ severity: 'success', summary: 'Éxito', detail: message });
+      this.closeFormSidebar();
+      this.loadUsers(this.currentPage);
+    };
+
+    const onError = (error: any) => {
+      this.saving = false;
+      console.error('Error guardando usuario:', error);
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Error',
+        detail: error?.error?.message || 'Error al guardar el usuario'
+      });
+    };
+
+    if (this.selectedUser?.id) {
+      this.usersService.updateUser(this.selectedUser.id, {
+        firstName: this.pendingDto.firstName,
+        lastName: this.pendingDto.lastName,
+        phone: this.pendingDto.phone,
+        role: this.pendingDto.role,
+      }).subscribe({
+        next: () => onSuccess('Usuario actualizado con éxito'),
+        error: onError,
+      });
+    } else {
+      this.usersService.inviteUser(this.pendingDto).subscribe({
+        next: () => onSuccess('Invitación enviada con éxito'),
+        error: onError,
+      });
     }
-
-    console.log(this.createUserDto());
   }
 }

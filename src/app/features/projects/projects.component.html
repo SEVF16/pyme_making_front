@@ -1,0 +1,49 @@
+<div class="projects-container">
+  <div class="header">
+    <div class="header-content">
+      <h1 class="title">Proyectos</h1>
+      <p class="subtitle">Gestiona los proyectos de servicios para clientes</p>
+    </div>
+    <div class="header-actions">
+      <app-button-lib
+        [configuration]="activeFilterButtonConfig"
+        (buttonClick)="toggleActiveFilter()"
+      />
+      <app-button-lib
+        [configuration]="newProjectButtonConfig"
+        (buttonClick)="createNewProject()"
+      />
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Cargando proyectos...</p>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="alert alert-error">
+      <span>{{ error() }}</span>
+      <button (click)="loadProjects()">Reintentar</button>
+    </div>
+  }
+
+  @if (!loading() && !error()) {
+    @if (projects().length === 0) {
+      <div class="empty-state">
+        <lucide-angular [img]="BriefcaseIcon" [size]="48" />
+        <p>No hay proyectos registrados todavía.</p>
+      </div>
+    } @else {
+      <div class="table-container">
+        <app-custom-data-table
+          [columns]="tableColumns()"
+          [data]="projects()"
+          dataKey="id"
+        />
+      </div>
+    }
+  }
+</div>

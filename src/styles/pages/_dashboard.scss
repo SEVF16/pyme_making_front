@@ -1,0 +1,319 @@
+// =============================================
+// DASHBOARD (Inicio)
+// =============================================
+
+// Al cambiar de período se mantiene el render previo atenuado (sin parpadeo)
+.dash-body {
+  transition: opacity 0.2s ease;
+
+  &.refreshing {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+.dash-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+
+  @media (max-width: 1199.98px) { grid-template-columns: 1fr; }
+}
+
+.dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.section-title {
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+// ---------- Gráfico de barras (una serie) ----------
+$plot-height: 220px;
+
+.bar-chart {
+  position: relative;
+  padding-left: 52px;
+}
+
+.bar-chart-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: $plot-height;
+  pointer-events: none;
+
+  .grid-line {
+    position: absolute;
+    left: 52px;
+    right: 0;
+    height: 0;
+    border-top: 1px solid #eef1f6; // hairline, recesiva
+
+    span {
+      position: absolute;
+      left: -52px;
+      width: 44px;
+      transform: translateY(-50%);
+      text-align: right;
+      font-size: 0.68rem;
+      color: var(--app-text-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+.bar-chart-plot {
+  position: relative;
+  height: $plot-height;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px; // separación de superficie entre barras
+  border-bottom: 1px solid var(--app-border-strong); // línea base
+}
+
+.bar-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+  border-radius: 6px 6px 0 0;
+  transition: background-color 0.12s ease;
+
+  &:hover,
+  &.active,
+  &:focus-visible {
+    background: rgba(99, 102, 241, 0.06); // el área de impacto es toda la columna
+    outline: none;
+
+    .bar { background: var(--primary-600); }
+  }
+}
+
+.bar {
+  position: relative;
+  width: 100%;
+  max-width: 24px; // barras finas, nunca llenan la columna
+  min-height: 2px;
+  border-radius: 4px 4px 0 0; // extremo de datos redondeado, base recta
+  background: var(--primary-500);
+  transition: height 0.35s ease, background-color 0.12s ease;
+
+  &.zero {
+    min-height: 0;
+    height: 0 !important;
+  }
+}
+
+.bar-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--app-text); // el texto nunca usa el color de la serie
+}
+
+.bar-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--app-border);
+  box-shadow: var(--box-shadow-lg);
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+
+  &.left {
+    left: auto;
+    right: 50%;
+    transform: none;
+  }
+
+  strong { font-size: 0.875rem; color: var(--app-text-strong); }
+  span { font-size: 0.75rem; color: var(--app-text); }
+  small { font-size: 0.7rem; color: var(--app-text-muted); }
+}
+
+// El tooltip se posiciona sobre la columna completa
+.bar-col .bar-tooltip {
+  bottom: auto;
+  top: 8px;
+}
+
+.bar-chart-axis {
+  display: flex;
+  gap: 2px;
+  height: 26px;
+  padding-top: 6px;
+
+  span {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    font-size: 0.68rem;
+    color: var(--app-text-muted);
+    white-space: nowrap;
+    overflow: visible;
+    text-transform: capitalize;
+  }
+}
+
+.dash-table {
+  max-height: 260px;
+  overflow: auto;
+}
+
+// ---------- Inventario ----------
+.dash-stock {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.dash-stock-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  color: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover { border-color: var(--app-border-strong); background: var(--app-hover); color: inherit; }
+
+  span:last-child { display: flex; flex-direction: column; line-height: 1.2; }
+  strong { font-size: 1.25rem; color: var(--app-text-strong); }
+  small { font-size: 0.72rem; color: var(--app-text-muted); }
+}
+
+// ---------- Ranking de productos ----------
+.rank-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rank-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: 0.8125rem;
+}
+
+.rank-name {
+  font-weight: 500;
+  color: var(--app-text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-value {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--app-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--primary-50); // pista: paso claro de la misma rampa
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary-500);
+    transition: width 0.4s ease;
+  }
+}
+
+// ---------- Accesos rápidos ----------
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.shortcut {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--app-border);
+  color: inherit;
+  box-shadow: var(--box-shadow-xs);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+
+  &:hover {
+    color: inherit;
+    transform: translateY(-2px);
+    border-color: var(--primary-200);
+    box-shadow: var(--box-shadow-md);
+
+    .shortcut-arrow { color: var(--primary-600); transform: translateX(3px); }
+  }
+}
+
+.shortcut-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--primary-50);
+  color: var(--primary-600);
+}
+
+.shortcut-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  strong { font-size: 0.85rem; color: var(--app-text-strong); }
+  small { font-size: 0.75rem; color: var(--app-text-muted); }
+}
+
+.shortcut-arrow {
+  color: var(--app-text-subtle);
+  transition: transform 0.2s ease, color 0.2s ease;
+}

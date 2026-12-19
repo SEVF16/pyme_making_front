@@ -14,7 +14,7 @@
   --primary-700: #{$color-primary-700};
   --primary-800: #{$color-primary-800};
   --primary-900: #{$color-primary-900};
-  
+
   --primary-color: var(--primary-500);
   --primary-color-text: #ffffff;
 
@@ -37,8 +37,8 @@
   --text-color-muted: #{$primeng-text-color-muted};
 
   // ===== ESTADOS DE SUPERFICIE =====
-  --surface-ground: #{$primeng-surface-ground};
-  --surface-section: #{$primeng-surface-section};
+  --surface-ground: #{$app-background};
+  --surface-section: #{$primeng-surface-50};
   --surface-card: #{$primeng-surface-card};
   --surface-overlay: #{$primeng-surface-overlay};
   --surface-border: #{$primeng-surface-border};
@@ -50,8 +50,49 @@
   --danger-color: #{$color-danger};
   --info-color: #{$color-info};
 
+  // ===== TOKENS DE LA APLICACIÓN (ERP) =====
+  --app-bg: #{$app-background};
+  --app-card: #ffffff;
+  --app-border: #{$gray-200};
+  --app-border-strong: #{$gray-300};
+  --app-text-strong: #{$gray-900};
+  --app-text: #{$gray-700};
+  --app-text-muted: #{$gray-500};
+  --app-text-subtle: #{$gray-400};
+  --app-hover: #{$gray-50};
+
+  --app-success: #{$color-success};
+  --app-success-soft: #{$color-success-50};
+  --app-success-strong: #{$color-success-700};
+  --app-warning: #{$color-warning};
+  --app-warning-soft: #{$color-warning-50};
+  --app-warning-strong: #{$color-warning-700};
+  --app-danger: #{$color-danger};
+  --app-danger-soft: #{$color-danger-50};
+  --app-danger-strong: #{$color-danger-700};
+  --app-info: #{$color-info};
+  --app-info-soft: #{$color-info-50};
+  --app-info-strong: #{$color-info-700};
+  --app-neutral-soft: #{$gray-100};
+  --app-neutral-strong: #{$gray-600};
+
+  --sidebar-bg: #{$sidebar-background};
+  --sidebar-bg-2: #{$sidebar-background-2};
+  --sidebar-text: #{$gray-400};
+  --sidebar-text-strong: #f8fafc;
+  --sidebar-hover: rgba(148, 163, 184, 0.10);
+  --sidebar-active: rgba(99, 102, 241, 0.18);
+  --sidebar-active-text: #ffffff;
+  --sidebar-accent: #{$color-primary-400};
+  --sidebar-border: rgba(148, 163, 184, 0.12);
+
+  --header-height: #{$header-height};
+  --sidebar-width-collapsed: #{$sidebar-width-collapsed};
+  --sidebar-width-expanded: #{$sidebar-width-expanded};
+
   // ===== TIPOGRAFÍA =====
   --font-family: #{$font-family-base};
+  --font-mono: #{$font-family-monospace};
   --font-size-xs: #{$font-size-xs};
   --font-size-sm: #{$font-size-sm};
   --font-size-base: #{$font-size-base};
@@ -72,14 +113,17 @@
   --spacing-12: #{$spacing-12};
 
   // ===== BORDES Y SOMBRAS =====
-  --border-radius: #{$border-radius-base};
+  --border-radius: #{$border-radius-md};
   --border-radius-sm: #{$border-radius-sm};
   --border-radius-lg: #{$border-radius-lg};
   --border-radius-xl: #{$border-radius-xl};
-  
+
+  --box-shadow-xs: #{$shadow-xs};
   --box-shadow-sm: #{$shadow-sm};
   --box-shadow: #{$shadow-base};
   --box-shadow-md: #{$shadow-md};
   --box-shadow-lg: #{$shadow-lg};
   --box-shadow-xl: #{$shadow-xl};
+
+  --focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.22);
 }
