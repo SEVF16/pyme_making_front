@@ -1,0 +1,187 @@
+<p-toast></p-toast>
+
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="RecipeIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Recetas de producción</h1>
+      <p class="page-subtitle">Define qué insumos y en qué cantidad se necesitan para fabricar cada producto.</p>
+    </div>
+  </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nueva receta', icon: PlusIcon, variant: 'primary' }" (buttonClick)="create()"></app-button-lib>
+  </div>
+</header>
+
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Recetas</span></div>
+    <span class="kpi-value num">{{ stats().total }}</span>
+    <span class="kpi-meta">Registradas en la empresa</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Activas</span></div>
+    <span class="kpi-value num">{{ stats().active }}</span>
+    <span class="kpi-meta">Disponibles para producir</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Inactivas</span></div>
+    <span class="kpi-value num">{{ stats().inactive }}</span>
+    <span class="kpi-meta">No se pueden usar en órdenes</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Sin insumos</span></div>
+    <span class="kpi-value num">{{ stats().withoutItems }}</span>
+    <span class="kpi-meta">
+      @if (stats().withoutItems) {
+        <span class="badge warning with-dot">Completar antes de producir</span>
+      } @else {
+        Todas tienen insumos
+      }
+    </span>
+  </article>
+</section>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <label class="search-box mb-0">
+      <span class="search-icon"><lucide-angular [img]="SearchIcon" size="16"></lucide-angular></span>
+      <input type="search" placeholder="Buscar por receta o producto" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar recetas" />
+    </label>
+  </div>
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of statusFilters; track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="status.set(f.value)">{{ f.label }}</button>
+      }
+    </div>
+    <button type="button" class="icon-btn" pTooltip="Actualizar" tooltipPosition="top" (click)="load()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16" [class.spin]="loading()"></lucide-angular>
+    </button>
+  </div>
+</div>
+
+<div class="surface-card">
+  @if (loading() && !recipes().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudieron cargar las recetas</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Reintentar', variant: 'primary', icon: RefreshIcon }" (buttonClick)="load()"></app-button-lib>
+      </div>
+    </div>
+  } @else if (!recipes().length) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="RecipeIcon" size="24"></lucide-angular></span>
+      <h3>Aún no tienes recetas</h3>
+      <p>Una receta indica qué insumos consume la fabricación de un producto. Así funciona la producción:</p>
+      <div class="flow-steps">
+        <div><strong>1. Crea la receta</strong>Elige el producto terminado y sus insumos por lote.</div>
+        <div><strong>2. Crea una orden</strong>Indica cuántos lotes producir y en qué bodega.</div>
+        <div><strong>3. Ejecuta</strong>Se descuentan los insumos y entra el producto al inventario.</div>
+      </div>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Crear primera receta', icon: PlusIcon, variant: 'primary' }" (buttonClick)="create()"></app-button-lib>
+      </div>
+    </div>
+  } @else if (!filtered().length) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="SearchIcon" size="24"></lucide-angular></span>
+      <h3>Sin resultados</h3>
+      <p>Ninguna receta coincide con la búsqueda o el filtro seleccionado.</p>
+    </div>
+  } @else {
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Receta</th>
+            <th>Producto terminado</th>
+            <th class="text-end">Rinde por lote</th>
+            <th>Insumos</th>
+            <th class="text-end">Costo por lote</th>
+            <th class="text-end">Costo unitario</th>
+            <th>Estado</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of filtered(); track r.id) {
+            <tr class="row-link" (click)="view(r)">
+              <td>
+                <div class="cell-title">{{ r.name }}</div>
+                <div class="cell-sub">{{ r.description || formatMinutes(r.productionTimeMinutes) }}</div>
+              </td>
+              <td>
+                <div>{{ r.finishedProduct?.name || '—' }}</div>
+                @if (r.finishedProduct?.sku) {
+                  <div class="cell-sub font-mono">{{ r.finishedProduct?.sku }}</div>
+                }
+              </td>
+              <td class="text-end num">{{ formatQty(r.yieldQuantity) }} {{ r.finishedProduct?.unit || 'u.' }}</td>
+              <td>
+                @if (r.recipeItems.length) {
+                  <span class="num">{{ r.recipeItems.length }}</span>
+                  <span class="cell-sub"> {{ r.recipeItems.length === 1 ? 'insumo' : 'insumos' }}</span>
+                } @else {
+                  <span class="badge warning with-dot">Sin insumos</span>
+                }
+              </td>
+              <td class="text-end num">
+                {{ r.recipeItems.length ? formatCurrency(batchCost(r)) : '—' }}
+                @if (missingCosts(r)) {
+                  <div class="cell-sub" pTooltip="Hay insumos sin costo registrado: el costo real puede ser mayor" tooltipPosition="top">
+                    {{ missingCosts(r) }} sin costo
+                  </div>
+                }
+              </td>
+              <td class="text-end num">{{ r.recipeItems.length ? formatCurrency(unitCost(r)) : '—' }}</td>
+              <td>
+                <span class="badge with-dot" [class.success]="r.isActive" [class.neutral]="!r.isActive">
+                  {{ r.isActive ? 'Activa' : 'Inactiva' }}
+                </span>
+              </td>
+              <td class="text-end">
+                <div class="row-actions">
+                  @if (r.isActive && r.recipeItems.length) {
+                    <button type="button" class="icon-btn" pTooltip="Crear orden de producción" tooltipPosition="top" (click)="newOrder(r, $event)" aria-label="Crear orden">
+                      <lucide-angular [img]="FactoryIcon" size="16"></lucide-angular>
+                    </button>
+                  }
+                  <button type="button" class="icon-btn" pTooltip="Editar" tooltipPosition="top" (click)="edit(r, $event)" aria-label="Editar">
+                    <lucide-angular [img]="EditIcon" size="16"></lucide-angular>
+                  </button>
+                  <button type="button" class="icon-btn" [pTooltip]="r.isActive ? 'Desactivar' : 'Activar'" tooltipPosition="top"
+                          (click)="toggle(r, $event)" [disabled]="busyId() === r.id" [attr.aria-label]="r.isActive ? 'Desactivar' : 'Activar'">
+                    <lucide-angular [img]="r.isActive ? PowerOffIcon : PowerIcon" size="16"></lucide-angular>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (confirmTarget(); as target) {
+  <div class="confirm-overlay" (click)="cancelConfirm()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon warning"><lucide-angular [img]="PowerOffIcon" size="20"></lucide-angular></span>
+      <h3>¿Desactivar «{{ target.name }}»?</h3>
+      <p>No se podrá usar en nuevas órdenes de producción. Las órdenes existentes no se modifican y puedes volver a activarla cuando quieras.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: !!busyId() }" (buttonClick)="cancelConfirm()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Desactivar', variant: 'warning', loading: !!busyId(), disabled: !!busyId() }" (buttonClick)="runConfirm()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}

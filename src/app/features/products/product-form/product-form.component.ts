@@ -1,12 +1,12 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, inject, input, OnChanges, OnInit, output, PLATFORM_ID, SimpleChanges } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { InputComponent } from '../../../shared/components/input/input.component';
 import { Option, SelectLibComponent } from '../../../shared/components/select-lib/select-lib.component';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ToastModule } from 'primeng/toast';
 import { FileUploadModule } from 'primeng/fileupload';
 import { MessageService } from 'primeng/api';
-import { CreateProductDto, ProductChangeEvent, } from '../../../interfaces/product.interfaces';
+import { CreateProductDto, Product, ProductChangeEvent, } from '../../../interfaces/product.interfaces';
 import { debounceTime, filter, startWith, tap } from 'rxjs';
 
 
@@ -22,9 +22,12 @@ interface UploadEvent {
   templateUrl: './product-form.component.html',
   styleUrl: './product-form.component.scss'
 })
-export class ProductFormComponent {
+export class ProductFormComponent implements OnInit, OnChanges {
   private fb = inject(FormBuilder);
-  
+  private platformId = inject(PLATFORM_ID);
+
+  product = input<Product | null>(null);
+
   productForm!: FormGroup;
   categories: Option[] = [
     { label: 'Electrónicos', value: 'electronics' },
@@ -37,6 +40,40 @@ productChange = output<ProductChangeEvent>();
   ngOnInit(): void {
     this.initializeForm();
     this.setupFormListener();
+    this.applyProduct(this.product());
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['product'] && this.productForm) {
+      this.applyProduct(this.product());
+    }
+  }
+
+  private applyProduct(product: Product | null): void {
+    if (!product) {
+      this.productForm.reset({
+        productType: 'physical',
+        isActive: true,
+      });
+      return;
+    }
+
+    this.productForm.patchValue({
+      sku: product.sku,
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      costPrice: product.costPrice ?? 0,
+      category: product.category,
+      brand: product.brand,
+      productType: product.productType,
+      stock: product.stock,
+      minStock: product.minStock,
+      maxStock: product.maxStock,
+      barcode: product.barcode,
+      companyId: product.companyId,
+      isActive: product.isActive,
+    });
   }
 
   onUpload(event:any) {
@@ -74,12 +111,16 @@ productChange = output<ProductChangeEvent>();
       
       // Identificación
       barcode: [''],
-      companyId: ['', Validators.required],
-      
+      companyId: [this.getStoredTenantId()],
+
       // Estados
       isActive: [true],
     });
 
+  }
+
+  private getStoredTenantId(): string {
+    return isPlatformBrowser(this.platformId) ? (localStorage.getItem('tenant_id') || '') : '';
   }
 
   private setupFormListener(): void {
@@ -111,8 +152,8 @@ productChange = output<ProductChangeEvent>();
       stock: formValue.stock,
       minStock: formValue.minStock || undefined,
       maxStock: formValue.maxStock || undefined,
-      images: formValue.images.filter((img:string) => img.trim() !== ''),
-      barcode: formValue.barcode?.trim() || undefined,
+      images: (formValue.images || []).filter((img: string) => img.trim() !== ''),
+      barcode: (formValue.barcode || '').trim() || undefined,
       companyId: formValue.companyId,
       isActive: formValue.isActive
     };

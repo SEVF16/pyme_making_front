@@ -14,7 +14,7 @@ import { CommonModule } from '@angular/common';
 import { TableModule, Table } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
-import { LucideAngularModule, Edit, Eye, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, CircleCheck, Edit, Eye, History, Inbox, Lock, Receipt, Trash2 } from 'lucide-angular';
 
 // Models
 import { 
@@ -45,6 +45,11 @@ export class CustomDataTableComponent implements OnInit {
   readonly EyeIcon = Eye;
   readonly EditIcon = Edit;
   readonly Trash2Icon = Trash2;
+  readonly InboxIcon = Inbox;
+  readonly HistoryIcon = History;
+  readonly CheckIcon = CircleCheck;
+  readonly LockIcon = Lock;
+  readonly ReceiptIcon = Receipt;
 
   // Inputs
   @Input() data: any[] = [];
@@ -148,7 +153,12 @@ export class CustomDataTableComponent implements OnInit {
       'eye': this.EyeIcon,
       'edit': this.EditIcon,
       'trash': this.Trash2Icon,
-      'delete': this.Trash2Icon
+      'delete': this.Trash2Icon,
+      'history': this.HistoryIcon,
+      'kardex': this.HistoryIcon,
+      'check': this.CheckIcon,
+      'lock': this.LockIcon,
+      'receipt': this.ReceiptIcon
     };
     return iconMap[iconName] || this.EyeIcon;
   }

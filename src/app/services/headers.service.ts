@@ -1,14 +1,33 @@
-import { Injectable } from '@angular/core';
+import { Inject, Injectable, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 
+export const STORAGE_KEYS = {
+  token: 'auth_token',
+  user: 'auth_user',
+  tenant: 'tenant_id',
+  refreshToken: 'refresh_token',
+} as const;
+
+/**
+ * Fuente única de los headers HTTP de la aplicación
+ * (Authorization + x-tenant-id), consumidos por BaseApiService y
+ * por el headersInterceptor.
+ *
+ * Al construirse en el navegador se rehidrata desde localStorage, de modo
+ * que tras recargar la página todas las peticiones salen con token y tenant
+ * aunque ningún servicio haya llamado a setTenantId().
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class HeadersService {
   private headers: { [key: string]: string } = {};
+  private readonly isBrowser: boolean;
 
-  constructor() {
-    // Headers por defecto
+  constructor(@Inject(PLATFORM_ID) platformId: Object) {
+    this.isBrowser = isPlatformBrowser(platformId);
     this.setDefaultHeaders();
+    this.hydrateFromStorage();
   }
 
   private setDefaultHeaders(): void {
@@ -17,6 +36,26 @@ export class HeadersService {
       'Accept': 'application/json',
       'X-Requested-With': 'XMLHttpRequest'
     };
+  }
+
+  private hydrateFromStorage(): void {
+    if (!this.isBrowser) {
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem(STORAGE_KEYS.token);
+      const tenantId = localStorage.getItem(STORAGE_KEYS.tenant);
+
+      if (token) {
+        this.headers['Authorization'] = `Bearer ${token}`;
+      }
+      if (tenantId) {
+        this.headers['x-tenant-id'] = tenantId;
+      }
+    } catch {
+      // localStorage no disponible (modo privado, etc.)
+    }
   }
 
   // Obtener todos los headers
@@ -49,14 +88,47 @@ export class HeadersService {
     this.removeHeader('Authorization');
   }
 
-  // Establecer tenant ID
+  // Establecer tenant ID (header + persistencia)
   setTenantId(tenantId: string): void {
     this.setHeader('x-tenant-id', tenantId);
+
+    if (this.isBrowser) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.tenant, tenantId);
+      } catch {
+        // ignorar
+      }
+    }
   }
 
-  // Remover tenant ID
+  // Tenant ID actual
+  getTenantId(): string | null {
+    if (this.headers['x-tenant-id']) {
+      return this.headers['x-tenant-id'];
+    }
+
+    if (this.isBrowser) {
+      try {
+        return localStorage.getItem(STORAGE_KEYS.tenant);
+      } catch {
+        return null;
+      }
+    }
+
+    return null;
+  }
+
+  // Remover tenant ID (header + persistencia)
   removeTenantId(): void {
     this.removeHeader('x-tenant-id');
+
+    if (this.isBrowser) {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.tenant);
+      } catch {
+        // ignorar
+      }
+    }
   }
 
   // Limpiar todos los headers (excepto los por defecto)

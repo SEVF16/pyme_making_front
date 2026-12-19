@@ -46,28 +46,28 @@ export class AdminService extends BaseApiService {
    * Crear nuevo plan de suscripción
    */
   createPlan(dto: CreatePlanDto): Observable<Plan> {
-    return this.post<Plan>(`${this.endpoint}/plans`, dto);
+    return this.postData<Plan>(`${this.endpoint}/plans`, dto);
   }
 
   /**
    * Listar todos los planes activos
    */
   getPlans(): Observable<Plan[]> {
-    return this.get<Plan[]>(`${this.endpoint}/plans`);
+    return this.getData<Plan[]>(`${this.endpoint}/plans`);
   }
 
   /**
    * Obtener plan por ID
    */
   getPlanById(id: string): Observable<Plan> {
-    return this.get<Plan>(`${this.endpoint}/plans/${id}`);
+    return this.getData<Plan>(`${this.endpoint}/plans/${id}`);
   }
 
   /**
    * Actualizar plan existente
    */
   updatePlan(id: string, dto: UpdatePlanDto): Observable<Plan> {
-    return this.put<Plan>(`${this.endpoint}/plans/${id}`, dto);
+    return this.putData<Plan>(`${this.endpoint}/plans/${id}`, dto);
   }
 
   // ==================== EMPRESAS ====================
@@ -85,7 +85,7 @@ export class AdminService extends BaseApiService {
       lastName: string;
     };
   }> {
-    return this.post(`${this.endpoint}/companies`, dto);
+    return this.postData(`${this.endpoint}/companies`, dto);
   }
 
   /**
@@ -98,35 +98,35 @@ export class AdminService extends BaseApiService {
     if (filters?.page) params.page = filters.page;
     if (filters?.limit) params.limit = filters.limit;
 
-    return this.get<PaginatedResponse<CompanyListItem>>(`${this.endpoint}/companies`, params);
+    return this.getData<PaginatedResponse<CompanyListItem>>(`${this.endpoint}/companies`, params);
   }
 
   /**
    * Obtener dashboard completo de una empresa
    */
   getCompanyDashboard(id: string): Observable<CompanyDashboard> {
-    return this.get<CompanyDashboard>(`${this.endpoint}/companies/${id}/dashboard`);
+    return this.getData<CompanyDashboard>(`${this.endpoint}/companies/${id}/dashboard`);
   }
 
   /**
    * Cambiar estado de una empresa
    */
   updateCompanyStatus(id: string, dto: UpdateCompanyStatusDto): Observable<Company> {
-    return this.put<Company>(`${this.endpoint}/companies/${id}/status`, dto);
+    return this.putData<Company>(`${this.endpoint}/companies/${id}/status`, dto);
   }
 
   /**
    * Asignar o cambiar plan de una empresa
    */
   assignPlan(id: string, dto: AssignPlanDto): Observable<Subscription> {
-    return this.put<Subscription>(`${this.endpoint}/companies/${id}/plan`, dto);
+    return this.putData<Subscription>(`${this.endpoint}/companies/${id}/plan`, dto);
   }
 
   /**
    * Extender suscripción de una empresa
    */
   extendSubscription(id: string, dto: ExtendSubscriptionDto): Observable<Subscription> {
-    return this.put<Subscription>(`${this.endpoint}/companies/${id}/subscription/extend`, dto);
+    return this.putData<Subscription>(`${this.endpoint}/companies/${id}/subscription/extend`, dto);
   }
 
   // ==================== MÉTRICAS ====================
@@ -135,6 +135,6 @@ export class AdminService extends BaseApiService {
    * Obtener métricas globales del SaaS
    */
   getMetricsOverview(): Observable<MetricsOverview> {
-    return this.get<MetricsOverview>(`${this.endpoint}/metrics/overview`);
+    return this.getData<MetricsOverview>(`${this.endpoint}/metrics/overview`);
   }
 }

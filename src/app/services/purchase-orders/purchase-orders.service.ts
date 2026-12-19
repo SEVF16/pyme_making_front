@@ -1,15 +1,15 @@
 // purchase-orders.service.ts
-import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { isPlatformBrowser } from '@angular/common';
-import { BaseApiService } from '../base-api.service';
+import { map } from 'rxjs/operators';
+import { BaseApiService, unwrapApiResponse } from '../base-api.service';
+import { toPagedResult } from '../pagination.util';
 
 import {
   PurchaseOrderResponseDto,
   CreatePurchaseOrderDto,
   UpdatePurchaseOrderDto,
-  UpdatePurchaseOrderItemDto,
   SubmitForApprovalDto,
   ApprovePurchaseOrderDto,
   SendToSupplierDto,
@@ -22,236 +22,148 @@ import {
 } from '../../interfaces/purchase-order.interfaces';
 import { HeadersService } from '../headers.service';
 
+/**
+ * Servicio de Órdenes de Compra - alineado con PurchaseOrdersController (backend):
+ *
+ *  POST   /purchase-orders                    crear
+ *  GET    /purchase-orders                    listar (page, limit, search, supplierId, status, type, startDate, endDate, sortBy, sortOrder)
+ *  GET    /purchase-orders/:id                detalle
+ *  PUT    /purchase-orders/:id                actualizar (solo DRAFT)
+ *  DELETE /purchase-orders/:id                eliminar (solo DRAFT)
+ *  PATCH  /purchase-orders/:id/submit         enviar a aprobación
+ *  PATCH  /purchase-orders/:id/approve        aprobar
+ *  PATCH  /purchase-orders/:id/send           enviar al proveedor
+ *  POST   /purchase-orders/:id/receive        recibir ítems
+ *  PATCH  /purchase-orders/:id/cancel         cancelar
+ *  GET    /purchase-orders/stats/summary      estadísticas
+ *  GET    /purchase-orders/pending/approval   pendientes de aprobación
+ *  GET    /purchase-orders/pending/receipt    pendientes de recepción
+ *
+ * Nota: el backend no expone endpoints para agregar/editar/eliminar ítems
+ * sueltos; los ítems se envían completos al crear o actualizar la orden.
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class PurchaseOrdersService extends BaseApiService {
-  private tenantId: string | null = null;
+  private readonly endpoint = 'purchase-orders';
 
   constructor(
     override http: HttpClient,
-    override headersService: HeadersService,
-    @Inject(PLATFORM_ID) private platformId: Object
+    override headersService: HeadersService
   ) {
     super(http, headersService);
-    this.initializeTenantId();
   }
 
-  /**
-   * Inicializa el tenant-id desde localStorage (solo en browser)
-   */
-  private initializeTenantId(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      this.tenantId = localStorage.getItem('tenant_id');
-    }
-  }
+  // ==================== CRUD ====================
 
-  /**
-   * Asegura que el tenant-id esté configurado antes de cada petición
-   */
-  private ensureTenantId(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      const currentTenantId = localStorage.getItem('tenant_id');
-      if (currentTenantId && currentTenantId !== this.tenantId) {
-        this.tenantId = currentTenantId;
-        this.headersService.setTenantId(currentTenantId);
-      }
-    }
-  }
-
-  // ==================== CRUD OPERATIONS ====================
-
-  /**
-   * Crear una nueva orden de compra
-   */
   createPurchaseOrder(purchaseOrder: CreatePurchaseOrderDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.post<ApiResponse<PurchaseOrderResponseDto>>('purchase-orders', purchaseOrder);
+    return this.post<ApiResponse<PurchaseOrderResponseDto>>(this.endpoint, purchaseOrder);
   }
 
-  /**
-   * Obtener todas las órdenes de compra con paginación y filtros
-   */
   getPurchaseOrders(query?: PurchaseOrderQueryDto): Observable<PaginatedResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    const params = this.buildQueryParams(query);
-    return this.get<PaginatedResponse<PurchaseOrderResponseDto>>('purchase-orders', params);
+    const page = Number(query?.page) || 1;
+    const limit = Number(query?.limit) || 10;
+
+    return this.get<any>(this.endpoint, this.buildQueryParams(query)).pipe(
+      map(response => toPagedResult<PurchaseOrderResponseDto>(response, page, limit) as PaginatedResponse<PurchaseOrderResponseDto>)
+    );
   }
 
-  /**
-   * Obtener una orden de compra por ID
-   */
   getPurchaseOrderById(id: string): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.get<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${id}`);
+    return this.get<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}`);
   }
 
-  /**
-   * Actualizar una orden de compra (solo en estado DRAFT)
-   */
   updatePurchaseOrder(id: string, purchaseOrder: UpdatePurchaseOrderDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${id}`, purchaseOrder);
+    return this.put<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}`, purchaseOrder);
   }
 
-  /**
-   * Eliminar una orden de compra (solo en estado DRAFT)
-   */
   deletePurchaseOrder(id: string): Observable<ApiResponse<void>> {
-    this.ensureTenantId();
-    return this.delete<ApiResponse<void>>(`purchase-orders/${id}`);
+    return this.delete<ApiResponse<void>>(`${this.endpoint}/${id}`);
   }
 
-  // ==================== ITEM OPERATIONS ====================
+  // ==================== FLUJO DE APROBACIÓN ====================
 
-  /**
-   * Agregar un ítem a la orden de compra
-   */
-  addItem(orderId: string, item: UpdatePurchaseOrderItemDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.post<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${orderId}/items`, item);
-  }
-
-  /**
-   * Actualizar un ítem de la orden de compra
-   */
-  updateItem(orderId: string, itemId: string, item: UpdatePurchaseOrderItemDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${orderId}/items/${itemId}`, item);
-  }
-
-  /**
-   * Eliminar un ítem de la orden de compra
-   */
-  deleteItem(orderId: string, itemId: string): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.delete<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${orderId}/items/${itemId}`);
-  }
-
-  // ==================== WORKFLOW OPERATIONS ====================
-
-  /**
-   * Enviar orden a aprobación (DRAFT → PENDING_APPROVAL)
-   */
+  /** DRAFT → PENDING_APPROVAL */
   submitForApproval(id: string, dto: SubmitForApprovalDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${id}/submit`, dto);
+    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/submit`, dto);
   }
 
-  /**
-   * Aprobar orden (PENDING_APPROVAL → APPROVED)
-   */
+  /** PENDING_APPROVAL → APPROVED */
   approvePurchaseOrder(id: string, dto: ApprovePurchaseOrderDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${id}/approve`, dto);
+    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/approve`, dto);
   }
 
-  /**
-   * Enviar orden al proveedor (APPROVED → SENT_TO_SUPPLIER)
-   */
+  /** APPROVED → SENT_TO_SUPPLIER */
   sendToSupplier(id: string, dto: SendToSupplierDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${id}/send`, dto);
+    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/send`, dto);
   }
 
-  /**
-   * Recibir ítems de la orden
-   * SENT_TO_SUPPLIER → PARTIALLY_RECEIVED → RECEIVED
-   */
+  /** SENT_TO_SUPPLIER → PARTIALLY_RECEIVED → RECEIVED (POST en el backend) */
   receiveItems(id: string, dto: ReceiveItemDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${id}/receive`, dto);
+    return this.post<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/receive`, dto);
   }
 
-  /**
-   * Cancelar orden de compra
-   */
   cancelPurchaseOrder(id: string, dto: CancelPurchaseOrderDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`purchase-orders/${id}/cancel`, dto);
+    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/cancel`, dto);
   }
 
-  // ==================== QUERY OPERATIONS ====================
+  // ==================== CONSULTAS ====================
 
-  /**
-   * Obtener estadísticas de órdenes de compra
-   */
   getStats(fromDate?: Date, toDate?: Date): Observable<ApiResponse<PurchaseOrderStatsDto>> {
-    this.ensureTenantId();
     const params: any = {};
-    if (fromDate) params['fromDate'] = fromDate.toISOString();
-    if (toDate) params['toDate'] = toDate.toISOString();
-    return this.get<ApiResponse<PurchaseOrderStatsDto>>('purchase-orders/stats', params);
+    if (fromDate) params['startDate'] = fromDate.toISOString();
+    if (toDate) params['endDate'] = toDate.toISOString();
+    return this.get<ApiResponse<PurchaseOrderStatsDto>>(`${this.endpoint}/stats/summary`, params);
   }
 
-  /**
-   * Obtener órdenes por estado
-   */
   getPurchaseOrdersByStatus(status: string, page: number = 1, limit: number = 10): Observable<PaginatedResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
     return this.getPurchaseOrders({ status: status as any, page, limit });
   }
 
-  /**
-   * Obtener órdenes pendientes de aprobación
-   */
-  getPendingApproval(page: number = 1, limit: number = 10): Observable<PaginatedResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    return this.getPurchaseOrdersByStatus('PENDING_APPROVAL', page, limit);
+  getPendingApproval(): Observable<PurchaseOrderResponseDto[]> {
+    return this.get<any>(`${this.endpoint}/pending/approval`).pipe(
+      map(response => unwrapApiResponse<PurchaseOrderResponseDto[]>(response) || [])
+    );
   }
 
-  /**
-   * Obtener órdenes pendientes de recepción
-   */
-  getPendingReceipt(page: number = 1, limit: number = 10): Observable<PaginatedResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
-    const params: any = {
-      page,
-      limit,
-      status: 'SENT_TO_SUPPLIER,PARTIALLY_RECEIVED' // Multiple statuses
-    };
-    return this.get<PaginatedResponse<PurchaseOrderResponseDto>>('purchase-orders', params);
+  getPendingReceipt(): Observable<PurchaseOrderResponseDto[]> {
+    return this.get<any>(`${this.endpoint}/pending/receipt`).pipe(
+      map(response => unwrapApiResponse<PurchaseOrderResponseDto[]>(response) || [])
+    );
   }
 
-  /**
-   * Obtener órdenes de un proveedor específico
-   */
   getPurchaseOrdersBySupplier(supplierId: string, page: number = 1, limit: number = 10): Observable<PaginatedResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
     return this.getPurchaseOrders({ supplierId, page, limit });
   }
 
-  /**
-   * Buscar órdenes por número
-   */
   searchByOrderNumber(orderNumber: string): Observable<PaginatedResponse<PurchaseOrderResponseDto>> {
-    this.ensureTenantId();
     return this.getPurchaseOrders({ orderNumber, limit: 50 });
   }
 
-  // ==================== UTILITIES ====================
+  // ==================== UTILIDADES ====================
 
   /**
-   * Construye los parámetros de query desde el DTO
+   * Mapea el query del front a los parámetros aceptados por PurchaseOrderQueryDto
+   * del backend (que rechaza parámetros desconocidos).
    */
-  private buildQueryParams(query?: PurchaseOrderQueryDto): any {
+  private buildQueryParams(query?: PurchaseOrderQueryDto): Record<string, any> {
     if (!query) return {};
 
-    const params: any = {};
+    const toIso = (value?: Date | string) =>
+      value instanceof Date ? value.toISOString().slice(0, 10) : value;
 
-    if (query.page !== undefined) params['page'] = query.page.toString();
-    if (query.limit !== undefined) params['limit'] = query.limit.toString();
-    if (query.status) params['status'] = query.status;
-    if (query.type) params['type'] = query.type;
-    if (query.supplierId) params['supplierId'] = query.supplierId;
-    if (query.orderNumber) params['orderNumber'] = query.orderNumber;
-    if (query.fromDate) params['fromDate'] = query.fromDate.toString();
-    if (query.toDate) params['toDate'] = query.toDate.toString();
-    if (query.minAmount !== undefined) params['minAmount'] = query.minAmount.toString();
-    if (query.maxAmount !== undefined) params['maxAmount'] = query.maxAmount.toString();
-    if (query.sortBy) params['sortBy'] = query.sortBy;
-    if (query.sortOrder) params['sortOrder'] = query.sortOrder;
-
-    return params;
+    return {
+      page: query.page,
+      limit: query.limit,
+      status: query.status,
+      type: query.type,
+      supplierId: query.supplierId,
+      search: query.orderNumber,
+      startDate: toIso(query.fromDate),
+      endDate: toIso(query.toDate),
+      sortBy: query.sortBy,
+      sortOrder: query.sortOrder ? query.sortOrder.toUpperCase() : undefined,
+    };
   }
 }

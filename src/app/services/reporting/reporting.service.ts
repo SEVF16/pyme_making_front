@@ -63,7 +63,7 @@ export class ReportingService extends BaseApiService {
   getExecutiveDashboard(request: ReportRequestDto): Observable<ExecutiveDashboardDto> {
     this.ensureTenantId();
     const params = this.buildReportParams(request);
-    return this.get<ExecutiveDashboardDto>('reports/executive-dashboard', params);
+    return this.getData<ExecutiveDashboardDto>('reports/executive-dashboard', params);
   }
 
   // ==================== SALES REPORTS ====================
@@ -74,7 +74,7 @@ export class ReportingService extends BaseApiService {
   getSalesByPeriod(request: ReportRequestDto): Observable<SalesByPeriodDto> {
     this.ensureTenantId();
     const params = this.buildReportParams(request);
-    return this.get<SalesByPeriodDto>('reports/sales-by-period', params);
+    return this.getData<SalesByPeriodDto>('reports/sales-by-period', params);
   }
 
   /**
@@ -83,7 +83,7 @@ export class ReportingService extends BaseApiService {
   getTopSellingProducts(request: TopProductsRequestDto): Observable<TopProductsDto> {
     this.ensureTenantId();
     const params = this.buildReportParams(request);
-    return this.get<TopProductsDto>('reports/top-selling-products', params);
+    return this.getData<TopProductsDto>('reports/top-selling-products', params);
   }
 
   // ==================== CUSTOMER REPORTS ====================
@@ -97,7 +97,7 @@ export class ReportingService extends BaseApiService {
   ): Observable<CustomerStatementDto> {
     this.ensureTenantId();
     const params = this.buildReportParams(request);
-    return this.get<CustomerStatementDto>(`reports/customer-statement/${customerId}`, params);
+    return this.getData<CustomerStatementDto>(`reports/customer-statement/${customerId}`, params);
   }
 
   // ==================== FINANCIAL REPORTS ====================
@@ -108,7 +108,7 @@ export class ReportingService extends BaseApiService {
   getOverdueReceivables(request: ReportRequestDto): Observable<OverdueReceivablesDto> {
     this.ensureTenantId();
     const params = this.buildReportParams(request);
-    return this.get<OverdueReceivablesDto>('reports/overdue-receivables', params);
+    return this.getData<OverdueReceivablesDto>('reports/overdue-receivables', params);
   }
 
   // ==================== INVENTORY REPORTS ====================
@@ -118,7 +118,7 @@ export class ReportingService extends BaseApiService {
    */
   getValuedInventory(): Observable<ValuedInventoryDto> {
     this.ensureTenantId();
-    return this.get<ValuedInventoryDto>('reports/valued-inventory');
+    return this.getData<ValuedInventoryDto>('reports/valued-inventory');
   }
 
   // ==================== POS REPORTS ====================
@@ -129,7 +129,7 @@ export class ReportingService extends BaseApiService {
   getPosCashSummary(request: ReportRequestDto): Observable<PosCashSummaryDto> {
     this.ensureTenantId();
     const params = this.buildReportParams(request);
-    return this.get<PosCashSummaryDto>('reports/pos-cash-summary', params);
+    return this.getData<PosCashSummaryDto>('reports/pos-cash-summary', params);
   }
 
   // ==================== UTILITIES ====================

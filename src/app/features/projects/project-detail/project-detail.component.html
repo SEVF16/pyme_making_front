@@ -1,0 +1,429 @@
+<div class="project-detail-container">
+  @if (loading()) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Cargando proyecto...</p>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="alert alert-error">
+      <span>{{ error() }}</span>
+      <app-button-lib
+        [configuration]="backButtonConfig"
+        (buttonClick)="goBack()"
+      />
+    </div>
+  }
+
+  @if (project() && !loading()) {
+    <div class="project-content">
+      <div class="project-header">
+        <div class="header-left">
+          <app-button-lib
+            [configuration]="backButtonConfig"
+            (buttonClick)="goBack()"
+          />
+          <div class="header-info">
+            <h1 class="project-name">{{ project()!.name }}</h1>
+            <span
+              class="status-badge"
+              [style.background-color]="getStatusColor(project()!.status)"
+            >
+              {{ getStatusLabel(project()!.status) }}
+            </span>
+          </div>
+        </div>
+        <div class="header-actions">
+          @if (canPerformAction('start')) {
+            <app-button-lib
+              [configuration]="startButtonConfig"
+              (buttonClick)="startProject()"
+            />
+          }
+          @if (canPerformAction('complete')) {
+            <app-button-lib
+              [configuration]="completeButtonConfig"
+              (buttonClick)="completeProject()"
+            />
+          }
+          @if (canPerformAction('edit')) {
+            <app-button-lib
+              [configuration]="{ variant: 'outline', size: 'md', icon: EditIcon, text: 'Editar', iconPosition: 'left' }"
+              (buttonClick)="editProject()"
+            />
+          }
+          @if (canPerformAction('cancel')) {
+            <app-button-lib
+              [configuration]="cancelButtonConfig"
+              (buttonClick)="cancelProject()"
+            />
+          }
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab-btn" [class.active]="activeTab() === 'info'" (click)="setTab('info')">
+          Información
+        </button>
+        <button class="tab-btn" [class.active]="activeTab() === 'tasks'" (click)="setTab('tasks')">
+          <lucide-angular [img]="ListTodoIcon" [size]="16" />
+          Tareas ({{ tasks().length }})
+        </button>
+        <button class="tab-btn" [class.active]="activeTab() === 'time'" (click)="setTab('time')">
+          <lucide-angular [img]="ClockIcon" [size]="16" />
+          Horas ({{ timeEntries().length }})
+        </button>
+        <button class="tab-btn" [class.active]="activeTab() === 'summary'" (click)="setTab('summary')">
+          <lucide-angular [img]="BarChart3Icon" [size]="16" />
+          Resumen
+        </button>
+      </div>
+
+      <!-- Tab: Información -->
+      @if (activeTab() === 'info') {
+        <div class="tab-content">
+          <div class="info-section">
+            <h2 class="section-title">Información General</h2>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="info-label">Cliente ID:</span>
+                <span class="info-value">{{ project()!.customerId }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Servicio:</span>
+                <span class="info-value">{{ project()!.product?.name || project()!.productId }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Tipo de Facturación:</span>
+                <span class="info-value">{{ getBillingTypeLabel(project()!.billingType) }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Precio Vendido:</span>
+                <span class="info-value">{{ formatCurrency(project()!.soldPrice) }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Horas Estimadas:</span>
+                <span class="info-value">{{ project()!.estimatedHours != null ? project()!.estimatedHours + ' h' : '-' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Horas Reales:</span>
+                <span class="info-value">{{ project()!.actualHours || 0 }} h</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Costo Real:</span>
+                <span class="info-value">{{ formatCurrency(project()!.actualCost) }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Fecha de Inicio:</span>
+                <span class="info-value">{{ formatDate(project()!.startDate) }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Fecha Límite:</span>
+                <span class="info-value">{{ formatDate(project()!.dueDate) }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Fecha de Completado:</span>
+                <span class="info-value">{{ formatDate(project()!.completedDate) }}</span>
+              </div>
+              @if (project()!.contactPerson) {
+                <div class="info-item">
+                  <span class="info-label">Contacto:</span>
+                  <span class="info-value">{{ project()!.contactPerson }}</span>
+                </div>
+              }
+              @if (project()!.contactEmail) {
+                <div class="info-item">
+                  <span class="info-label">Email de Contacto:</span>
+                  <span class="info-value">{{ project()!.contactEmail }}</span>
+                </div>
+              }
+            </div>
+            @if (project()!.description) {
+              <div class="description-block">
+                <span class="info-label">Descripción:</span>
+                <p class="note-text">{{ project()!.description }}</p>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Tab: Tareas -->
+      @if (activeTab() === 'tasks') {
+        <div class="tab-content">
+          <div class="tab-section-header">
+            <h2 class="section-title">Tareas del Proyecto</h2>
+            @if (canPerformAction('addTask')) {
+              <app-button-lib
+                [configuration]="addTaskButtonConfig"
+                (buttonClick)="toggleTaskForm()"
+              />
+            }
+          </div>
+
+          @if (showTaskForm()) {
+            <form [formGroup]="taskForm" (ngSubmit)="submitTask()" class="inline-form">
+              <div class="form-grid">
+                <div class="form-field span-2">
+                  <label class="form-label">Nombre <span class="required">*</span></label>
+                  <app-input type="text" [control]="taskForm.get('name')" placeholder="Nombre de la tarea" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Prioridad</label>
+                  <app-select-lib [options]="priorityOptions()" formControlName="priority" placeholder="Seleccione prioridad" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Horas Estimadas</label>
+                  <app-input type="number" [control]="taskForm.get('estimatedHours')" placeholder="0" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Fecha Límite</label>
+                  <app-input type="date" [control]="taskForm.get('dueDate')" placeholder="Seleccione una fecha" />
+                </div>
+                <div class="form-field span-2">
+                  <label class="form-label">Descripción</label>
+                  <app-input type="text" [control]="taskForm.get('description')" placeholder="Descripción de la tarea" />
+                </div>
+              </div>
+              <div class="inline-form-actions">
+                <app-button-lib
+                  [configuration]="{ variant: 'outline', size: 'md', text: 'Cancelar' }"
+                  (buttonClick)="toggleTaskForm()"
+                  type="button"
+                />
+                <app-button-lib
+                  [configuration]="saveTaskButtonConfig"
+                  type="submit"
+                />
+              </div>
+            </form>
+          }
+
+          @if (tasks().length === 0) {
+            <p class="empty-text">No hay tareas registradas para este proyecto.</p>
+          } @else {
+            <div class="task-list">
+              @for (task of tasks(); track task.id) {
+                <div class="task-card">
+                  <div class="task-main">
+                    <div class="task-title-row">
+                      <span class="task-name">{{ task.name }}</span>
+                      <span class="status-badge small" [style.background-color]="getTaskStatusColor(task.status)">
+                        {{ getTaskStatusLabel(task.status) }}
+                      </span>
+                      <span class="priority-badge" [style.color]="getTaskPriorityColor(task.priority)">
+                        {{ getTaskPriorityLabel(task.priority) }}
+                      </span>
+                    </div>
+                    @if (task.description) {
+                      <p class="task-description">{{ task.description }}</p>
+                    }
+                    <div class="task-meta">
+                      @if (task.estimatedHours != null) {
+                        <span>Est.: {{ task.estimatedHours }} h</span>
+                      }
+                      <span>Real: {{ task.actualHours || 0 }} h</span>
+                      @if (task.dueDate) {
+                        <span>Vence: {{ formatDate(task.dueDate) }}</span>
+                      }
+                    </div>
+                  </div>
+                  <div class="task-actions">
+                    @if (canStartTask(task)) {
+                      <app-button-lib
+                        [configuration]="{ variant: 'outline', size: 'sm', text: 'Iniciar', icon: PlayCircleIcon, iconPosition: 'left' }"
+                        (buttonClick)="startTask(task)"
+                      />
+                    }
+                    @if (canCompleteTask(task)) {
+                      <app-button-lib
+                        [configuration]="{ variant: 'primary', size: 'sm', text: 'Completar', icon: CheckCircleIcon, iconPosition: 'left' }"
+                        (buttonClick)="completeTask(task)"
+                      />
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Tab: Horas -->
+      @if (activeTab() === 'time') {
+        <div class="tab-content">
+          <div class="tab-section-header">
+            <h2 class="section-title">Registro de Horas</h2>
+            @if (canPerformAction('addTime')) {
+              <app-button-lib
+                [configuration]="addTimeButtonConfig"
+                (buttonClick)="toggleTimeForm()"
+              />
+            }
+          </div>
+
+          @if (showTimeForm()) {
+            <form [formGroup]="timeForm" (ngSubmit)="submitTime()" class="inline-form">
+              <div class="form-grid">
+                <div class="form-field">
+                  <label class="form-label">Tarea (opcional)</label>
+                  <app-select-lib [options]="taskOptions()" formControlName="taskId" placeholder="Sin tarea asociada" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Horas <span class="required">*</span></label>
+                  <app-input type="number" [control]="timeForm.get('hours')" placeholder="1" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Fecha de Trabajo <span class="required">*</span></label>
+                  <app-input type="date" [control]="timeForm.get('workDate')" placeholder="Seleccione una fecha" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Tarifa por Hora</label>
+                  <app-input type="number" [control]="timeForm.get('hourlyRate')" placeholder="0" />
+                </div>
+                <div class="form-field span-2">
+                  <label class="form-label">Descripción</label>
+                  <app-input type="text" [control]="timeForm.get('description')" placeholder="Descripción del trabajo realizado" />
+                </div>
+              </div>
+              <div class="inline-form-actions">
+                <app-button-lib
+                  [configuration]="{ variant: 'outline', size: 'md', text: 'Cancelar' }"
+                  (buttonClick)="toggleTimeForm()"
+                  type="button"
+                />
+                <app-button-lib
+                  [configuration]="saveTimeButtonConfig"
+                  type="submit"
+                />
+              </div>
+            </form>
+          }
+
+          @if (timeEntries().length === 0) {
+            <p class="empty-text">No hay horas registradas para este proyecto.</p>
+          } @else {
+            <div class="items-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Horas</th>
+                    <th>Descripción</th>
+                    <th>Tarifa</th>
+                    <th>Costo Total</th>
+                    <th>Facturable</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (entry of timeEntries(); track entry.id) {
+                    <tr>
+                      <td>{{ formatDate(entry.workDate) }}</td>
+                      <td class="text-center">{{ entry.hours }}</td>
+                      <td>{{ entry.description || '-' }}</td>
+                      <td class="text-right">{{ entry.hourlyRate != null ? formatCurrency(entry.hourlyRate) : '-' }}</td>
+                      <td class="text-right">{{ entry.totalCost != null ? formatCurrency(entry.totalCost) : '-' }}</td>
+                      <td class="text-center">{{ entry.isBillable ? 'Sí' : 'No' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Tab: Resumen / Rentabilidad -->
+      @if (activeTab() === 'summary') {
+        <div class="tab-content">
+          <div class="summary-grid">
+            @if (summary()) {
+              <div class="summary-card">
+                <h2 class="section-title">Resumen de Horas y Costo</h2>
+                <div class="info-grid">
+                  <div class="info-item">
+                    <span class="info-label">Total de Horas:</span>
+                    <span class="info-value">{{ summary()!.totalHours }} h</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Costo Total:</span>
+                    <span class="info-value">{{ formatCurrency(summary()!.totalCost) }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Margen de Ganancia:</span>
+                    <span class="info-value">{{ formatCurrency(summary()!.profitMargin) }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Margen %:</span>
+                    <span class="info-value">{{ summary()!.profitMarginPercentage | number: '1.1-1' }}%</span>
+                  </div>
+                </div>
+
+                @if (summary()!.hoursByTask.length > 0) {
+                  <div class="hours-by-task">
+                    <h3 class="subsection-title">Horas por Tarea</h3>
+                    <ul class="hours-list">
+                      @for (item of summary()!.hoursByTask; track item.task) {
+                        <li>
+                          <span>{{ item.task }}</span>
+                          <span>{{ item.hours }} h</span>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (profitability()) {
+              <div class="summary-card">
+                <h2 class="section-title">Análisis de Rentabilidad</h2>
+                <div class="info-grid">
+                  <div class="info-item">
+                    <span class="info-label">Precio Vendido:</span>
+                    <span class="info-value">{{ formatCurrency(profitability()!.soldPrice) }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Costo Real:</span>
+                    <span class="info-value">{{ formatCurrency(profitability()!.actualCost) }}</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Horas Reales:</span>
+                    <span class="info-value">{{ profitability()!.actualHours }} h</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Margen de Ganancia:</span>
+                    <span class="info-value" [style.color]="getProfitabilityColor(profitability()!.isProfitable)">
+                      {{ formatCurrency(profitability()!.profitMargin) }}
+                    </span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Margen %:</span>
+                    <span class="info-value" [style.color]="getProfitabilityColor(profitability()!.isProfitable)">
+                      {{ profitability()!.profitMarginPercentage | number: '1.1-1' }}%
+                    </span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">¿Es Rentable?</span>
+                    <span
+                      class="status-badge small"
+                      [style.background-color]="getProfitabilityColor(profitability()!.isProfitable)"
+                    >
+                      {{ profitability()!.isProfitable ? 'Sí' : 'No' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            }
+
+            @if (!summary() && !profitability()) {
+              <p class="empty-text">No hay datos de resumen disponibles todavía.</p>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

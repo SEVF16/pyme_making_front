@@ -58,15 +58,22 @@ export interface CashMovement {
 // REQUEST DTOs - POS SALES
 // ============================================
 
+/**
+ * Ítem de venta POS (CreatePOSSaleItemDto del backend).
+ * El backend calcula: lineTotal = cantidad × precio − discount; IVA 19% sobre el neto.
+ */
 export interface CreatePOSSaleItemDto {
   productId?: string;
   description: string;
   sku?: string;
+  barcode?: string;
+  unit?: string;
   quantity: number;
   unitPrice: number;
+  /** Descuento en monto (CLP) - es el que usa el backend para el total */
+  discount?: number;
+  /** Informativo: el backend no lo aplica al total */
   discountPercentage?: number;
-  discountAmount?: number;
-  taxRate?: number;
   notes?: string;
 }
 
@@ -95,11 +102,8 @@ export interface UpdatePOSSaleDto {
   items?: CreatePOSSaleItemDto[];
 }
 
+/** PATCH /pos/sales/:id/complete (el backend solo acepta datos del cajero) */
 export interface CompletePOSSaleDto {
-  amountReceived?: number;
-  paymentMethod?: POSPaymentMethod;
-  paymentDetails?: PaymentDetails;
-  transactionReference?: string;
   cashierId?: string;
   cashierName?: string;
 }
@@ -294,7 +298,7 @@ export interface POSSessionQueryDto {
 
 export const POS_SALE_STATUS_LABELS: Record<POSSaleStatus, string> = {
   [POSSaleStatus.OPEN]: 'Abierta',
-  [POSSaleStatus.AWAITING_INVOICE]: 'Esperando Boleta',
+  [POSSaleStatus.AWAITING_INVOICE]: 'Pendiente de documento',
   [POSSaleStatus.AWAITING_SII_CONFIRMATION]: 'Esperando SII',
   [POSSaleStatus.COMPLETED]: 'Completada',
   [POSSaleStatus.CANCELLED]: 'Cancelada',
@@ -351,37 +355,19 @@ export function calculateSaleTotal(items: CreatePOSSaleItemDto[]): {
   taxTotal: number;
   total: number;
 } {
-  let subtotal = 0;
-  let discountTotal = 0;
-  let taxTotal = 0;
+  // Misma fórmula que POSSale.recalculateTotals() en el backend
+  const subtotal = items.reduce(
+    (sum, item) => sum + Math.max(0, (item.quantity || 0) * (item.unitPrice || 0) - (item.discount || 0)),
+    0
+  );
+  const discountTotal = items.reduce((sum, item) => sum + (item.discount || 0), 0);
+  const taxTotal = subtotal * POS_TAX_RATE;
 
-  items.forEach(item => {
-    const itemSubtotal = item.quantity * item.unitPrice;
-    let itemDiscount = 0;
-
-    if (item.discountPercentage) {
-      itemDiscount = itemSubtotal * (item.discountPercentage / 100);
-    } else if (item.discountAmount) {
-      itemDiscount = item.discountAmount;
-    }
-
-    const itemNeto = itemSubtotal - itemDiscount;
-    const itemTax = itemNeto * ((item.taxRate || 19) / 100);
-
-    subtotal += itemSubtotal;
-    discountTotal += itemDiscount;
-    taxTotal += itemTax;
-  });
-
-  const total = subtotal - discountTotal + taxTotal;
-
-  return {
-    subtotal,
-    discountTotal,
-    taxTotal,
-    total
-  };
+  return { subtotal, discountTotal, taxTotal, total: subtotal + taxTotal };
 }
+
+/** IVA aplicado por el backend del POS sobre el neto */
+export const POS_TAX_RATE = 0.19;
 
 /**
  * Calcula el vuelto a entregar al cliente

@@ -16,6 +16,22 @@
     </div>
   }
 
+  @if (sale() && !loading() && sale()!.status === 'AWAITING_INVOICE') {
+    <div class="alert alert-warning pos-pending">
+      @if (polling() || finalizing()) {
+        <span class="spinner-border spinner-border-sm"></span>
+        <span><strong>Finalizando la venta…</strong> Emitiendo el documento y descontando stock.</span>
+      } @else {
+        <div class="pos-pending-text">
+          <strong>La venta quedó pendiente de finalizar.</strong>
+          <span>El cobro está registrado, pero falta cerrar la venta y descontar el stock.</span>
+          @if (finalizeError()) { <span class="text-danger">{{ finalizeError() }}</span> }
+        </div>
+        <button type="button" class="btn btn-primary" (click)="finalizeSale()">Finalizar venta</button>
+      }
+    </div>
+  }
+
   @if (sale() && !loading()) {
     <div class="sale-content">
       <div class="sale-header">

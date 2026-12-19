@@ -1,269 +1,299 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
+import { DropdownModule } from 'primeng/dropdown';
+import { TooltipModule } from 'primeng/tooltip';
+import {
+  ChevronLeft, ChevronRight, CircleCheck, Clock, LucideAngularModule, Plus, Receipt, RefreshCw, Store, TriangleAlert, Wallet
+} from 'lucide-angular';
+import { forkJoin, of } from 'rxjs';
+import { catchError, finalize } from 'rxjs/operators';
+
 import { POSSalesService } from '../../../services/pos/pos-sales.service';
 import {
+  POSPaymentMethod,
   POSSaleResponseDto,
   POSSaleStatus,
-  POSPaymentMethod,
+  POS_PAYMENT_METHOD_LABELS,
   POS_SALE_STATUS_LABELS,
-  POS_SALE_STATUS_COLORS,
-  POS_PAYMENT_METHOD_LABELS
 } from '../../../interfaces/pos.interfaces';
-import { ButtonLibComponent } from '../../../shared/components/buttonlib/button-lib.component';
-import { ButtonConfig } from '../../../shared/components/buttonlib/interfaces/button.interface';
-import { Plus, Eye, LucideAngularModule } from 'lucide-angular';
 import { CustomDataTableComponent } from '../../../shared/components/data-table/custom-data-table.component';
+import { TableColumn, TableConfig } from '../../../shared/components/data-table/models/data-table.models';
+
+type StatusFilter = 'ALL' | POSSaleStatus;
+
+interface SalesStats {
+  totalSales: number;
+  completedSales: number;
+  cancelledSales: number;
+  refundedSales: number;
+  totalRevenue: number;
+  averageTicket: number;
+}
+
+const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+
+/** Clase de badge por estado (el texto siempre acompaña al color) */
+const STATUS_BADGE: Record<POSSaleStatus, string> = {
+  [POSSaleStatus.OPEN]: 'info',
+  [POSSaleStatus.AWAITING_INVOICE]: 'warning',
+  [POSSaleStatus.AWAITING_SII_CONFIRMATION]: 'warning',
+  [POSSaleStatus.COMPLETED]: 'success',
+  [POSSaleStatus.CANCELLED]: 'neutral',
+  [POSSaleStatus.REFUNDED]: 'danger',
+};
 
 @Component({
   selector: 'app-pos-sales',
   standalone: true,
-  imports: [
-    CommonModule,
-    CustomDataTableComponent,
-    ButtonLibComponent,
-    LucideAngularModule
-  ],
+  imports: [CommonModule, FormsModule, RouterModule, ToastModule, DropdownModule, TooltipModule, LucideAngularModule, CustomDataTableComponent],
   templateUrl: './pos-sales.component.html',
-  styleUrl: './pos-sales.component.scss'
+  styleUrl: './pos-sales.component.scss',
+  providers: [MessageService],
 })
 export class POSSalesComponent implements OnInit {
+  readonly StoreIcon = Store;
   readonly PlusIcon = Plus;
-  readonly EyeIcon = Eye;
+  readonly RefreshIcon = RefreshCw;
+  readonly RevenueIcon = Wallet;
+  readonly SalesIcon = Receipt;
+  readonly TicketIcon = CircleCheck;
+  readonly PendingIcon = Clock;
+  readonly AlertIcon = TriangleAlert;
+  readonly PrevIcon = ChevronLeft;
+  readonly NextIcon = ChevronRight;
 
-  sales = signal<POSSaleResponseDto[]>([]);
-  loading = signal<boolean>(false);
-  error = signal<string | null>(null);
+  readonly pageSize = 20;
 
-  // Paginación
-  currentPage = signal<number>(1);
-  pageSize = signal<number>(10);
-  totalItems = signal<number>(0);
+  readonly sales = signal<POSSaleResponseDto[]>([]);
+  readonly stats = signal<SalesStats | null>(null);
+  readonly pendingCount = signal(0);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly page = signal(1);
+  readonly hasNext = signal(false);
+  readonly finalizingId = signal<string | null>(null);
 
   // Filtros
-  selectedStatus = signal<POSSaleStatus | 'ALL'>('ALL');
-  selectedPaymentMethod = signal<POSPaymentMethod | 'ALL'>('ALL');
-  startDate = signal<string>('');
-  endDate = signal<string>('');
+  status: StatusFilter = 'ALL';
+  paymentMethod: POSPaymentMethod | 'ALL' = 'ALL';
+  startDate = '';
+  endDate = '';
+  /** Filtro por sesión de caja (desde Sesiones de caja → Ver ventas) */
+  readonly sessionId = signal<string | null>(null);
+  readonly sessionLabel = signal<string | null>(null);
 
-  // Opciones para filtros
-  statusOptions = [
+  readonly statusOptions = [
     { value: 'ALL', label: 'Todos los estados' },
-    { value: POSSaleStatus.OPEN, label: POS_SALE_STATUS_LABELS[POSSaleStatus.OPEN] },
-    { value: POSSaleStatus.AWAITING_INVOICE, label: POS_SALE_STATUS_LABELS[POSSaleStatus.AWAITING_INVOICE] },
-    { value: POSSaleStatus.AWAITING_SII_CONFIRMATION, label: POS_SALE_STATUS_LABELS[POSSaleStatus.AWAITING_SII_CONFIRMATION] },
-    { value: POSSaleStatus.COMPLETED, label: POS_SALE_STATUS_LABELS[POSSaleStatus.COMPLETED] },
-    { value: POSSaleStatus.CANCELLED, label: POS_SALE_STATUS_LABELS[POSSaleStatus.CANCELLED] },
-    { value: POSSaleStatus.REFUNDED, label: POS_SALE_STATUS_LABELS[POSSaleStatus.REFUNDED] }
+    ...Object.values(POSSaleStatus).map(s => ({ value: s, label: POS_SALE_STATUS_LABELS[s] })),
   ];
 
-  paymentMethodOptions = [
-    { value: 'ALL', label: 'Todos los métodos' },
-    { value: POSPaymentMethod.CASH, label: POS_PAYMENT_METHOD_LABELS[POSPaymentMethod.CASH] },
-    { value: POSPaymentMethod.CARD, label: POS_PAYMENT_METHOD_LABELS[POSPaymentMethod.CARD] },
-    { value: POSPaymentMethod.TRANSFER, label: POS_PAYMENT_METHOD_LABELS[POSPaymentMethod.TRANSFER] },
-    { value: POSPaymentMethod.MULTIPLE, label: POS_PAYMENT_METHOD_LABELS[POSPaymentMethod.MULTIPLE] },
-    { value: POSPaymentMethod.OTHER, label: POS_PAYMENT_METHOD_LABELS[POSPaymentMethod.OTHER] }
+  readonly paymentOptions = [
+    { value: 'ALL', label: 'Todos los medios' },
+    ...Object.values(POSPaymentMethod).map(m => ({ value: m, label: POS_PAYMENT_METHOD_LABELS[m] })),
   ];
 
-  newSaleButtonConfig: ButtonConfig = {
-    variant: 'primary',
-    size: 'md',
-    icon: this.PlusIcon,
-    text: 'Nueva Venta',
-    iconPosition: 'left'
+  readonly columns: TableColumn[] = [
+    {
+      field: 'saleNumber',
+      header: 'Venta',
+      template: 'nameWithSubtitle',
+      subtitle: 'dateLabel',
+    },
+    {
+      field: 'statusHtml',
+      header: 'Estado',
+      customRender: (row) => row.statusHtml,
+    },
+    { field: 'paymentLabel', header: 'Medio de pago' },
+    { field: 'unitsLabel', header: 'Ítems' },
+    { field: 'cashierName', header: 'Cajero' },
+    { field: 'totalLabel', header: 'Total', align: 'right' },
+    {
+      field: 'actions',
+      header: '',
+      width: '110px',
+      align: 'center',
+      actions: [
+        {
+          label: 'Finalizar',
+          icon: 'check',
+          severity: 'success',
+          tooltip: 'Finalizar venta pendiente',
+          visible: (row) => row.status === POSSaleStatus.AWAITING_INVOICE,
+          disabled: (row) => this.finalizingId() === row.id,
+          command: (row) => this.finalize(row),
+        },
+        {
+          label: 'Ver',
+          icon: 'eye',
+          severity: 'primary',
+          tooltip: 'Ver detalle',
+          command: (row) => this.router.navigate(['/pos/sales', row.id]),
+        },
+      ],
+    },
+  ];
+
+  readonly tableConfig: TableConfig = {
+    showPaginator: false,
+    dataKey: 'id',
+    emptyMessage: 'No hay ventas con estos filtros',
   };
 
-  columns: any[] = [
-    {
-      key: 'saleNumber',
-      header: 'N° Venta',
-      sortable: true,
-      width: '120px'
-    },
-    {
-      key: 'saleDate',
-      header: 'Fecha',
-      sortable: true,
-      width: '140px',
-      render: (row: POSSaleResponseDto) => this.formatDate(row.saleDate)
-    },
-    {
-      key: 'status',
-      header: 'Estado',
-      sortable: true,
-      width: '150px',
-      render: (row: POSSaleResponseDto) => this.renderStatus(row.status)
-    },
-    {
-      key: 'paymentMethod',
-      header: 'Método de Pago',
-      sortable: true,
-      width: '140px',
-      render: (row: POSSaleResponseDto) => POS_PAYMENT_METHOD_LABELS[row.paymentMethod]
-    },
-    {
-      key: 'total',
-      header: 'Total',
-      sortable: true,
-      width: '120px',
-      align: 'right',
-      render: (row: POSSaleResponseDto) => this.formatCurrency(row.total)
-    },
-    {
-      key: 'itemCount',
-      header: 'Items',
-      sortable: true,
-      width: '80px',
-      align: 'center'
-    },
-    {
-      key: 'cashierName',
-      header: 'Cajero',
-      sortable: true,
-      width: '150px'
-    },
-    {
-      key: 'actions',
-      header: 'Acciones',
-      width: '100px',
-      align: 'center',
-      render: (row: POSSaleResponseDto) => this.renderActions(row)
-    }
-  ];
+  /** Filas listas para la tabla */
+  readonly rows = computed(() =>
+    this.sales().map(s => ({
+      ...s,
+      dateLabel: this.formatDate(s.completedAt || s.saleDate),
+      statusHtml: `<span class="badge with-dot ${STATUS_BADGE[s.status] || 'neutral'}">${POS_SALE_STATUS_LABELS[s.status] || s.status}</span>`,
+      paymentLabel: POS_PAYMENT_METHOD_LABELS[s.paymentMethod] || s.paymentMethod,
+      unitsLabel: s.items?.length
+        ? `${s.totalUnits ?? s.items.reduce((u, i) => u + Number(i.quantity || 0), 0)} u. · ${s.items.length} línea${s.items.length === 1 ? '' : 's'}`
+        : '—',
+      cashierName: s.cashierName || '—',
+      totalLabel: clp.format(Number(s.total) || 0),
+    }))
+  );
 
   constructor(
     private salesService: POSSalesService,
-    private router: Router
+    private messageService: MessageService,
+    readonly router: Router,
+    private route: ActivatedRoute,
   ) {}
 
   ngOnInit(): void {
-    this.loadSales();
+    const params = this.route.snapshot.queryParamMap;
+    this.sessionId.set(params.get('sessionId'));
+    this.sessionLabel.set(params.get('session'));
+    this.load();
   }
 
-  loadSales(): void {
+  clearSession(): void {
+    this.sessionId.set(null);
+    this.sessionLabel.set(null);
+    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    this.load(1);
+  }
+
+  load(page: number = this.page()): void {
     this.loading.set(true);
     this.error.set(null);
 
-    const query: any = {
-      page: this.currentPage(),
-      limit: this.pageSize()
-    };
+    const query: any = { page, limit: this.pageSize };
+    if (this.status !== 'ALL') query.status = this.status;
+    if (this.paymentMethod !== 'ALL') query.paymentMethod = this.paymentMethod;
+    if (this.startDate) query.startDate = this.startDate;
+    if (this.endDate) query.endDate = this.endDate;
+    if (this.sessionId()) query.sessionId = this.sessionId();
 
-    if (this.selectedStatus() !== 'ALL') {
-      query.status = this.selectedStatus();
-    }
-
-    if (this.selectedPaymentMethod() !== 'ALL') {
-      query.paymentMethod = this.selectedPaymentMethod();
-    }
-
-    if (this.startDate()) {
-      query.startDate = this.startDate();
-    }
-
-    if (this.endDate()) {
-      query.endDate = this.endDate();
-    }
-
-    this.salesService.list(query).subscribe({
-      next: (response) => {
-        this.sales.set(response.data);
-   
-        this.loading.set(false);
-      },
-      error: (error) => {
-        this.error.set('Error al cargar las ventas');
-        this.loading.set(false);
-      }
-    });
+    forkJoin({
+      list: this.salesService.list(query),
+      stats: this.salesService.getSalesStats(this.startDate || undefined, this.endDate || undefined).pipe(catchError(() => of(null))),
+      pending: this.salesService.list({ page: 1, limit: 100, status: POSSaleStatus.AWAITING_INVOICE } as any).pipe(catchError(() => of(null))),
+    })
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: ({ list, stats, pending }) => {
+          this.sales.set(list.data || []);
+          this.page.set(page);
+          this.hasNext.set(list.pagination?.totalPages > page);
+          this.stats.set(stats ? this.normalizeStats(stats) : null);
+          this.pendingCount.set(pending?.data?.length ?? 0);
+        },
+        error: err => {
+          this.error.set(err?.status === 0 ? 'No se pudo conectar con el servidor.' : 'No se pudieron cargar las ventas.');
+        },
+      });
   }
 
-  onPageChange(page: number): void {
-    this.currentPage.set(page);
-    this.loadSales();
-  }
-
-  onStatusFilterChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as POSSaleStatus | 'ALL';
-    this.selectedStatus.set(value);
-    this.currentPage.set(1);
-    this.loadSales();
-  }
-
-  onPaymentMethodFilterChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as POSPaymentMethod | 'ALL';
-    this.selectedPaymentMethod.set(value);
-    this.currentPage.set(1);
-    this.loadSales();
-  }
-
-  onStartDateChange(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    this.startDate.set(value);
-    this.currentPage.set(1);
-    this.loadSales();
-  }
-
-  onEndDateChange(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    this.endDate.set(value);
-    this.currentPage.set(1);
-    this.loadSales();
+  applyFilters(): void {
+    this.load(1);
   }
 
   clearFilters(): void {
-    this.selectedStatus.set('ALL');
-    this.selectedPaymentMethod.set('ALL');
-    this.startDate.set('');
-    this.endDate.set('');
-    this.currentPage.set(1);
-    this.loadSales();
+    this.status = 'ALL';
+    this.paymentMethod = 'ALL';
+    this.startDate = '';
+    this.endDate = '';
+    if (this.sessionId()) {
+      this.clearSession();
+      return;
+    }
+    this.load(1);
   }
 
-  navigateToNew(): void {
-    this.router.navigate(['/pos/sales/new']);
+  get filtersActive(): boolean {
+    return this.status !== 'ALL' || this.paymentMethod !== 'ALL' || !!this.startDate || !!this.endDate || !!this.sessionId();
   }
 
-  viewSale(sale: POSSaleResponseDto): void {
-    this.router.navigate(['/pos/sales', sale.id]);
+  showPending(): void {
+    this.status = POSSaleStatus.AWAITING_INVOICE;
+    this.load(1);
   }
 
-  renderStatus(status: POSSaleStatus): string {
-    const label = POS_SALE_STATUS_LABELS[status];
-    const color = POS_SALE_STATUS_COLORS[status];
-    return `<span class="status-badge" style="background-color: ${color}; color: white; padding: 4px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 600;">${label}</span>`;
+  prevPage(): void {
+    if (this.page() > 1) this.load(this.page() - 1);
   }
 
-  renderActions(sale: POSSaleResponseDto): string {
-    return `<button class="action-button view-button" data-id="${sale.id}" title="Ver detalle">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
-        <circle cx="12" cy="12" r="3"/>
-      </svg>
-    </button>`;
+  nextPage(): void {
+    if (this.hasNext()) this.load(this.page() + 1);
   }
 
-  onRowClick(sale: POSSaleResponseDto): void {
-    this.viewSale(sale);
+  /** Finaliza una venta que quedó pendiente de documento */
+  finalize(row: POSSaleResponseDto): void {
+    if (this.finalizingId()) return;
+    this.finalizingId.set(row.id);
+
+    this.salesService.retryCompletion(row.id)
+      .pipe(finalize(() => this.finalizingId.set(null)))
+      .subscribe({
+        next: sale => {
+          const done = sale.status === POSSaleStatus.COMPLETED;
+          this.messageService.add({
+            severity: done ? 'success' : 'info',
+            summary: done ? `Venta ${sale.saleNumber} completada` : `Venta ${sale.saleNumber} en proceso`,
+            detail: done ? 'Se descontó el stock y la venta quedó cerrada.' : 'El documento se está generando; actualiza en unos segundos.',
+            life: 4000,
+          });
+          this.load();
+        },
+        error: err => {
+          const m = err?.error?.message;
+          this.messageService.add({
+            severity: 'error',
+            summary: 'No se pudo finalizar',
+            detail: (typeof m === 'string' && m) || 'Intenta nuevamente desde el detalle de la venta.',
+            life: 6000,
+          });
+        },
+      });
   }
 
-  formatDate(date: Date | string): string {
-    const d = new Date(date);
-    return d.toLocaleDateString('es-CL', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
+  money(value: number | null | undefined): string {
+    return clp.format(Number(value) || 0);
+  }
+
+  private formatDate(date: Date | string | null | undefined): string {
+    if (!date) return '—';
+    return new Date(date).toLocaleString('es-CL', {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
     });
   }
 
-  formatCurrency(amount: number): string {
-    return new Intl.NumberFormat('es-CL', {
-      style: 'currency',
-      currency: 'CLP',
-      minimumFractionDigits: 0
-    }).format(amount);
+  /** El backend devuelve totalRevenue y números como texto */
+  private normalizeStats(raw: any): SalesStats {
+    return {
+      totalSales: Number(raw?.totalSales) || 0,
+      completedSales: Number(raw?.completedSales) || 0,
+      cancelledSales: Number(raw?.cancelledSales) || 0,
+      refundedSales: Number(raw?.refundedSales) || 0,
+      totalRevenue: Number(raw?.totalRevenue ?? raw?.totalAmount) || 0,
+      averageTicket: Number(raw?.averageTicket) || 0,
+    };
   }
 }

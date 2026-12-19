@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { POSSalesService } from '../../../services/pos/pos-sales.service';
@@ -25,7 +25,7 @@ import { ArrowLeft, XCircle, RefreshCw, LucideAngularModule } from 'lucide-angul
   templateUrl: './pos-sale-detail.component.html',
   styleUrl: './pos-sale-detail.component.scss'
 })
-export class POSSaleDetailComponent implements OnInit {
+export class POSSaleDetailComponent implements OnInit, OnDestroy {
   readonly ArrowLeftIcon = ArrowLeft;
   readonly XCircleIcon = XCircle;
   readonly RefreshCwIcon = RefreshCw;
@@ -33,6 +33,14 @@ export class POSSaleDetailComponent implements OnInit {
   sale = signal<POSSaleResponseDto | null>(null);
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
+
+  /** La venta se finaliza en segundo plano en el backend: se consulta unos segundos */
+  polling = signal<boolean>(false);
+  finalizing = signal<boolean>(false);
+  finalizeError = signal<string | null>(null);
+  private pollAttempts = 0;
+  private pollTimer?: ReturnType<typeof setTimeout>;
+  private static readonly MAX_POLLS = 6;
 
   backButtonConfig: ButtonConfig = {
     variant: 'outline',
@@ -71,19 +79,64 @@ export class POSSaleDetailComponent implements OnInit {
     }
   }
 
-  loadSale(id: string): void {
-    this.loading.set(true);
+  ngOnDestroy(): void {
+    clearTimeout(this.pollTimer);
+  }
+
+  loadSale(id: string, silent = false): void {
+    if (!silent) {
+      this.loading.set(true);
+      this.pollAttempts = 0;
+    }
     this.error.set(null);
 
     this.salesService.getById(id).subscribe({
       next: (response) => {
         this.sale.set(response);
         this.loading.set(false);
+        this.schedulePoll(response);
       },
       error: (error) => {
         this.error.set('Error al cargar la venta');
         this.loading.set(false);
       }
+    });
+  }
+
+  /** Mientras la venta espera su documento, se vuelve a consultar cada 1,5 s (máx. ~9 s) */
+  private schedulePoll(sale: POSSaleResponseDto): void {
+    clearTimeout(this.pollTimer);
+    const waiting = sale.status === 'AWAITING_INVOICE';
+
+    if (waiting && this.pollAttempts < POSSaleDetailComponent.MAX_POLLS) {
+      this.polling.set(true);
+      this.pollAttempts++;
+      this.pollTimer = setTimeout(() => this.loadSale(sale.id, true), 1500);
+    } else {
+      this.polling.set(false);
+    }
+  }
+
+  /** Finaliza una venta que quedó pendiente (ticket emitido sin cierre) */
+  finalizeSale(): void {
+    const current = this.sale();
+    if (!current || this.finalizing()) return;
+
+    this.finalizing.set(true);
+    this.finalizeError.set(null);
+
+    this.salesService.retryCompletion(current.id).subscribe({
+      next: (updated) => {
+        this.finalizing.set(false);
+        this.sale.set(updated);
+        this.pollAttempts = 0;
+        this.schedulePoll(updated);
+      },
+      error: (err) => {
+        this.finalizing.set(false);
+        const m = err?.error?.message;
+        this.finalizeError.set((typeof m === 'string' && m) || 'No se pudo finalizar la venta. Intenta nuevamente.');
+      },
     });
   }
 

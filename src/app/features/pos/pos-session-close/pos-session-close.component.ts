@@ -2,6 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
+import { AuthService } from '../../../services/auth.service';
 import { POSSessionsService } from '../../../services/pos/pos-sessions.service';
 import { POSSessionResponseDto, ClosePOSSessionDto } from '../../../interfaces/pos.interfaces';
 import { InputComponent } from '../../../shared/components/input/input.component';
@@ -51,7 +52,8 @@ export class POSSessionCloseComponent implements OnInit {
     private fb: FormBuilder,
     private sessionsService: POSSessionsService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
@@ -80,8 +82,9 @@ export class POSSessionCloseComponent implements OnInit {
   initForm(): void {
     this.closeForm = this.fb.group({
       actualClosingCash: [0, [Validators.required, Validators.min(0)]],
-      closedBy: [localStorage.getItem('user_id'), Validators.required],
-      closedByName: [localStorage.getItem('user_name'), Validators.required],
+      // El usuario que cierra la caja es el de la sesión iniciada
+      closedBy: [this.authService.currentUser?.id, Validators.required],
+      closedByName: [this.authService.getUserDisplayName(), Validators.required],
       closingNotes: ['']
     });
   }

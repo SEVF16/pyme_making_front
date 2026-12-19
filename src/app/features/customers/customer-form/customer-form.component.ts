@@ -53,7 +53,7 @@ export class CustomerFormComponent implements OnInit {
   }
     initializeForm(): void {
     this.customerForm = this.fb.group({
-      rut: [{ value: '', disabled: true }, [Validators.required]],
+      rut: [{ value: '',}, [Validators.required]],
       firstName: ['', [Validators.required, Validators.minLength(2)]],
       lastName: ['', [Validators.required, Validators.minLength(2)]],
       email: ['', [Validators.required, Validators.email]],

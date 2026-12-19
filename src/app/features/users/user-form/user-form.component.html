@@ -1,0 +1,56 @@
+<div class="row g-4">
+  <div class="col">
+    <app-input
+      [label]="'Nombre'"
+      [placeholder]="'Nombre'"
+      [control]="userForm.get('firstName')"
+      [minLength]="2">
+    </app-input>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'Apellido'"
+      [placeholder]="'Apellido'"
+      [control]="userForm.get('lastName')"
+      [minLength]="2">
+    </app-input>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-input
+      [label]="'Email'"
+      [placeholder]="'email@ejemplo.com'"
+      [control]="userForm.get('email')"
+      type="email">
+    </app-input>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'Teléfono'"
+      [placeholder]="'+56 9 1234 5678'"
+      [mask]="phoneMask"
+      [control]="userForm.get('phone')">
+    </app-input>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-select-lib
+      [label]="'Rol'"
+      [placeholder]="'Selecciona un rol'"
+      [options]="roleOptions"
+      [control]="userForm.get('role')">
+    </app-select-lib>
+  </div>
+</div>
+
+@if (user()) {
+  <div class="row g-4">
+    <div class="col">
+      <small class="text-muted">El correo no se puede modificar una vez creado el usuario.</small>
+    </div>
+  </div>
+}

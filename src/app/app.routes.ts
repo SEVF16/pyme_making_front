@@ -15,6 +15,36 @@ export const routes: Routes = [
     canActivate: [authGuard], // Proteger todas las rutas hijas
     children: [
       {
+        path: 'dashboard',
+        loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),
+        title: 'Inicio · ERP Pyme',
+      },
+      {
+        path: 'inventory',
+        children: [
+          {
+            path: '',
+            loadComponent: () => import('./features/inventory/overview/inventory-overview.component').then(m => m.InventoryOverviewComponent),
+            title: 'Inventario · ERP Pyme',
+          },
+          {
+            path: 'warehouses',
+            loadComponent: () => import('./features/inventory/warehouses/warehouses.component').then(m => m.WarehousesComponent),
+            title: 'Bodegas · ERP Pyme',
+          },
+          {
+            path: 'warehouses/:id',
+            loadComponent: () => import('./features/inventory/warehouse-detail/warehouse-detail.component').then(m => m.WarehouseDetailComponent),
+            title: 'Detalle de bodega · ERP Pyme',
+          },
+          {
+            path: 'kardex',
+            loadComponent: () => import('./features/inventory/kardex/product-kardex.component').then(m => m.ProductKardexComponent),
+            title: 'Kardex · ERP Pyme',
+          },
+        ]
+      },
+      {
         path: 'companies',
         loadComponent: () => import('./features/companies/companies.component').then(m => m.CompaniesComponent),
       },
@@ -38,6 +68,10 @@ export const routes: Routes = [
       {
         path: 'users',
         loadComponent: () => import('./features/users/users.component').then(m => m.UsersComponent),
+      },
+      {
+        path: 'suppliers',
+        loadComponent: () => import('./features/suppliers/suppliers.component').then(m => m.SuppliersComponent),
       },
       {
         path: 'invoices',
@@ -124,6 +158,70 @@ export const routes: Routes = [
         ]
       },
       {
+        path: 'projects',
+        children: [
+          {
+            path: '',
+            loadComponent: () => import('./features/projects/projects.component').then(m => m.ProjectsComponent),
+          },
+          {
+            path: 'new',
+            loadComponent: () => import('./features/projects/project-form/project-form.component').then(m => m.ProjectFormComponent),
+          },
+          {
+            path: ':id',
+            loadComponent: () => import('./features/projects/project-detail/project-detail.component').then(m => m.ProjectDetailComponent),
+          },
+          {
+            path: ':id/edit',
+            loadComponent: () => import('./features/projects/project-form/project-form.component').then(m => m.ProjectFormComponent),
+          }
+        ]
+      },
+      {
+        path: 'production',
+        children: [
+          {
+            path: 'recipes',
+            children: [
+              {
+                path: '',
+                loadComponent: () => import('./features/production/recipes/recipes.component').then(m => m.RecipesComponent),
+              },
+              {
+                path: 'new',
+                loadComponent: () => import('./features/production/recipes/recipe-form/recipe-form.component').then(m => m.RecipeFormComponent),
+              },
+              {
+                path: ':id',
+                loadComponent: () => import('./features/production/recipes/recipe-detail/recipe-detail.component').then(m => m.RecipeDetailComponent),
+              },
+              {
+                path: ':id/edit',
+                loadComponent: () => import('./features/production/recipes/recipe-form/recipe-form.component').then(m => m.RecipeFormComponent),
+              }
+            ]
+          },
+          {
+            path: 'orders',
+            children: [
+              {
+                path: '',
+                loadComponent: () => import('./features/production/orders/production-orders.component').then(m => m.ProductionOrdersComponent),
+              },
+              {
+                path: 'new',
+                loadComponent: () => import('./features/production/orders/production-order-form/production-order-form.component').then(m => m.ProductionOrderFormComponent),
+              },
+              {
+                path: ':id',
+                loadComponent: () => import('./features/production/orders/production-order-detail/production-order-detail.component').then(m => m.ProductionOrderDetailComponent),
+              }
+            ]
+          }
+        ]
+      },
+      {
         path: 'reporting',
         loadComponent: () => import('./features/reporting/reporting.component').then(m => m.ReportingComponent),
       },
@@ -197,7 +295,7 @@ export const routes: Routes = [
         ]
       },
       // Otras rutas protegidas
-      { path: '', redirectTo: '/companies', pathMatch: 'full' },
+      { path: '', redirectTo: '/dashboard', pathMatch: 'full' },
     ]
   },
   // ===== MÓDULO ADMIN (SOLO SUPER ADMIN) =====
@@ -208,5 +306,5 @@ export const routes: Routes = [
     title: 'Admin Panel'
   },
   // Redirección por defecto
-  { path: '**', redirectTo: '/companies' }
+  { path: '**', redirectTo: '/dashboard' }
 ];

@@ -2,6 +2,23 @@
 // BOOTSTRAP - SOLO UTILIDADES Y GRID
 // =============================================
 
+// Alinear los colores de Bootstrap con el design system (deben ir ANTES de las variables)
+$primary: $color-primary-500;
+$secondary: $gray-500;
+$success: $color-success;
+$info: $color-info;
+$warning: $color-warning;
+$danger: $color-danger;
+$light: $gray-100;
+$dark: $gray-900;
+$body-color: $gray-700;
+$body-bg: $app-background;
+$headings-color: $gray-900;
+$headings-font-weight: $font-weight-semibold;
+$link-color: $color-primary-600;
+$text-muted: $gray-500;
+$enable-smooth-scroll: false;
+
 // Bootstrap Functions y Variables
 @import "bootstrap/scss/functions";
 @import "bootstrap/scss/variables";
@@ -27,11 +44,4 @@
 @import "bootstrap/scss/helpers";
 
 // NOTA: NO importamos componentes de Bootstrap para evitar conflictos con PrimeNG
-// Los siguientes están comentados intencionalmente:
-// @import "bootstrap/scss/buttons";       // ❌ Usamos PrimeNG
-// @import "bootstrap/scss/forms";         // ❌ Usamos PrimeNG  
-// @import "bootstrap/scss/card";          // ❌ Usamos PrimeNG
-// @import "bootstrap/scss/nav";           // ❌ Usamos PrimeNG
-// @import "bootstrap/scss/navbar";        // ❌ Usamos PrimeNG
-// @import "bootstrap/scss/modal";         // ❌ Usamos PrimeNG
-// @import "bootstrap/scss/dropdown";      // ❌ Usamos PrimeNG
+// (buttons, forms, card, nav, navbar, modal, dropdown se resuelven con PrimeNG)

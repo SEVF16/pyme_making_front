@@ -1,6 +1,8 @@
 import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { toPagedResult } from '../pagination.util';
 import { isPlatformBrowser } from '@angular/common';
 import { BaseApiService } from '../base-api.service';
 import { HeadersService } from '../headers.service';
@@ -57,7 +59,7 @@ export class POSSessionsService extends BaseApiService {
    */
   openSession(dto: OpenPOSSessionDto): Observable<POSSessionResponseDto> {
     this.ensureTenantId();
-    return this.post<POSSessionResponseDto>(this.endpoint, dto);
+    return this.postData<POSSessionResponseDto>(this.endpoint, dto);
   }
 
   /**
@@ -65,7 +67,7 @@ export class POSSessionsService extends BaseApiService {
    */
   getOpenSessions(): Observable<POSSessionResponseDto[]> {
     this.ensureTenantId();
-    return this.get<POSSessionResponseDto[]>(`${this.endpoint}/open`);
+    return this.getData<POSSessionResponseDto[]>(`${this.endpoint}/open`);
   }
 
   /**
@@ -77,7 +79,7 @@ export class POSSessionsService extends BaseApiService {
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
 
-    return this.get<POSSessionsStatsDto>(`${this.endpoint}/stats`, params);
+    return this.getData<POSSessionsStatsDto>(`${this.endpoint}/stats`, params);
   }
 
   /**
@@ -85,7 +87,7 @@ export class POSSessionsService extends BaseApiService {
    */
   getOpenSessionByTerminal(terminalId: string): Observable<POSSessionResponseDto | null> {
     this.ensureTenantId();
-    return this.get<POSSessionResponseDto | null>(`${this.endpoint}/terminal/${terminalId}/open`);
+    return this.getData<POSSessionResponseDto | null>(`${this.endpoint}/terminal/${terminalId}/open`);
   }
 
   /**
@@ -93,7 +95,7 @@ export class POSSessionsService extends BaseApiService {
    */
   closeSession(id: string, dto: ClosePOSSessionDto): Observable<POSSessionResponseDto> {
     this.ensureTenantId();
-    return this.patch<POSSessionResponseDto>(`${this.endpoint}/${id}/close`, dto);
+    return this.patchData<POSSessionResponseDto>(`${this.endpoint}/${id}/close`, dto);
   }
 
   /**
@@ -101,7 +103,12 @@ export class POSSessionsService extends BaseApiService {
    */
   list(query?: POSSessionQueryDto): Observable<PaginatedResponse<POSSessionResponseDto>> {
     this.ensureTenantId();
-    return this.get<PaginatedResponse<POSSessionResponseDto>>(this.endpoint, query);
+    const page = Number(query?.page) || 1;
+    const limit = Number((query as any)?.limit) || 10;
+    // El backend pagina por limit/offset (PaginationDto)
+    return this.get<any>(this.endpoint, { ...query, limit, offset: (page - 1) * limit }).pipe(
+      map(response => toPagedResult<POSSessionResponseDto>(response, page, limit) as PaginatedResponse<POSSessionResponseDto>)
+    );
   }
 
   /**
@@ -109,6 +116,6 @@ export class POSSessionsService extends BaseApiService {
    */
   getById(id: string): Observable<POSSessionResponseDto> {
     this.ensureTenantId();
-    return this.get<POSSessionResponseDto>(`${this.endpoint}/${id}`);
+    return this.getData<POSSessionResponseDto>(`${this.endpoint}/${id}`);
   }
 }

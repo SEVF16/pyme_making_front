@@ -1,71 +1,155 @@
-<div class="pos-sessions-container">
-  <div class="header">
-    <div class="header-content">
-      <h1>Sesiones de Caja</h1>
-      <p>Gestión de sesiones del punto de venta</p>
-    </div>
-    <div class="header-actions">
-      <app-button-lib
-        [configuration]="openSessionButtonConfig"
-        (buttonClick)="navigateToOpenSession()"
-      />
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon">
+      <lucide-angular [img]="WalletIcon" size="22"></lucide-angular>
+    </span>
+    <div>
+      <h1 class="page-title">Sesiones de caja</h1>
+      <p class="page-subtitle">Apertura, ventas y cuadratura de cada caja</p>
     </div>
   </div>
 
-  <div class="filters-section">
-    <div class="filters-grid">
-      <div class="filter-item">
-        <label for="status-filter">Estado</label>
-        <select
-          id="status-filter"
-          [value]="selectedStatus()"
-          (change)="onStatusFilterChange($event)"
-          class="filter-select"
-        >
-          @for (option of statusOptions; track option.value) {
-            <option [value]="option.value">{{ option.label }}</option>
-          }
-        </select>
-      </div>
+  <div class="page-actions">
+    <a routerLink="/pos/sales" class="btn btn-secondary">Ventas POS</a>
+    <button type="button" class="btn btn-primary" (click)="router.navigate(['/pos/sessions/open'])">
+      <lucide-angular [img]="PlusIcon" size="16"></lucide-angular> Abrir caja
+    </button>
+  </div>
+</header>
 
-      <div class="filter-actions">
-        <button (click)="clearFilters()" class="clear-filters-button">
-          Limpiar Filtros
+<!-- Cajas abiertas ahora -->
+@for (s of openSessions(); track s.id) {
+  <section class="surface-card cash-open mb-4">
+    <div class="cash-open-head">
+      <div class="cash-open-title">
+        <span class="cash-open-icon"><lucide-angular [img]="StoreIcon" size="20"></lucide-angular></span>
+        <div>
+          <h2>{{ s.posTerminalName || s.posTerminalId }} <span class="badge success with-dot">Abierta</span></h2>
+          <p>{{ s.sessionNumber }} · abierta el {{ formatDate(s.openedAt) }} por {{ s.openedByName || '—' }} · hace {{ elapsed(s.openedAt) }}</p>
+        </div>
+      </div>
+      <div class="cash-open-actions">
+        <button type="button" class="btn btn-secondary" (click)="viewSales(s)">Ver ventas</button>
+        <button type="button" class="btn btn-secondary" (click)="router.navigate(['/pos/sales/new'])">Nueva venta</button>
+        <button type="button" class="btn btn-primary" (click)="closeSession(s)">
+          <lucide-angular [img]="LockIcon" size="15"></lucide-angular> Cerrar caja
         </button>
       </div>
     </div>
+
+    @if (isStale(s)) {
+      <div class="alert alert-warning mx-3 mb-0">
+        <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+        <span>Esta caja lleva más de un día abierta. Lo habitual es cerrarla al final de cada jornada para cuadrar el efectivo.</span>
+      </div>
+    }
+
+    <div class="cash-open-metrics">
+      <div class="cash-metric">
+        <span class="cash-metric-label">Fondo inicial</span>
+        <strong>{{ money(s.openingCash) }}</strong>
+      </div>
+      <div class="cash-metric">
+        <span class="cash-metric-label"><lucide-angular [img]="CashIcon" size="14"></lucide-angular> Efectivo</span>
+        <strong>{{ money(s.totalCashSales) }}</strong>
+      </div>
+      <div class="cash-metric">
+        <span class="cash-metric-label"><lucide-angular [img]="CardIcon" size="14"></lucide-angular> Tarjeta</span>
+        <strong>{{ money(s.totalCardSales) }}</strong>
+      </div>
+      <div class="cash-metric">
+        <span class="cash-metric-label"><lucide-angular [img]="TransferIcon" size="14"></lucide-angular> Transferencia</span>
+        <strong>{{ money(s.totalTransferSales) }}</strong>
+      </div>
+      <div class="cash-metric">
+        <span class="cash-metric-label">Ventas</span>
+        <strong>{{ money(s.totalSales) }}</strong>
+        <small>{{ s.transactionCount || 0 }} transacciones</small>
+      </div>
+      <div class="cash-metric highlight">
+        <span class="cash-metric-label">Efectivo esperado en caja</span>
+        <strong>{{ money(s.expectedClosingCash) }}</strong>
+        <small>fondo + ventas en efectivo</small>
+      </div>
+    </div>
+  </section>
+}
+
+<!-- Indicadores -->
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Sesiones</span>
+      <span class="kpi-icon"><lucide-angular [img]="WalletIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading() && !stats()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ stats()?.totalSessions ?? 0 }}</span>
+      <span class="kpi-meta">{{ stats()?.openSessions ?? 0 }} abiertas · {{ stats()?.closedSessions ?? 0 }} cerradas</span>
+    }
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Ventas en caja</span>
+      <span class="kpi-icon success"><lucide-angular [img]="SalesIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading() && !stats()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ money(stats()?.totalRevenue) }}</span>
+      <span class="kpi-meta">{{ stats()?.totalTransactions ?? 0 }} transacciones</span>
+    }
+  </article>
+  <article class="kpi-card clickable" (click)="setStatus(POSSessionStatusDiscrepancy)">
+    <div class="kpi-top">
+      <span class="kpi-label">Cierres con diferencia</span>
+      <span class="kpi-icon" [class.warning]="stats()?.sessionsWithDiscrepancy" [class.success]="!stats()?.sessionsWithDiscrepancy">
+        <lucide-angular [img]="stats()?.sessionsWithDiscrepancy ? AlertIcon : OkIcon" size="18"></lucide-angular>
+      </span>
+    </div>
+    @if (loading() && !stats()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ stats()?.sessionsWithDiscrepancy ?? 0 }}</span>
+      <span class="kpi-meta">diferencia acumulada {{ money(stats()?.totalDiscrepancy) }}</span>
+    }
+  </article>
+</section>
+
+<!-- Filtro + tabla -->
+<div class="toolbar">
+  <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+    @for (f of statusFilters; track f.value) {
+      <button type="button" [class.active]="status() === f.value" (click)="setStatus(f.value)">{{ f.label }}</button>
+    }
   </div>
+  <button type="button" class="icon-btn" pTooltip="Actualizar" tooltipPosition="top" (click)="load()" [disabled]="loading()" aria-label="Actualizar">
+    <lucide-angular [img]="RefreshIcon" size="16" [class.spin]="loading()"></lucide-angular>
+  </button>
+</div>
 
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando sesiones...</p>
+@if (error()) {
+  <div class="alert alert-danger justify-content-between align-items-center">
+    <span class="d-flex align-items-center gap-2">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular> {{ error() }}
+    </span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">Reintentar</button>
+  </div>
+}
+
+<div class="pos-list" [class.is-refreshing]="loading() && sessions().length">
+  @if (loading() && !sessions().length) {
+    <div class="surface-card surface-card-body">
+      @for (i of [1, 2, 3]; track i) { <span class="skeleton line mb-3"></span> }
     </div>
-  }
+  } @else {
+    <app-custom-data-table [data]="rows()" [columns]="columns" [config]="tableConfig"></app-custom-data-table>
 
-  @if (error()) {
-    <div class="error-container">
-      <p>{{ error() }}</p>
-      <button (click)="loadSessions()" class="retry-button">Reintentar</button>
-    </div>
-  }
-
-  @if (!loading() && !error()) {
-    <app-custom-data-table
-      [data]="sessions()"
-      [columns]="columns"
-
-    />
-  }
-
-  @if (!loading() && !error() && sessions().length === 0) {
-    <div class="empty-state">
-      <h3>No hay sesiones registradas</h3>
-      <p>Abre una nueva sesión para comenzar</p>
-      <app-button-lib
-        [configuration]="openSessionButtonConfig"
-        (buttonClick)="navigateToOpenSession()"
-      />
-    </div>
+    @if (page() > 1 || hasNext()) {
+      <div class="pos-pager">
+        <span>Página {{ page() }}</span>
+        <button type="button" class="icon-btn" (click)="prevPage()" [disabled]="page() === 1 || loading()" aria-label="Página anterior">
+          <lucide-angular [img]="PrevIcon" size="16"></lucide-angular>
+        </button>
+        <button type="button" class="icon-btn" (click)="nextPage()" [disabled]="!hasNext() || loading()" aria-label="Página siguiente">
+          <lucide-angular [img]="NextIcon" size="16"></lucide-angular>
+        </button>
+      </div>
+    }
   }
 </div>

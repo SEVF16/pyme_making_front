@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, throwError, of } from 'rxjs';
 import { map, tap, catchError, finalize } from 'rxjs/operators';
 import { BaseApiService } from './base-api.service';
-import { HeadersService } from './headers.service';
+import { HeadersService, STORAGE_KEYS } from './headers.service';
 import { isPlatformBrowser } from '@angular/common';
 
 // ===== INTERFACES PRINCIPALES =====
@@ -22,6 +22,7 @@ interface ApiResponse<T> {
   path?: string;
 }
 
+/** Respuesta de POST /auth/login (dentro de `data`) */
 export interface LoginData {
   access_token: string;
   user: User;
@@ -29,9 +30,7 @@ export interface LoginData {
   expires_in: string;
 }
 
-export interface LoginResponse extends ApiResponse<LoginData> {
-  // Esta interfaz ahora extiende la estructura general de la API
-}
+export interface LoginResponse extends ApiResponse<LoginData> {}
 
 export interface User {
   id: string;
@@ -48,7 +47,7 @@ export interface User {
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;
-  [key: string]: any; // Para campos adicionales
+  [key: string]: any;
 }
 
 export interface Company {
@@ -66,64 +65,28 @@ export interface AuthState {
   error: string | null;
 }
 
-// ===== INTERFACES ADICIONALES PARA FUNCIONALIDADES COMPLETAS =====
-
-export interface RefreshTokenRequest {
-  refreshToken: string;
-}
-
-export interface RefreshTokenData {
-  token: string;
-  user: User;
-  refreshToken?: string;
-}
-
-export interface RefreshTokenResponse extends ApiResponse<RefreshTokenData> {
-  // Respuesta del refresh token
-}
-
 export interface LogoutResponse {
   success: boolean;
   message: string;
 }
 
-export interface VerifyTokenResponse {
-  valid: boolean;
-  user?: User;
-}
-
-export interface ChangePasswordRequest {
-  currentPassword: string;
-  newPassword: string;
-}
-
-export interface ChangePasswordResponse extends ApiResponse<any> {
-  // Respuesta del cambio de contraseña
-}
-
-export interface ForgotPasswordRequest {
-  email: string;
-}
-
-export interface ForgotPasswordResponse extends ApiResponse<any> {
-  // Respuesta de solicitud de reset
-}
-
-export interface ResetPasswordRequest {
-  token: string;
-  newPassword: string;
-}
-
-export interface ResetPasswordResponse extends ApiResponse<any> {
-  // Respuesta del reset de contraseña
-}
+export interface MessageResponse extends ApiResponse<{ message: string }> {}
 
 // ===== SERVICIO DE AUTENTICACIÓN =====
+/**
+ * Endpoints del backend utilizados:
+ *  - POST /auth/login                  → inicio de sesión
+ *  - GET  /users/profile               → perfil del usuario autenticado
+ *  - POST /users/request-password-reset → solicitar reseteo de contraseña
+ *  - POST /users/reset-password        → resetear contraseña con token
+ *
+ * El backend no expone logout ni refresh-token: el cierre de sesión es local
+ * y la expiración del JWT se valida en el cliente (claim `exp`).
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService extends BaseApiService {
-  // Estado reactivo de autenticación
   private authStateSubject = new BehaviorSubject<AuthState>({
     isAuthenticated: false,
     user: null,
@@ -134,7 +97,6 @@ export class AuthService extends BaseApiService {
 
   public authState$ = this.authStateSubject.asObservable();
 
-  // Getters para acceso directo al estado
   get isAuthenticated(): boolean {
     return this.authStateSubject.value.isAuthenticated;
   }
@@ -151,231 +113,166 @@ export class AuthService extends BaseApiService {
     return this.authStateSubject.value.loading;
   }
 
+  get tenantId(): string | null {
+    return this.headersService.getTenantId();
+  }
+
+  get isSuperAdmin(): boolean {
+    return this.currentUser?.role === 'super-admin';
+  }
+
   constructor(
     override http: HttpClient,
     override headersService: HeadersService,
     @Inject(PLATFORM_ID) private platformId: Object
   ) {
     super(http, headersService);
-    // Solo inicializar si estamos en el navegador
     if (this.isBrowser()) {
       this.initializeAuth();
     }
   }
 
-  /**
-   * Verificar si estamos en el navegador
-   */
   private isBrowser(): boolean {
     return isPlatformBrowser(this.platformId);
   }
 
   /**
-   * Inicializar autenticación al cargar la aplicación
+   * Restaurar la sesión guardada (si el token sigue vigente)
    */
   private initializeAuth(): void {
-    if (!this.isBrowser()) {
+    const token = this.getStoredToken();
+    const user = this.getStoredUser();
+
+    if (!token || !user) {
       return;
     }
 
-    const token = this.getStoredToken();
-    const user = this.getStoredUser();
-    
-    if (token && user) {
-      this.setAuthData(user, token);
+    if (this.isTokenExpired(token)) {
+      this.clearSession();
+      return;
     }
+
+    const tenantId = localStorage.getItem(STORAGE_KEYS.tenant) || user.tenant_id || user.companyId;
+    this.setAuthData(user, token, tenantId || undefined);
   }
 
   /**
-   * Login del usuario - Corregido para manejar la estructura real de la API
+   * Login del usuario
    */
   login(credentials: LoginRequest): Observable<LoginResponse> {
     this.setLoading(true);
     this.clearError();
 
-    return this.post<any>('auth/login', credentials).pipe(
+    return this.post<LoginResponse>('auth/login', credentials).pipe(
       tap(response => {
-        
-        // Verificar si la respuesta tiene el formato esperado
-        if (response.success && response.data) {
-          const { access_token, user, tenant_id, expires_in } = response.data;
-          
-          if (access_token && user) {
-            
-            this.handleLoginSuccess(user, access_token);
-          } else {
-            this.handleLoginError('Datos de autenticación incompletos');
-          }
+        const data = response?.data;
+        if (response?.success && data?.access_token && data?.user) {
+          const tenantId = data.tenant_id || data.user.tenant_id || data.user.companyId || credentials.companyId;
+          this.setAuthData(data.user, data.access_token, tenantId);
+          this.clearError();
         } else {
-
-          this.handleLoginError('Formato de respuesta inválido');
+          this.handleLoginError('Respuesta de autenticación inválida');
+          throw new Error('Respuesta de autenticación inválida');
         }
       }),
       catchError(error => {
-
-        this.handleLoginError(this.extractErrorMessage(error));
-        return throwError(() => error);
-      }),
-      finalize(() => {
-
-        this.setLoading(false);
-      })
-    );
-  }
-
-  /**
-   * Logout del usuario
-   */
-  logout(): Observable<LogoutResponse> {
-    this.setLoading(true);
-
-    return this.post<ApiResponse<any>>('auth/logout', {}).pipe(
-      map(response => ({ success: response.success, message: response.message || 'Sesión cerrada' })),
-      tap(() => this.handleLogoutSuccess()),
-      catchError(error => {
-        // Aunque falle el logout en el servidor, limpiamos localmente
-        this.handleLogoutSuccess();
-        return of({ success: true, message: 'Sesión cerrada localmente' });
+        const message = this.extractErrorMessage(error);
+        this.handleLoginError(message);
+        return throwError(() => ({ ...error, message }));
       }),
       finalize(() => this.setLoading(false))
     );
   }
 
   /**
-   * Refrescar token de autenticación
+   * Cerrar sesión (local: el backend no expone endpoint de logout)
    */
-  refreshToken(): Observable<RefreshTokenResponse> {
-    const refreshToken = this.getStoredRefreshToken();
-    
-    if (!refreshToken) {
-      return throwError(() => new Error('No refresh token available'));
-    }
-
-    const refreshRequest: RefreshTokenRequest = { refreshToken };
-
-    return this.post<RefreshTokenResponse>('auth/refresh-token', refreshRequest).pipe(
-      tap(response => {
-        if (response.success && response.data) {
-          this.handleLoginSuccess(
-            response.data.user, 
-            response.data.token, 
-            response.data.refreshToken
-          );
-        }
-      }),
-      catchError(error => {
-        this.handleLogoutSuccess(); // Si falla el refresh, desloguear
-        return throwError(() => error);
-      })
-    );
+  logout(): Observable<LogoutResponse> {
+    this.clearSession();
+    return of({ success: true, message: 'Sesión cerrada' });
   }
 
   /**
-   * Verificar si el token es válido
+   * Cierra la sesión inmediatamente (usado por el interceptor ante un 401)
+   */
+  forceLogout(): void {
+    this.clearSession();
+  }
+
+  /**
+   * Verificar si la sesión sigue siendo válida contra el backend
    */
   verifyToken(): Observable<boolean> {
-    if (!this.authToken) {
+    if (!this.authToken || this.isTokenExpired(this.authToken)) {
+      this.clearSession();
       return of(false);
     }
 
-    return this.get<VerifyTokenResponse>('auth/verify-token').pipe(
-      map(response => response.valid),
+    return this.getProfile().pipe(
+      map(() => true),
       catchError(() => {
-        this.handleLogoutSuccess();
+        this.clearSession();
         return of(false);
       })
     );
   }
 
   /**
-   * Obtener perfil del usuario actual
+   * Perfil del usuario actual (GET /users/profile)
    */
   getProfile(): Observable<User> {
-    return this.get<ApiResponse<User>>('auth/profile').pipe(
-      map(response => response.data),
+    return this.getData<User>('users/profile').pipe(
       tap(user => {
-        this.updateAuthState({ user });
+        if (user) {
+          this.updateAuthState({ user: { ...this.currentUser, ...user } });
+          this.storeUser({ ...this.currentUser, ...user } as User);
+        }
       })
     );
   }
 
   /**
-   * Cambiar contraseña
+   * Solicitar reseteo de contraseña (POST /users/request-password-reset)
    */
-  changePassword(currentPassword: string, newPassword: string): Observable<ChangePasswordResponse> {
-    const changePasswordRequest: ChangePasswordRequest = {
-      currentPassword,
-      newPassword
-    };
-
-    return this.post<ChangePasswordResponse>('auth/change-password', changePasswordRequest);
+  requestPasswordReset(email: string, companyId: string): Observable<MessageResponse> {
+    return this.post<MessageResponse>('users/request-password-reset', { email, companyId });
   }
 
   /**
-   * Solicitar reset de contraseña
+   * Resetear contraseña con token (POST /users/reset-password)
    */
-  requestPasswordReset(email: string): Observable<ForgotPasswordResponse> {
-    const request: ForgotPasswordRequest = { email };
-    return this.post<ForgotPasswordResponse>('auth/forgot-password', request);
+  resetPassword(token: string, newPassword: string): Observable<MessageResponse> {
+    return this.post<MessageResponse>('users/reset-password', { token, newPassword });
   }
 
-  /**
-   * Reset de contraseña con token
-   */
-  resetPassword(token: string, newPassword: string): Observable<ResetPasswordResponse> {
-    const request: ResetPasswordRequest = { token, newPassword };
-    return this.post<ResetPasswordResponse>('auth/reset-password', request);
-  }
-
-  // ===== MÉTODOS PRIVADOS PARA MANEJO INTERNO =====
-
-  private handleLoginSuccess(user: User, token: string, refreshToken?: string): void {
-      if (user.tenant_id) {
-    localStorage.setItem('tenant_id', user.tenant_id);
-  } else if (user.companyId) {
-    localStorage.setItem('tenant_id', user.companyId);
-  }
-    this.setAuthData(user, token, refreshToken);
-    this.clearError();
-  }
+  // ===== MANEJO INTERNO =====
 
   private handleLoginError(error: string): void {
-    this.updateAuthState({
-      isAuthenticated: false,
-      user: null,
-      token: null,
-      error
-    });
-    this.clearStorage();
+    this.clearSession();
+    this.updateAuthState({ error });
   }
 
-  private handleLogoutSuccess(): void {
-    this.clearAuthData();
-    this.clearStorage();
-  }
-
-  private setAuthData(user: User, token: string, refreshToken?: string): void {    
-    // Establecer token en headers centralizados
+  private setAuthData(user: User, token: string, tenantId?: string): void {
     this.headersService.setAuthToken(token);
-    
-    // Guardar en localStorage
-    this.storeAuthData(user, token, refreshToken);
-    
-    // Actualizar estado reactivo
+    if (tenantId) {
+      this.headersService.setTenantId(tenantId);
+    }
+
+    this.storeAuthData(user, token);
+
     this.updateAuthState({
       isAuthenticated: true,
       user,
       token,
       error: null
     });
-
   }
 
-  private clearAuthData(): void {
-    // Remover token de headers centralizados
+  private clearSession(): void {
     this.headersService.removeAuthToken();
-    
-    // Actualizar estado reactivo
+    this.headersService.removeTenantId();
+    this.clearStorage();
+
     this.updateAuthState({
       isAuthenticated: false,
       user: null,
@@ -385,8 +282,7 @@ export class AuthService extends BaseApiService {
   }
 
   private updateAuthState(partial: Partial<AuthState>): void {
-    const currentState = this.authStateSubject.value;
-    this.authStateSubject.next({ ...currentState, ...partial });
+    this.authStateSubject.next({ ...this.authStateSubject.value, ...partial });
   }
 
   private setLoading(loading: boolean): void {
@@ -397,61 +293,65 @@ export class AuthService extends BaseApiService {
     this.updateAuthState({ error: null });
   }
 
-  // ===== MÉTODOS DE ALMACENAMIENTO LOCAL =====
+  /**
+   * Valida el claim `exp` del JWT (sin verificar firma: solo UX)
+   */
+  private isTokenExpired(token: string): boolean {
+    try {
+      const payload = token.split('.')[1];
+      if (!payload) {
+        return false;
+      }
+      const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+      if (!json?.exp) {
+        return false;
+      }
+      return Date.now() >= json.exp * 1000;
+    } catch {
+      return false;
+    }
+  }
 
-  private storeAuthData(user: User, token: string, refreshToken?: string): void {
+  // ===== ALMACENAMIENTO LOCAL =====
+
+  private storeAuthData(user: User, token: string): void {
     if (!this.isBrowser()) {
       return;
     }
 
     try {
-      localStorage.setItem('auth_token', token);
-      localStorage.setItem('auth_user', JSON.stringify(user));
-      
-      if (refreshToken) {
-        localStorage.setItem('refresh_token', refreshToken);
-      }
+      localStorage.setItem(STORAGE_KEYS.token, token);
+      this.storeUser(user);
     } catch (error) {
       console.warn('Error storing auth data:', error);
     }
   }
 
-  private getStoredToken(): string | null {
+  private storeUser(user: User): void {
     if (!this.isBrowser()) {
-      return null;
+      return;
     }
 
     try {
-      return localStorage.getItem('auth_token');
-    } catch (error) {
-      console.warn('Error getting stored token:', error);
+      localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
+    } catch {
+      // ignorar
+    }
+  }
+
+  private getStoredToken(): string | null {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.token);
+    } catch {
       return null;
     }
   }
 
   private getStoredUser(): User | null {
-    if (!this.isBrowser()) {
-      return null;
-    }
-
     try {
-      const userStr = localStorage.getItem('auth_user');
+      const userStr = localStorage.getItem(STORAGE_KEYS.user);
       return userStr ? JSON.parse(userStr) : null;
-    } catch (error) {
-      console.warn('Error getting stored user:', error);
-      return null;
-    }
-  }
-
-  private getStoredRefreshToken(): string | null {
-    if (!this.isBrowser()) {
-      return null;
-    }
-
-    try {
-      return localStorage.getItem('refresh_token');
-    } catch (error) {
-      console.warn('Error getting stored refresh token:', error);
+    } catch {
       return null;
     }
   }
@@ -462,9 +362,9 @@ export class AuthService extends BaseApiService {
     }
 
     try {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('auth_user');
-      localStorage.removeItem('refresh_token');
+      localStorage.removeItem(STORAGE_KEYS.token);
+      localStorage.removeItem(STORAGE_KEYS.user);
+      localStorage.removeItem(STORAGE_KEYS.refreshToken);
     } catch (error) {
       console.warn('Error clearing storage:', error);
     }
@@ -473,9 +373,10 @@ export class AuthService extends BaseApiService {
   // ===== UTILIDADES =====
 
   /**
-   * Obtener el nombre completo del usuario
+   * Nombre visible del usuario
    */
-  getUserDisplayName(user: User): string {
+  getUserDisplayName(user: User | null = this.currentUser): string {
+    if (!user) return '';
     if (user.name) return user.name;
     if (user.fullName) return user.fullName;
     if (user.firstName && user.lastName) {
@@ -485,12 +386,35 @@ export class AuthService extends BaseApiService {
     return user.email;
   }
 
+  /**
+   * Iniciales para el avatar
+   */
+  getUserInitials(user: User | null = this.currentUser): string {
+    const name = this.getUserDisplayName(user);
+    if (!name) return '?';
+
+    const parts = name.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean);
+    const initials = parts.length > 1
+      ? parts[0][0] + parts[1][0]
+      : parts[0]?.slice(0, 2) || '?';
+
+    return initials.toUpperCase();
+  }
+
   private extractErrorMessage(error: any): string {
-    if (error?.error?.message) {
-      return error.error.message;
+    if (error?.status === 0) {
+      return 'No se pudo conectar con el servidor. Verifica que el backend esté en ejecución.';
     }
-    if (error?.message) {
-      return error.message;
+
+    const message = error?.error?.message ?? error?.message;
+    if (Array.isArray(message)) {
+      return message.join('. ');
+    }
+    if (typeof message === 'string' && message.trim()) {
+      return message;
+    }
+    if (error?.status === 401) {
+      return 'Credenciales inválidas';
     }
     return 'Error desconocido';
   }

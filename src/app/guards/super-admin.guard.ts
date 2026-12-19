@@ -11,7 +11,7 @@ import { AuthService } from '../services/auth.service';
  * 1. El usuario esté autenticado
  * 2. El usuario tenga rol 'super-admin'
  *
- * Si no cumple, redirige a /companies o /login según corresponda
+ * Si no cumple, redirige a /dashboard o /login según corresponda
  */
 export const superAdminGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
@@ -30,9 +30,9 @@ export const superAdminGuard: CanActivateFn = (route, state) => {
         return true;
       }
 
-      // Si no es super-admin, redirigir a companies
+      // Si no es super-admin, redirigir al inicio
       console.warn('Acceso denegado: Se requiere rol super-admin');
-      router.navigate(['/companies']);
+      router.navigate(['/dashboard']);
       return false;
     })
   );

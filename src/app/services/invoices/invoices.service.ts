@@ -74,8 +74,14 @@ export class InvoicesService extends BaseApiService {
   }
 
   private ensureTenantId(): void {
+    // Resincronizar con la sesión (HeadersService es la fuente única del tenant)
+    const sessionTenant = this.headersService.getTenantId();
+    if (sessionTenant && sessionTenant !== this.currentTenantId) {
+      this.setTenantId(sessionTenant);
+    }
+
     if (!this.currentTenantId) {
-      throw new Error('Tenant ID no está configurado. Llama a setTenantId() primero.');
+      throw new Error('Tenant ID no está configurado. Inicia sesión nuevamente.');
     }
   }
 

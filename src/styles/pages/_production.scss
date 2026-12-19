@@ -1,0 +1,197 @@
+// =============================================
+// MÓDULO DE PRODUCCIÓN (recetas y órdenes)
+// =============================================
+
+// Layout de formulario + resumen lateral
+.prod-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+
+  @media (max-width: 1100px) { grid-template-columns: 1fr; }
+}
+
+.prod-aside {
+  position: sticky;
+  top: calc(var(--header-height, 64px) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  @media (max-width: 1100px) { position: static; }
+}
+
+// Resumen de costos
+.cost-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+
+  > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  dt { font-size: 0.8rem; font-weight: 500; color: var(--app-text-muted); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--app-text-strong); text-align: right; }
+
+  .total {
+    padding-top: 10px;
+    border-top: 1px solid var(--app-border);
+    dt { color: var(--app-text-strong); font-weight: 600; }
+    dd { font-size: 1.15rem; }
+  }
+}
+
+.hint-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--app-text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+// Editor de insumos (tabla editable)
+.items-editor {
+  .table td { padding: 8px; vertical-align: top; }
+  .table th { padding: 8px; }
+
+  .p-dropdown, .p-inputnumber, input { width: 100%; }
+  .p-inputnumber-input { width: 100%; text-align: right; }
+
+  .col-ingredient { min-width: 200px; }
+  .col-qty { width: 104px; }
+  .col-unit { width: 92px; }
+  .col-money { width: 100px; text-align: right; white-space: nowrap; }
+  .col-actions { width: 44px; text-align: center; }
+
+  .money-cell { padding-top: 16px !important; text-align: right; font-variant-numeric: tabular-nums; }
+  .row-error td { background: var(--app-danger-soft); }
+  .row-hint { display: block; margin-top: 4px; font-size: 0.72rem; color: var(--app-danger-strong); }
+  tfoot td { font-weight: 600; background: var(--app-hover); }
+}
+
+.items-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+  border: 1px dashed var(--app-border-strong);
+  border-radius: 12px;
+}
+
+// Línea de tiempo del estado de una orden
+.order-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (max-width: 720px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px 12px 40px;
+    border: 1px solid var(--app-border);
+    border-radius: 12px;
+    background: var(--app-card);
+    font-size: 0.8rem;
+    color: var(--app-text-muted);
+
+    strong { color: var(--app-text); font-size: 0.82rem; }
+  }
+
+  .step-dot {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    width: 18px;
+    height: 18px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    border: 2px solid var(--app-border-strong);
+    background: #fff;
+  }
+
+  li.done {
+    border-color: rgba(16, 185, 129, 0.35);
+    .step-dot { border-color: var(--app-success); background: var(--app-success); color: #fff; }
+  }
+
+  li.current {
+    border-color: var(--primary-300);
+    background: var(--primary-50);
+    strong { color: var(--primary-700); }
+    .step-dot { border-color: var(--primary-500); box-shadow: 0 0 0 3px var(--primary-100); }
+  }
+
+  li.cancelled {
+    border-color: rgba(239, 68, 68, 0.35);
+    background: var(--app-danger-soft);
+    strong { color: var(--app-danger-strong); }
+    .step-dot { border-color: var(--app-danger); background: var(--app-danger); color: #fff; }
+  }
+}
+
+// Filas clicables
+.table tr.row-link { cursor: pointer; }
+.table tr.row-link:hover td { background: var(--app-hover); }
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.flow-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 640px;
+  margin: 8px auto 0;
+  text-align: left;
+
+  @media (max-width: 640px) { grid-template-columns: 1fr; }
+
+  div {
+    padding: 12px;
+    border: 1px solid var(--app-border);
+    border-radius: 12px;
+    font-size: 0.78rem;
+    color: var(--app-text-muted);
+  }
+
+  strong { display: block; margin-bottom: 2px; color: var(--app-text-strong); font-size: 0.82rem; }
+}
+
+.confirm-panel textarea {
+  width: 100%;
+  margin-top: 12px;
+}
+
+// Botón que ocupa el espacio disponible en una fila flex (app-button-lib)
+.btn-stretch {
+  flex: 1 1 0;
+  min-width: 0;
+  display: block;
+
+  p-button { display: block; }
+  .p-button { width: 100%; justify-content: center; }
+}

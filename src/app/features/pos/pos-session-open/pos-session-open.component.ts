@@ -2,6 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { AuthService } from '../../../services/auth.service';
 import { POSSessionsService } from '../../../services/pos/pos-sessions.service';
 import { OpenPOSSessionDto } from '../../../interfaces/pos.interfaces';
 import { InputComponent } from '../../../shared/components/input/input.component';
@@ -49,7 +50,8 @@ export class POSSessionOpenComponent implements OnInit {
   constructor(
     private fb: FormBuilder,
     private sessionsService: POSSessionsService,
-    private router: Router
+    private router: Router,
+    private authService: AuthService
   ) {}
 
   ngOnInit(): void {
@@ -59,11 +61,12 @@ export class POSSessionOpenComponent implements OnInit {
 
   initForm(): void {
     this.sessionForm = this.fb.group({
-      companyId: [localStorage.getItem('tenant_id'), Validators.required],
+      companyId: [this.authService.tenantId, Validators.required],
       posTerminalId: ['CAJA-01', Validators.required],
       posTerminalName: ['Caja Principal', Validators.required],
-      openedBy: [localStorage.getItem('user_id'), Validators.required],
-      openedByName: [localStorage.getItem('user_name'), Validators.required],
+      // El usuario que abre la caja es el de la sesión iniciada
+      openedBy: [this.authService.currentUser?.id, Validators.required],
+      openedByName: [this.authService.getUserDisplayName(), Validators.required],
       openingCash: [0, [Validators.required, Validators.min(0)]],
       openingNotes: ['']
     });

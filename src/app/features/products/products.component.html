@@ -1,3 +1,5 @@
+<p-toast></p-toast>
+
 <div class="d-flex justify-content-between align-items-center mb-2">
   <div>
     <h1 class="h3 mb-0 d-flex align-items-center gap-2">
@@ -6,19 +8,26 @@
     </h1>
     <p class="text-muted mb-0">Productos</p>
   </div>
-  
+
   <!-- Toolbar Actions -->
   <app-button-lib
     (buttonClick)="openFormSidebar()"
     [configuration]="{
       text: 'Nuevo producto',
-      icon: PlusIcon,              
-      variant: 'primary',          
-      size: 'normal',             
+      icon: PlusIcon,
+      variant: 'primary',
+      size: 'normal',
       iconPosition: 'left'
     }">
   </app-button-lib>
 </div>
+
+@if (error) {
+  <div class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
+    <span>{{ error }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadProducts(currentPage)">Reintentar</button>
+  </div>
+}
 
 <app-custom-data-table
   [data]="data"
@@ -26,15 +35,58 @@
   [config]="tableConfig()">
 </app-custom-data-table>
 
-<!-- ✅ CORRECCIÓN: Sidebar siempre presente, sin condicionales -->
 <app-sidebar-view
         [config]="formSidebarConfig"
-        [title]="'Crear Producto'"
+        [title]="selectedProduct ? 'Editar producto' : 'Crear producto'"
         [isDisabled]="isDisabled"
         (onConfirm)="saveUser()"
         (onCancel)="closeFormSidebar()">
-  
+
   <ng-template #content>
-    <app-product-form (productChange)="onProductChange($event)"></app-product-form>
+    <app-product-form [product]="selectedProduct" (productChange)="onProductChange($event)"></app-product-form>
+  </ng-template>
+
+  <ng-template #footer>
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib
+        [configuration]="{
+          text: 'Cancelar',
+          variant: 'secondary',
+          size: 'normal'
+        }"
+        (buttonClick)="closeFormSidebar()">
+      </app-button-lib>
+      <app-button-lib
+        [configuration]="{
+          text: selectedProduct ? 'Guardar cambios' : 'Crear producto',
+          icon: PlusIcon,
+          variant: 'primary',
+          size: 'normal',
+          iconPosition: 'right',
+          disabled: !isDisabled || saving,
+          loading: saving
+        }"
+        (buttonClick)="saveUser()">
+      </app-button-lib>
+    </div>
   </ng-template>
 </app-sidebar-view>
+
+@if (productToDelete) {
+  <div class="delete-confirm-overlay">
+    <div class="delete-confirm-panel">
+      <h5>Eliminar producto</h5>
+      <p>¿Seguro que deseas eliminar <strong>{{ productToDelete.name }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="d-flex justify-content-end gap-2">
+        <app-button-lib
+          [configuration]="{ text: 'Cancelar', variant: 'secondary', size: 'normal', disabled: deleting }"
+          (buttonClick)="cancelDelete()">
+        </app-button-lib>
+        <app-button-lib
+          [configuration]="{ text: 'Eliminar', variant: 'danger', size: 'normal', disabled: deleting, loading: deleting }"
+          (buttonClick)="deleteProduct()">
+        </app-button-lib>
+      </div>
+    </div>
+  </div>
+}

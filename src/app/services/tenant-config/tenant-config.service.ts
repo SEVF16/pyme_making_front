@@ -75,7 +75,7 @@ export class TenantConfigService extends BaseApiService {
    */
   initializeConfig(): Observable<TenantConfigResponseDto> {
     this.ensureTenantId();
-    return this.post<TenantConfigResponseDto>(`${this.endpoint}/initialize`, {}).pipe(
+    return this.postData<TenantConfigResponseDto>(`${this.endpoint}/initialize`, {}).pipe(
       tap(config => this.configSubject.next(config))
     );
   }
@@ -85,7 +85,7 @@ export class TenantConfigService extends BaseApiService {
    */
   getCurrentConfig(): Observable<TenantConfigResponseDto> {
     this.ensureTenantId();
-    return this.get<TenantConfigResponseDto>(this.endpoint).pipe(
+    return this.getData<TenantConfigResponseDto>(this.endpoint).pipe(
       tap(config => this.configSubject.next(config))
     );
   }
@@ -95,7 +95,7 @@ export class TenantConfigService extends BaseApiService {
    */
   updateCurrentConfig(dto: UpdateTenantConfigDto): Observable<TenantConfigResponseDto> {
     this.ensureTenantId();
-    return this.put<TenantConfigResponseDto>(this.endpoint, dto).pipe(
+    return this.putData<TenantConfigResponseDto>(this.endpoint, dto).pipe(
       tap(config => this.configSubject.next(config))
     );
   }
@@ -105,7 +105,7 @@ export class TenantConfigService extends BaseApiService {
    */
   calculateTaxForAmount(request: TaxCalculationRequestDto): Observable<TaxCalculationResponseDto> {
     this.ensureTenantId();
-    return this.post<TaxCalculationResponseDto>(`${this.endpoint}/tax-calculation`, request);
+    return this.postData<TaxCalculationResponseDto>(`${this.endpoint}/tax-calculation`, request);
   }
 
   /**
@@ -113,7 +113,7 @@ export class TenantConfigService extends BaseApiService {
    */
   applyPriceRounding(request: PriceRoundingRequestDto): Observable<PriceRoundingResponseDto> {
     this.ensureTenantId();
-    return this.post<PriceRoundingResponseDto>(`${this.endpoint}/price-rounding`, request);
+    return this.postData<PriceRoundingResponseDto>(`${this.endpoint}/price-rounding`, request);
   }
 
   /**
@@ -121,7 +121,7 @@ export class TenantConfigService extends BaseApiService {
    */
   getNextInvoiceNumber(): Observable<NextInvoiceNumberResponseDto> {
     this.ensureTenantId();
-    return this.get<NextInvoiceNumberResponseDto>(`${this.endpoint}/next-invoice-number`);
+    return this.getData<NextInvoiceNumberResponseDto>(`${this.endpoint}/next-invoice-number`);
   }
 
   // ============================================

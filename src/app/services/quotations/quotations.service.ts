@@ -62,7 +62,7 @@ export class QuotationsService extends BaseApiService {
    */
   createQuotation(quotation: CreateQuotationDto): Observable<QuotationResponseDto> {
     this.ensureTenantId();
-    return this.post<QuotationResponseDto>('quotations', quotation);
+    return this.postData<QuotationResponseDto>('quotations', quotation);
   }
 
   /**
@@ -71,7 +71,7 @@ export class QuotationsService extends BaseApiService {
   getQuotations(query?: QuotationQueryDto): Observable<PaginatedResult<QuotationResponseDto>> {
     this.ensureTenantId();
     const params = this.buildQueryParams(query);
-    return this.get<PaginatedResult<QuotationResponseDto>>('quotations', params);
+    return this.getData<PaginatedResult<QuotationResponseDto>>('quotations', params);
   }
 
   /**
@@ -79,7 +79,7 @@ export class QuotationsService extends BaseApiService {
    */
   getQuotationById(id: string): Observable<QuotationResponseDto> {
     this.ensureTenantId();
-    return this.get<QuotationResponseDto>(`quotations/${id}`);
+    return this.getData<QuotationResponseDto>(`quotations/${id}`);
   }
 
   /**
@@ -87,7 +87,7 @@ export class QuotationsService extends BaseApiService {
    */
   getQuotationsByCustomer(customerId: string, companyId: string): Observable<QuotationResponseDto[]> {
     this.ensureTenantId();
-    return this.get<QuotationResponseDto[]>(`quotations/customer/${customerId}`, { companyId });
+    return this.getData<QuotationResponseDto[]>(`quotations/customer/${customerId}`, { companyId });
   }
 
   /**
@@ -98,7 +98,7 @@ export class QuotationsService extends BaseApiService {
     const params: any = { companyId };
     if (startDate) params['startDate'] = startDate;
     if (endDate) params['endDate'] = endDate;
-    return this.get<QuotationStatsDto>('quotations/stats/summary', params);
+    return this.getData<QuotationStatsDto>('quotations/stats/summary', params);
   }
 
   /**
@@ -106,7 +106,7 @@ export class QuotationsService extends BaseApiService {
    */
   updateQuotation(id: string, quotation: UpdateQuotationDto): Observable<QuotationResponseDto> {
     this.ensureTenantId();
-    return this.put<QuotationResponseDto>(`quotations/${id}`, quotation);
+    return this.putData<QuotationResponseDto>(`quotations/${id}`, quotation);
   }
 
   /**
@@ -114,7 +114,7 @@ export class QuotationsService extends BaseApiService {
    */
   deleteQuotation(id: string): Observable<void> {
     this.ensureTenantId();
-    return this.delete<void>(`quotations/${id}`);
+    return this.deleteData<void>(`quotations/${id}`);
   }
 
   // ==================== WORKFLOW OPERATIONS ====================
@@ -124,7 +124,7 @@ export class QuotationsService extends BaseApiService {
    */
   sendQuotation(id: string): Observable<QuotationResponseDto> {
     this.ensureTenantId();
-    return this.patch<QuotationResponseDto>(`quotations/${id}/send`, {});
+    return this.patchData<QuotationResponseDto>(`quotations/${id}/send`, {});
   }
 
   /**
@@ -132,7 +132,7 @@ export class QuotationsService extends BaseApiService {
    */
   acceptQuotation(id: string): Observable<QuotationResponseDto> {
     this.ensureTenantId();
-    return this.patch<QuotationResponseDto>(`quotations/${id}/accept`, {});
+    return this.patchData<QuotationResponseDto>(`quotations/${id}/accept`, {});
   }
 
   /**
@@ -140,7 +140,7 @@ export class QuotationsService extends BaseApiService {
    */
   rejectQuotation(id: string, dto: RejectQuotationDto): Observable<QuotationResponseDto> {
     this.ensureTenantId();
-    return this.patch<QuotationResponseDto>(`quotations/${id}/reject`, dto);
+    return this.patchData<QuotationResponseDto>(`quotations/${id}/reject`, dto);
   }
 
   /**
@@ -148,7 +148,7 @@ export class QuotationsService extends BaseApiService {
    */
   cancelQuotation(id: string, dto: CancelQuotationDto): Observable<QuotationResponseDto> {
     this.ensureTenantId();
-    return this.patch<QuotationResponseDto>(`quotations/${id}/cancel`, dto);
+    return this.patchData<QuotationResponseDto>(`quotations/${id}/cancel`, dto);
   }
 
   /**
@@ -156,7 +156,7 @@ export class QuotationsService extends BaseApiService {
    */
   convertToInvoice(id: string, dto?: ConvertQuotationDto): Observable<QuotationResponseDto> {
     this.ensureTenantId();
-    return this.post<QuotationResponseDto>(`quotations/${id}/convert-to-invoice`, dto || {});
+    return this.postData<QuotationResponseDto>(`quotations/${id}/convert-to-invoice`, dto || {});
   }
 
   // ==================== UTILITIES ====================

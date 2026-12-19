@@ -1,0 +1,182 @@
+<div class="project-form-container">
+  <div class="form-header">
+    <app-button-lib
+      [configuration]="backButtonConfig"
+      (buttonClick)="goBack()"
+    />
+    <h1 class="form-title">Nuevo Proyecto</h1>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-error">
+      <span>{{ error() }}</span>
+    </div>
+  }
+
+  <form [formGroup]="projectForm" (ngSubmit)="onSubmit()" class="project-form">
+    <!-- Información General -->
+    <div class="form-section">
+      <h2 class="section-title">Información General</h2>
+
+      <div class="form-grid">
+        <div class="form-field span-2">
+          <label class="form-label" for="name">
+            Nombre del Proyecto <span class="required">*</span>
+          </label>
+          <app-input
+            type="text"
+            [control]="projectForm.get('name')"
+            placeholder="Nombre del proyecto"
+          />
+          @if (projectForm.get('name')?.invalid && projectForm.get('name')?.touched) {
+            <span class="error-message">El nombre es requerido</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="customerId">
+            Cliente <span class="required">*</span>
+          </label>
+          <app-select-lib
+            [options]="customerOptions()"
+            formControlName="customerId"
+            placeholder="Seleccione un cliente"
+          />
+          @if (projectForm.get('customerId')?.invalid && projectForm.get('customerId')?.touched) {
+            <span class="error-message">El cliente es requerido</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="productId">
+            Servicio <span class="required">*</span>
+          </label>
+          <app-select-lib
+            [options]="productOptions()"
+            formControlName="productId"
+            placeholder="Seleccione un servicio"
+          />
+          @if (projectForm.get('productId')?.invalid && projectForm.get('productId')?.touched) {
+            <span class="error-message">El servicio es requerido</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="billingType">
+            Tipo de Facturación <span class="required">*</span>
+          </label>
+          <app-select-lib
+            [options]="billingTypeOptions()"
+            formControlName="billingType"
+            placeholder="Seleccione un tipo"
+          />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="soldPrice">
+            Precio Vendido <span class="required">*</span>
+          </label>
+          <app-input
+            type="number"
+            [control]="projectForm.get('soldPrice')"
+            placeholder="0"
+          />
+          @if (projectForm.get('soldPrice')?.invalid && projectForm.get('soldPrice')?.touched) {
+            <span class="error-message">El precio es requerido</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="estimatedHours">
+            Horas Estimadas
+          </label>
+          <app-input
+            type="number"
+            [control]="projectForm.get('estimatedHours')"
+            placeholder="0"
+          />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="startDate">
+            Fecha de Inicio
+          </label>
+          <app-input
+            type="date"
+            [control]="projectForm.get('startDate')"
+            placeholder="Seleccione una fecha"
+          />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="dueDate">
+            Fecha Límite
+          </label>
+          <app-input
+            type="date"
+            [control]="projectForm.get('dueDate')"
+            placeholder="Seleccione una fecha"
+          />
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="description">
+          Descripción
+        </label>
+        <textarea
+          id="description"
+          formControlName="description"
+          class="form-textarea"
+          rows="3"
+          placeholder="Descripción del proyecto..."
+        ></textarea>
+      </div>
+    </div>
+
+    <!-- Contacto -->
+    <div class="form-section">
+      <h2 class="section-title">Contacto del Proyecto</h2>
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="form-label" for="contactPerson">
+            Persona de Contacto
+          </label>
+          <app-input
+            type="text"
+            [control]="projectForm.get('contactPerson')"
+            placeholder="Nombre del contacto"
+          />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="contactEmail">
+            Email de Contacto
+          </label>
+          <app-input
+            type="email"
+            [control]="projectForm.get('contactEmail')"
+            placeholder="correo@ejemplo.com"
+          />
+          @if (projectForm.get('contactEmail')?.invalid && projectForm.get('contactEmail')?.touched) {
+            <span class="error-message">Email inválido</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Acciones -->
+    <div class="form-actions">
+      <app-button-lib
+        [configuration]="backButtonConfig"
+        (buttonClick)="goBack()"
+        type="button"
+      />
+      <app-button-lib
+        [configuration]="saveButtonConfig"
+        type="submit"
+      />
+    </div>
+  </form>
+</div>

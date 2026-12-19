@@ -165,11 +165,11 @@ export class CustomersComponent implements OnInit {
     this.data = customer.map(customer => ({
       id: customer.id,
       rut: customer.rut,
-      name: customer.firstName,
+      name: `${customer.firstName || ''} ${customer.lastName || ''}`.trim(),
       email: customer.email,
       phone: customer.phone,
-      customerType: customer.customerType,
-      status: customer.customerType,
+      customerType: customer.customerType === 'business' ? 'Empresa' : 'Persona',
+      status: (customer as any).status === 'inactive' ? 'Inactivo' : (customer as any).status === 'blocked' ? 'Bloqueado' : 'Activo',
     }));
   }
   openFormSidebar(): void {

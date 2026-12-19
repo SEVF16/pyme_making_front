@@ -1,1 +1,93 @@
-<p>users works!</p>
+<p-toast></p-toast>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div>
+    <h1 class="h3 mb-0 d-flex align-items-center gap-2">
+      <lucide-angular [img]="Building2Icon" size="24" class="text-primary"></lucide-angular>
+      Usuarios
+    </h1>
+    <p class="text-muted mb-0">Usuarios</p>
+  </div>
+
+  @if (canManageUsers) {
+    <app-button-lib
+      (buttonClick)="openFormSidebar()"
+      [configuration]="{
+        text: 'Invitar usuario',
+        icon: PlusIcon,
+        variant: 'primary',
+        size: 'normal',
+        iconPosition: 'left'
+      }">
+    </app-button-lib>
+  }
+</div>
+
+@if (error) {
+  <div class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
+    <span>{{ error }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadUsers(currentPage)">Reintentar</button>
+  </div>
+}
+
+<app-custom-data-table
+  [data]="data"
+  [columns]="tableColumns()"
+  [config]="tableConfig()">
+</app-custom-data-table>
+
+<app-sidebar-view
+        [config]="formSidebarConfig"
+        [title]="selectedUser ? 'Editar usuario' : 'Invitar usuario'"
+        [isDisabled]="isDisabled"
+        (onConfirm)="saveUser()"
+        (onCancel)="closeFormSidebar()">
+
+  <ng-template #content>
+    <app-user-form [user]="selectedUser" (userChange)="onUserChange($event)"></app-user-form>
+  </ng-template>
+
+  <ng-template #footer>
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib
+        [configuration]="{
+          text: 'Cancelar',
+          variant: 'secondary',
+          size: 'normal'
+        }"
+        (buttonClick)="closeFormSidebar()">
+      </app-button-lib>
+      <app-button-lib
+        [configuration]="{
+          text: selectedUser ? 'Guardar cambios' : 'Enviar invitación',
+          icon: PlusIcon,
+          variant: 'primary',
+          size: 'normal',
+          iconPosition: 'right',
+          disabled: !isDisabled || saving,
+          loading: saving
+        }"
+        (buttonClick)="saveUser()">
+      </app-button-lib>
+    </div>
+  </ng-template>
+</app-sidebar-view>
+
+@if (userToDelete) {
+  <div class="delete-confirm-overlay">
+    <div class="delete-confirm-panel">
+      <h5>Eliminar usuario</h5>
+      <p>¿Seguro que deseas eliminar a <strong>{{ userToDelete.firstName }}</strong>? Esta acción no se puede deshacer.</p>
+      <div class="d-flex justify-content-end gap-2">
+        <app-button-lib
+          [configuration]="{ text: 'Cancelar', variant: 'secondary', size: 'normal', disabled: deleting }"
+          (buttonClick)="cancelDelete()">
+        </app-button-lib>
+        <app-button-lib
+          [configuration]="{ text: 'Eliminar', variant: 'danger', size: 'normal', disabled: deleting, loading: deleting }"
+          (buttonClick)="deleteUser()">
+        </app-button-lib>
+      </div>
+    </div>
+  </div>
+}

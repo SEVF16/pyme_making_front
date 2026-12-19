@@ -51,7 +51,7 @@ export class ButtonLibComponent {
   
   readonly isOutlined = computed(() => {
     const variant = this.config().variant;
-    return variant?.includes('outline') || true;
+    return typeof variant === 'string' && variant.includes('outline');
   });
 
   readonly isTextButton = computed(() => {

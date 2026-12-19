@@ -135,7 +135,7 @@
         <div class="card-body">
           <h6 class="text-muted">Usuarios Activos</h6>
           <h2 class="text-primary">{{ dashboard.usage.activeUsers }}</h2>
-          <small>de {{ dashboard.subscription?.plan.limits.maxUsers }}</small>
+          <small>de {{ dashboard.subscription?.plan?.limits?.maxUsers }}</small>
         </div>
       </div>
     </div>
@@ -144,7 +144,7 @@
         <div class="card-body">
           <h6 class="text-muted">Facturas Este Mes</h6>
           <h2 class="text-primary">{{ dashboard.usage.invoicesCreated }}</h2>
-          <small>de {{ dashboard.subscription?.plan.limits.maxInvoicesPerMonth }}</small>
+          <small>de {{ dashboard.subscription?.plan?.limits?.maxInvoicesPerMonth }}</small>
         </div>
       </div>
     </div>
@@ -153,7 +153,7 @@
         <div class="card-body">
           <h6 class="text-muted">Storage Usado</h6>
           <h2 class="text-primary">{{ dashboard.usage.storageUsedGB }} GB</h2>
-          <small>de {{ dashboard.subscription?.plan.limits.maxStorageGB }} GB</small>
+          <small>de {{ dashboard.subscription?.plan?.limits?.maxStorageGB }} GB</small>
         </div>
       </div>
     </div>
@@ -162,7 +162,7 @@
         <div class="card-body">
           <h6 class="text-muted">API Calls Hoy</h6>
           <h2 class="text-primary">{{ dashboard.usage.apiCallsCount }}</h2>
-          <small>de {{ dashboard.subscription?.plan.limits.maxApiCallsPerDay }}</small>
+          <small>de {{ dashboard.subscription?.plan?.limits?.maxApiCallsPerDay }}</small>
         </div>
       </div>
     </div>

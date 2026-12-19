@@ -1,11 +1,13 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { Router, NavigationEnd, Event as RouterEvent } from '@angular/router';
-import { filter, Subscription } from 'rxjs';
-import { CommonModule } from '@angular/common';
-import { RouterOutlet } from '@angular/router';
+import { Component, HostListener, Inject, OnDestroy, OnInit, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
 import { HeaderComponent } from './shared/components/header/header.component';
 import { SidebarComponent } from './shared/components/sidebar/sidebar.component';
 import { AuthService } from './services/auth.service';
+
+const SIDEBAR_STORAGE_KEY = 'ui.sidebar.expanded';
+const MOBILE_QUERY = '(max-width: 991.98px)';
 
 @Component({
   selector: 'app-root',
@@ -15,68 +17,99 @@ import { AuthService } from './services/auth.service';
   styleUrls: ['./app.component.scss']
 })
 export class AppComponent implements OnInit, OnDestroy {
-  sidebarExpanded: boolean = false;
+  sidebarExpanded = true;
+  isMobile = false;
   isLoginPage = false;
   isAuthenticated = false;
-  private routerSubscription!: Subscription;
-  private authSubscription!: Subscription;
+
+  private readonly isBrowser: boolean;
+  private subs = new Subscription();
 
   constructor(
     private authService: AuthService,
-    private router: Router
-  ) {}
+    private router: Router,
+    @Inject(PLATFORM_ID) platformId: Object
+  ) {
+    this.isBrowser = isPlatformBrowser(platformId);
+  }
 
-ngOnInit(): void {
-  // Suscribirse a los cambios de autenticación
-  this.authSubscription = this.authService.authState$.subscribe(
-    authState => {
-      // console.log('App Component - Estado de auth cambió:', authState);
-      this.isAuthenticated = authState.isAuthenticated;
-      
-      // Si está autenticado y está en login, redirigir
-      if (this.isAuthenticated && this.isLoginPage) {
-        // console.log('Usuario autenticado en página de login, redirigiendo...');
-        this.router.navigate(['/companies']);
-      }
-    }
-  );
+  ngOnInit(): void {
+    this.checkIfLoginPage(this.router.url);
+    this.initLayoutState();
 
-  // Detectar cambios de ruta para determinar si es la página de login
-  this.routerSubscription = this.router.events
-    .pipe(filter(event => event instanceof NavigationEnd))
-    .subscribe((event: any) => {
-      this.isLoginPage = event.url === '/login' || event.urlAfterRedirects === '/login';
-      console.log('Ruta cambió:', event.url, 'Es login:', this.isLoginPage);
-    });
+    this.subs.add(
+      this.authService.authState$.subscribe(authState => {
+        this.isAuthenticated = authState.isAuthenticated;
+      })
+    );
 
-  // Verificar la ruta actual al inicializar
-  this.checkIfLoginPage(this.router.url);
-  console.log('App Component inicializado. Ruta actual:', this.router.url);
-}
+    this.subs.add(
+      this.router.events
+        .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+        .subscribe(event => {
+          this.checkIfLoginPage(event.urlAfterRedirects);
+          // En móvil el menú se cierra al navegar
+          if (this.isMobile) this.sidebarExpanded = false;
+        })
+    );
+  }
 
   ngOnDestroy(): void {
-    // Limpiar las suscripciones al destruir el componente
-    if (this.routerSubscription) {
-      this.routerSubscription.unsubscribe();
-    }
-    if (this.authSubscription) {
-      this.authSubscription.unsubscribe();
+    this.subs.unsubscribe();
+  }
+
+  @HostListener('window:resize')
+  onResize(): void {
+    if (!this.isBrowser) return;
+    const mobile = window.matchMedia(MOBILE_QUERY).matches;
+    if (mobile !== this.isMobile) {
+      this.isMobile = mobile;
+      this.sidebarExpanded = mobile ? false : this.readStoredExpanded();
     }
   }
 
   onToggleSidebar(): void {
-    this.sidebarExpanded = !this.sidebarExpanded;
+    this.setExpanded(!this.sidebarExpanded);
   }
 
   expandSidebar(): void {
-    this.sidebarExpanded = true;
+    this.setExpanded(true);
   }
 
   collapseSidebar(): void {
-    this.sidebarExpanded = false;
+    this.setExpanded(false);
   }
 
-  checkIfLoginPage(url: string): void {
+  onSidebarNavigate(): void {
+    if (this.isMobile) this.sidebarExpanded = false;
+  }
+
+  private setExpanded(expanded: boolean): void {
+    this.sidebarExpanded = expanded;
+    if (this.isBrowser && !this.isMobile) {
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(expanded));
+      } catch {
+        // ignorar
+      }
+    }
+  }
+
+  private initLayoutState(): void {
+    if (!this.isBrowser) return;
+    this.isMobile = window.matchMedia(MOBILE_QUERY).matches;
+    this.sidebarExpanded = this.isMobile ? false : this.readStoredExpanded();
+  }
+
+  private readStoredExpanded(): boolean {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  }
+
+  private checkIfLoginPage(url: string): void {
     this.isLoginPage = url === '/login' || url.startsWith('/login?');
   }
 }

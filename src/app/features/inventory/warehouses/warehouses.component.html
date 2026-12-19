@@ -1,0 +1,261 @@
+<p-toast></p-toast>
+
+<!-- Encabezado -->
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon">
+      <lucide-angular [img]="WarehouseIcon" size="22"></lucide-angular>
+    </span>
+    <div>
+      <h1 class="page-title">Bodegas</h1>
+      <p class="page-subtitle">Administra las ubicaciones donde almacenas tu inventario</p>
+    </div>
+  </div>
+
+  <div class="page-actions">
+    <app-button-lib
+      [configuration]="{ text: 'Nueva bodega', icon: PlusIcon, variant: 'primary', iconPosition: 'left' }"
+      (buttonClick)="openCreate()">
+    </app-button-lib>
+  </div>
+</header>
+
+<!-- KPIs -->
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Total de bodegas</span>
+      <span class="kpi-icon"><lucide-angular [img]="WarehouseIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ stats().total }}</span>
+    }
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Activas</span>
+      <span class="kpi-icon success"><lucide-angular [img]="CheckIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ stats().active }}</span>
+    }
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Inactivas</span>
+      <span class="kpi-icon neutral"><lucide-angular [img]="PowerOffIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value">{{ stats().inactive }}</span>
+    }
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Bodega por defecto</span>
+      <span class="kpi-icon warning"><lucide-angular [img]="StarIcon" size="18"></lucide-angular></span>
+    </div>
+    @if (loading()) { <span class="skeleton title"></span> } @else {
+      <span class="kpi-value kpi-value-text" [title]="stats().defaultName">{{ stats().defaultName }}</span>
+    }
+  </article>
+</section>
+
+<!-- Barra de herramientas -->
+<div class="toolbar">
+  <div class="toolbar-group">
+    <label class="search-box mb-0">
+      <span class="search-icon"><lucide-angular [img]="SearchIcon" size="16"></lucide-angular></span>
+      <input type="search" placeholder="Buscar por nombre, código o ubicación"
+             [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar bodegas" />
+    </label>
+  </div>
+
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      <button type="button" [class.active]="statusFilter() === 'all'" (click)="statusFilter.set('all')">
+        Todas <span class="count">{{ stats().total }}</span>
+      </button>
+      <button type="button" [class.active]="statusFilter() === 'active'" (click)="statusFilter.set('active')">
+        Activas <span class="count">{{ stats().active }}</span>
+      </button>
+      <button type="button" [class.active]="statusFilter() === 'inactive'" (click)="statusFilter.set('inactive')">
+        Inactivas <span class="count">{{ stats().inactive }}</span>
+      </button>
+    </div>
+    <button type="button" class="icon-btn" pTooltip="Actualizar" tooltipPosition="top" (click)="load()" [disabled]="loading()">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
+</div>
+
+<!-- Error -->
+@if (error()) {
+  <div class="alert alert-danger justify-content-between align-items-center">
+    <span class="d-flex align-items-center gap-2">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular> {{ error() }}
+    </span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">Reintentar</button>
+  </div>
+}
+
+<!-- Grilla de bodegas -->
+@if (loading()) {
+  <div class="wh-grid">
+    @for (i of [1, 2, 3]; track i) {
+      <div class="surface-card wh-card">
+        <span class="skeleton title mb-3"></span>
+        <span class="skeleton line mb-2" style="width: 70%"></span>
+        <span class="skeleton line" style="width: 45%"></span>
+      </div>
+    }
+  </div>
+} @else if (!error() && warehouses().length === 0) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="WarehouseIcon" size="26"></lucide-angular></span>
+      <h3>Aún no tienes bodegas</h3>
+      <p>Crea tu primera bodega para comenzar a registrar ingresos, salidas y transferencias de stock.</p>
+      <div class="empty-state-actions">
+        <app-button-lib
+          [configuration]="{ text: 'Crear primera bodega', icon: PlusIcon, variant: 'primary', iconPosition: 'left' }"
+          (buttonClick)="openCreate()">
+        </app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (!error() && filtered().length === 0) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="SearchIcon" size="24"></lucide-angular></span>
+      <h3>Sin resultados</h3>
+      <p>No hay bodegas que coincidan con los filtros aplicados.</p>
+    </div>
+  </div>
+} @else {
+  <div class="wh-grid">
+    @for (w of filtered(); track w.id) {
+      <article class="surface-card wh-card" [class.inactive]="!isActive(w)" tabindex="0"
+               (click)="open(w)" (keydown.enter)="open(w)" [attr.aria-label]="'Ver bodega ' + w.name">
+        <div class="wh-card-head">
+          <span class="wh-card-icon" [class.default]="w.isDefault">
+            <lucide-angular [img]="WarehouseIcon" size="20"></lucide-angular>
+          </span>
+          <div class="wh-card-title">
+            <h3>{{ w.name }}</h3>
+            <span class="code-chip">{{ w.code }}</span>
+          </div>
+          <div class="wh-card-badges">
+            @if (w.isDefault) {
+              <span class="badge primary">
+                <lucide-angular [img]="StarIcon" size="12"></lucide-angular> Por defecto
+              </span>
+            }
+            <span class="badge with-dot" [class.success]="isActive(w)" [class.warning]="w.status === 'maintenance'">
+              {{ statusLabels[w.status] || w.status }}
+            </span>
+          </div>
+        </div>
+
+        <div class="wh-card-body">
+          @if (w.location || w.address) {
+            <p class="wh-card-location">
+              <lucide-angular [img]="MapPinIcon" size="14"></lucide-angular>
+              <span>{{ w.address || '' }}{{ w.address && w.location ? ', ' : '' }}{{ w.location || '' }}</span>
+            </p>
+          }
+          <p class="wh-card-desc">{{ w.description || 'Sin descripción' }}</p>
+        </div>
+
+        <div class="wh-card-foot">
+          <span class="wh-card-capacity">
+            <lucide-angular [img]="BoxesIcon" size="14"></lucide-angular>
+            {{ w.capacity ? ((w.capacity | number) + ' u. de capacidad') : 'Capacidad sin límite' }}
+          </span>
+
+          <div class="wh-card-actions" (click)="$event.stopPropagation()">
+            <button type="button" class="icon-btn primary" pTooltip="Editar" tooltipPosition="top"
+                    (click)="openEdit(w, $event)">
+              <lucide-angular [img]="EditIcon" size="16"></lucide-angular>
+            </button>
+            @if (!w.isDefault && isActive(w)) {
+              <button type="button" class="icon-btn" pTooltip="Marcar por defecto" tooltipPosition="top"
+                      [disabled]="busyId() === w.id" (click)="setDefault(w, $event)">
+                <lucide-angular [img]="StarIcon" size="16"></lucide-angular>
+              </button>
+            }
+            @if (!w.isDefault) {
+              <button type="button" class="icon-btn" [class.success]="!isActive(w)"
+                      [pTooltip]="isActive(w) ? 'Desactivar' : 'Activar'" tooltipPosition="top"
+                      [disabled]="busyId() === w.id" (click)="toggleActive(w, $event)">
+                <lucide-angular [img]="isActive(w) ? PowerOffIcon : PowerIcon" size="16"></lucide-angular>
+              </button>
+              <button type="button" class="icon-btn danger" pTooltip="Eliminar" tooltipPosition="top"
+                      [disabled]="busyId() === w.id" (click)="askDelete(w, $event)">
+                <lucide-angular [img]="TrashIcon" size="16"></lucide-angular>
+              </button>
+            }
+            <button type="button" class="wh-card-open" (click)="open(w)">
+              Ver stock <lucide-angular [img]="ArrowIcon" size="14"></lucide-angular>
+            </button>
+          </div>
+        </div>
+      </article>
+    }
+  </div>
+}
+
+<!-- Panel lateral: crear / editar -->
+<app-sidebar-view [config]="formSidebar" [title]="editing ? 'Editar bodega' : 'Nueva bodega'">
+  <ng-template #content>
+    <app-warehouse-form [warehouse]="editing" (formChange)="onFormChange($event)"></app-warehouse-form>
+  </ng-template>
+
+  <ng-template #footer>
+    <div class="sidebar-footer-default">
+      <app-button-lib
+        [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving }"
+        (buttonClick)="closeForm()">
+      </app-button-lib>
+      <app-button-lib
+        [configuration]="{
+          text: editing ? 'Guardar cambios' : 'Crear bodega',
+          variant: 'primary',
+          disabled: !formState?.valid || saving,
+          loading: saving
+        }"
+        (buttonClick)="save()">
+      </app-button-lib>
+    </div>
+  </ng-template>
+</app-sidebar-view>
+
+<!-- Confirmación -->
+@if (confirm) {
+  <div class="confirm-overlay" (click)="cancelConfirm()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon" [class.warning]="confirm.type === 'deactivate'">
+        <lucide-angular [img]="confirm.type === 'delete' ? TrashIcon : PowerOffIcon" size="20"></lucide-angular>
+      </span>
+      @if (confirm.type === 'delete') {
+        <h3>¿Eliminar «{{ confirm.warehouse.name }}»?</h3>
+        <p>La bodega dejará de estar disponible. El historial de movimientos se conserva. Asegúrate de que no tenga stock antes de eliminarla.</p>
+      } @else {
+        <h3>¿Desactivar «{{ confirm.warehouse.name }}»?</h3>
+        <p>No podrá recibir ni despachar stock hasta que la vuelvas a activar. El inventario actual se mantiene.</p>
+      }
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: !!busyId() }"
+                        (buttonClick)="cancelConfirm()"></app-button-lib>
+        <app-button-lib
+          [configuration]="{
+            text: confirm.type === 'delete' ? 'Eliminar' : 'Desactivar',
+            variant: confirm.type === 'delete' ? 'danger' : 'warning',
+            loading: !!busyId(),
+            disabled: !!busyId()
+          }"
+          (buttonClick)="runConfirm()">
+        </app-button-lib>
+      </div>
+    </div>
+  </div>
+}

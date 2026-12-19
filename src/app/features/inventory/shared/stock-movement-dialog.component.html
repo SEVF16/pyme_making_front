@@ -1,0 +1,219 @@
+<p-dialog
+  [visible]="visible"
+  (visibleChange)="$event ? null : close()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [dismissableMask]="!saving()"
+  [closeOnEscape]="!saving()"
+  [style]="{ width: '600px' }"
+  [breakpoints]="{ '640px': '96vw' }"
+  styleClass="movement-dialog"
+  appendTo="body">
+
+  <ng-template pTemplate="header">
+    <div class="movement-dialog-header" [attr.data-op]="op()">
+      <span class="movement-dialog-icon">
+        <lucide-angular [img]="op() === 'in' ? InIcon : op() === 'out' ? OutIcon : TransferIcon" size="20"></lucide-angular>
+      </span>
+      <div>
+        <h3>{{ meta().title }}</h3>
+        <p>{{ meta().subtitle }}</p>
+      </div>
+    </div>
+  </ng-template>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" class="movement-form" novalidate>
+    <!-- Tipo de operación -->
+    <div class="segmented movement-ops" role="tablist" aria-label="Tipo de movimiento">
+      @for (o of operations; track o.value) {
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="op() === o.value"
+          [class.active]="op() === o.value"
+          [attr.data-op]="o.value"
+          (click)="setOperation(o.value)">
+          <lucide-angular [img]="o.icon" size="15"></lucide-angular>
+          {{ o.label }}
+        </button>
+      }
+    </div>
+
+    <!-- Producto -->
+    <div class="form-field">
+      <label class="required">Producto</label>
+      <app-product-picker
+        [value]="$any(selectedProduct)"
+        [disabled]="lockProduct"
+        (valueChange)="onProductChange($event)">
+      </app-product-picker>
+      @if (selectedProduct && !loadingStock() && productStocks().length) {
+        <span class="field-hint">
+          Stock total: <strong>{{ productTotal | number }}</strong> unidades en {{ productStocks().length }} bodega(s)
+        </span>
+      }
+    </div>
+
+    <!-- Bodegas -->
+    <div class="form-grid" [class.two]="op() === 'transfer'">
+      <div class="form-field">
+        <label class="required">{{ op() === 'transfer' ? 'Bodega origen' : 'Bodega' }}</label>
+        <p-dropdown
+          formControlName="warehouseId"
+          [options]="warehouses()"
+          optionLabel="name"
+          optionValue="id"
+          [loading]="loadingWarehouses()"
+          placeholder="Selecciona una bodega"
+          appendTo="body"
+          styleClass="w-100">
+          <ng-template let-w pTemplate="item">
+            <div class="wh-option">
+              <span>{{ w.name }}</span>
+              <span class="wh-option-meta">
+                @if (selectedProduct) { {{ stockIn(w.id) | number }} u. · }{{ w.code }}
+              </span>
+            </div>
+          </ng-template>
+        </p-dropdown>
+        @if (isInvalid('warehouseId')) {
+          <small class="p-error">Selecciona la bodega</small>
+        }
+      </div>
+
+      @if (op() === 'transfer') {
+        <div class="form-field">
+          <label class="required">Bodega destino</label>
+          <p-dropdown
+            formControlName="toWarehouseId"
+            [options]="destinationOptions"
+            optionLabel="name"
+            optionValue="id"
+            placeholder="Selecciona el destino"
+            emptyMessage="No hay otra bodega activa"
+            appendTo="body"
+            styleClass="w-100">
+          </p-dropdown>
+          @if (isInvalid('toWarehouseId')) {
+            <small class="p-error">Selecciona la bodega de destino</small>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Cantidad / motivo / costo -->
+    <div class="form-grid" [class.two]="op() !== 'transfer'" [class.three]="op() === 'in'">
+      <div class="form-field">
+        <label class="required">Cantidad</label>
+        <p-inputNumber
+          formControlName="quantity"
+          [min]="1"
+          [useGrouping]="true"
+          locale="es-CL"
+          placeholder="0"
+          inputStyleClass="w-100"
+          styleClass="w-100">
+        </p-inputNumber>
+        @if (isInvalid('quantity')) {
+          <small class="p-error">Ingresa una cantidad mayor a 0</small>
+        }
+      </div>
+
+      @if (op() !== 'transfer') {
+        <div class="form-field">
+          <label class="required">Motivo</label>
+          <p-dropdown
+            formControlName="reason"
+            [options]="op() === 'in' ? inboundReasons : outboundReasons"
+            optionLabel="label"
+            optionValue="value"
+            appendTo="body"
+            styleClass="w-100">
+          </p-dropdown>
+        </div>
+      }
+
+      @if (op() === 'in') {
+        <div class="form-field">
+          <label>Costo unitario</label>
+          <p-inputNumber
+            formControlName="unitCost"
+            mode="currency"
+            currency="CLP"
+            locale="es-CL"
+            [min]="0"
+            [maxFractionDigits]="2"
+            placeholder="$0"
+            inputStyleClass="w-100"
+            styleClass="w-100">
+          </p-inputNumber>
+        </div>
+      }
+    </div>
+
+    <!-- Vista previa del resultado -->
+    @if (selectedProduct && form.value.warehouseId) {
+      <div class="movement-preview" [class.danger]="exceedsAvailable">
+        @if (loadingStock()) {
+          <span class="skeleton line" style="width: 60%"></span>
+        } @else if (op() === 'transfer') {
+          <div class="preview-row">
+            <span class="preview-label">{{ warehouseName(form.value.warehouseId) }}</span>
+            <span class="preview-values">{{ sourceAvailable | number }} <lucide-angular [img]="ArrowIcon" size="14"></lucide-angular> <strong>{{ resultingSource | number }}</strong></span>
+          </div>
+          @if (form.value.toWarehouseId) {
+            <div class="preview-row">
+              <span class="preview-label">{{ warehouseName(form.value.toWarehouseId) }}</span>
+              <span class="preview-values">{{ stockIn(form.value.toWarehouseId) | number }} <lucide-angular [img]="ArrowIcon" size="14"></lucide-angular> <strong>{{ resultingDestination | number }}</strong></span>
+            </div>
+          }
+        } @else {
+          <div class="preview-row">
+            <span class="preview-label">Stock en {{ warehouseName(form.value.warehouseId) }}</span>
+            <span class="preview-values">{{ sourceAvailable | number }} <lucide-angular [img]="ArrowIcon" size="14"></lucide-angular> <strong>{{ resultingSource | number }}</strong></span>
+          </div>
+        }
+        @if (exceedsAvailable) {
+          <div class="preview-warning">
+            <lucide-angular [img]="AlertIcon" size="14"></lucide-angular>
+            Solo hay {{ sourceAvailable | number }} unidades disponibles en la bodega de origen.
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Referencia y notas -->
+    <div class="form-grid two">
+      <div class="form-field">
+        <label>Referencia</label>
+        <input pInputText formControlName="reference" placeholder="Ej: OC-2025-001, factura 1234" maxlength="100" class="w-100" />
+      </div>
+      <div class="form-field">
+        <label>Notas</label>
+        <input pInputText formControlName="notes" placeholder="Detalle opcional" maxlength="500" class="w-100" />
+      </div>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-danger mb-0">
+        <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <button type="submit" hidden></button>
+  </form>
+
+  <ng-template pTemplate="footer">
+    <div class="d-flex justify-content-end gap-2">
+      <p-button label="Cancelar" severity="secondary" [disabled]="saving()" (onClick)="close()"></p-button>
+      <p-button
+        [label]="meta().action"
+        [loading]="saving()"
+        [disabled]="!canSubmit"
+        (onClick)="submit()">
+      </p-button>
+    </div>
+  </ng-template>
+</p-dialog>

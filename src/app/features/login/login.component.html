@@ -1,49 +1,142 @@
-<div class="login-container">
-  <p-toast></p-toast>
-  
-  <div class="login-wrapper">
-    <p-card class="login-card" header="Iniciar Sesión">
-      <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
-        <!-- Campo de usuario/email -->
-          <app-input
-            [label]="'Correo electrónico'"
-            [placeholder]="'Ingresa tu correo electrónico'"
-            [iconName]="userIcon"
-            [control]="loginForm.get('email')"
-            [maxLength]="50"
-            
-            >
-          </app-input>
-        <!-- Campo de contraseña -->
-        <div class="password-field">
-        <app-input
-            [label]="'Contraseña'"
-            [placeholder]="showPassword() ? 'Ingresa tu contraseña' : '••••••'"
-            [iconName]="userIcon"
-            [iconType]="'button'"
-            iconPosition="right"
-            [control]="loginForm.get('password')"
-            [maxLength]="20"
-            (iconClick)="togglePasswordVisibility()"
-            >
-          </app-input>
+<div class="auth-page">
+  <!-- Panel de marca -->
+  <aside class="auth-brand">
+    <div class="auth-brand-inner">
+      <div class="auth-logo">
+        <span class="brand-mark">E</span>
+        <span>
+          <strong>ERP Pyme</strong>
+          <small>Gestión empresarial</small>
+        </span>
+      </div>
+
+      <div class="auth-hero">
+        <h1>Toda tu empresa,<br />en un solo lugar.</h1>
+        <p>Ventas, compras, inventario y finanzas conectados para que tomes decisiones con datos al día.</p>
+      </div>
+
+      <ul class="auth-features">
+        @for (f of features; track f.title) {
+          <li>
+            <span class="auth-feature-icon"><lucide-angular [img]="f.icon" size="18"></lucide-angular></span>
+            <span>
+              <strong>{{ f.title }}</strong>
+              <small>{{ f.text }}</small>
+            </span>
+          </li>
+        }
+      </ul>
+
+      <p class="auth-brand-foot">© {{ year }} ERP Pyme</p>
+    </div>
+  </aside>
+
+  <!-- Formulario -->
+  <main class="auth-main">
+    <div class="auth-card">
+      <div class="auth-logo mobile-only">
+        <span class="brand-mark">E</span>
+        <span><strong>ERP Pyme</strong></span>
+      </div>
+
+      @if (mode() === 'login') {
+        <header class="auth-card-header">
+          <h2>Bienvenido de nuevo</h2>
+          <p>Ingresa tus credenciales para acceder a tu empresa.</p>
+        </header>
+      } @else {
+        <button type="button" class="back-link" (click)="setMode('login')">
+          <lucide-angular [img]="BackIcon" size="15"></lucide-angular> Volver al inicio de sesión
+        </button>
+        <header class="auth-card-header">
+          <h2>Recuperar contraseña</h2>
+          <p>Te enviaremos un enlace para restablecerla al correo registrado.</p>
+        </header>
+      }
+
+      @if (infoMessage() && mode() === 'login') {
+        <div class="alert alert-info">
+          <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+          <span>{{ infoMessage() }}</span>
+        </div>
+      }
+      @if (errorMessage()) {
+        <div class="alert alert-danger" role="alert">
+          <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+      @if (successMessage()) {
+        <div class="alert alert-success" role="status">
+          <lucide-angular [img]="CheckIcon" size="16"></lucide-angular>
+          <span>{{ successMessage() }}</span>
+        </div>
+      }
+
+      <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="auth-form" novalidate>
+        <!-- Email -->
+        <div class="auth-field">
+          <label for="login-email">Correo electrónico</label>
+          <div class="auth-input" [class.invalid]="isInvalid('email')">
+            <lucide-angular [img]="MailIcon" size="17"></lucide-angular>
+            <input id="login-email" pInputText type="email" formControlName="email" autocomplete="username"
+                   placeholder="nombre@empresa.cl" maxlength="120" />
+          </div>
+          @if (isInvalid('email')) {
+            <small class="p-error">Ingresa un correo válido</small>
+          }
         </div>
 
-        <div class="form-actions">
-          <p-button 
-            type="submit" 
-            label="Iniciar Sesión" 
-            [loading]="isLoading()"
-            styleClass="login-button"
-            size="large">
-          </p-button>
+        <!-- Empresa -->
+        <div class="auth-field">
+          <label for="login-company">ID de empresa</label>
+          <div class="auth-input" [class.invalid]="isInvalid('companyId')">
+            <lucide-angular [img]="CompanyIcon" size="17"></lucide-angular>
+            <input id="login-company" pInputText formControlName="companyId" autocomplete="organization"
+                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" class="font-mono" maxlength="36" spellcheck="false" />
+          </div>
+          @if (isInvalid('companyId')) {
+            <small class="p-error">Ingresa el identificador (UUID) de tu empresa</small>
+          } @else {
+            <span class="field-hint">Lo recordaremos en este equipo para tu próximo ingreso.</span>
+          }
         </div>
 
-        <div class="login-links">
-          <a routerLink="/forgot-password" class="forgot-link">¿Olvidaste tu contraseña?</a>
-          <p>¿No tienes cuenta? <a routerLink="/register" class="register-link">Regístrate</a></p>
-        </div>
+        <!-- Contraseña -->
+        @if (mode() === 'login') {
+          <div class="auth-field">
+            <div class="d-flex justify-content-between align-items-center">
+              <label for="login-password">Contraseña</label>
+              <button type="button" class="link-button" (click)="setMode('forgot')">¿Olvidaste tu contraseña?</button>
+            </div>
+            <div class="auth-input" [class.invalid]="isInvalid('password')">
+              <lucide-angular [img]="LockIcon" size="17"></lucide-angular>
+              <input id="login-password" pInputText [type]="showPassword() ? 'text' : 'password'" formControlName="password"
+                     autocomplete="current-password" placeholder="••••••••" maxlength="64" />
+              <button type="button" class="auth-input-action" (click)="togglePasswordVisibility()"
+                      [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+                <lucide-angular [img]="showPassword() ? EyeOffIcon : EyeIcon" size="17"></lucide-angular>
+              </button>
+            </div>
+            @if (isInvalid('password')) {
+              <small class="p-error">La contraseña debe tener al menos 6 caracteres</small>
+            }
+          </div>
+        }
+
+        <p-button
+          type="submit"
+          [label]="mode() === 'login' ? 'Iniciar sesión' : 'Enviar instrucciones'"
+          [loading]="isLoading()"
+          styleClass="auth-submit w-100"
+          size="large">
+        </p-button>
       </form>
-    </p-card>
-  </div>
+
+      <p class="auth-help">
+        <lucide-angular [img]="KeyIcon" size="14"></lucide-angular>
+        ¿No tienes acceso? Solicita una invitación al administrador de tu empresa.
+      </p>
+    </div>
+  </main>
 </div>

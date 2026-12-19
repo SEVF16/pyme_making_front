@@ -1,0 +1,269 @@
+<!-- Encabezado + filtro de período (una sola fila, afecta todo lo de abajo) -->
+<header class="page-header">
+  <div>
+    <h1 class="page-title">{{ greeting }}</h1>
+    <p class="page-subtitle">{{ today | date: "EEEE d 'de' MMMM, y" }} · Resumen de tu empresa</p>
+  </div>
+
+  <div class="page-actions">
+    <div class="segmented" role="tablist" aria-label="Período del resumen">
+      @for (p of periods; track p.value) {
+        <button type="button" role="tab" [class.active]="period() === p.value"
+                [attr.aria-selected]="period() === p.value" (click)="setPeriod(p.value)">
+          {{ p.label }}
+        </button>
+      }
+    </div>
+    <button type="button" class="icon-btn" (click)="load()" [disabled]="refreshing()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16" [class.spin]="refreshing()"></lucide-angular>
+    </button>
+  </div>
+</header>
+
+@if (reportsError() && !refreshing()) {
+  <div class="alert alert-warning justify-content-between align-items-center">
+    <span class="d-flex align-items-center gap-2">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      No pudimos cargar los indicadores de ventas. Verifica la conexión con el servidor.
+    </span>
+    <button type="button" class="btn btn-sm btn-secondary" (click)="load()">Reintentar</button>
+  </div>
+}
+
+<div class="dash-body" [class.refreshing]="refreshing() && !firstLoad()">
+  <!-- KPIs -->
+  <section class="kpi-grid mb-4">
+    <!-- Ventas -->
+    <article class="kpi-card clickable" routerLink="/invoices">
+      <div class="kpi-top">
+        <span class="kpi-label">Ventas</span>
+        <span class="kpi-icon"><lucide-angular [img]="SalesIcon" size="18"></lucide-angular></span>
+      </div>
+      @if (firstLoad()) { <span class="skeleton title"></span><span class="skeleton line" style="width: 60%"></span> } @else {
+        <span class="kpi-value" [title]="money(dashboard()?.sales?.total)">{{ moneyCompact(dashboard()?.sales?.total) }}</span>
+        <span class="kpi-meta">
+          @if (dashboard(); as d) {
+            <span class="trend" [class.up]="trendDirection(d.sales.trend) === 'up'" [class.down]="trendDirection(d.sales.trend) === 'down'">
+              <lucide-angular [img]="trendDirection(d.sales.trend) === 'up' ? UpIcon : trendDirection(d.sales.trend) === 'down' ? DownIcon : FlatIcon" size="13"></lucide-angular>
+              {{ trendText(d.sales.trend) }}
+            </span>
+            {{ compareLabel() }} · {{ d.sales.count | number }} documentos
+          } @else { Sin datos }
+        </span>
+      }
+    </article>
+
+    <!-- Compras (subir no es "bueno" ni "malo": tendencia en neutro) -->
+    <article class="kpi-card clickable" routerLink="/purchase-orders">
+      <div class="kpi-top">
+        <span class="kpi-label">Compras</span>
+        <span class="kpi-icon info"><lucide-angular [img]="PurchasesIcon" size="18"></lucide-angular></span>
+      </div>
+      @if (firstLoad()) { <span class="skeleton title"></span><span class="skeleton line" style="width: 60%"></span> } @else {
+        <span class="kpi-value" [title]="money(dashboard()?.purchases?.total)">{{ moneyCompact(dashboard()?.purchases?.total) }}</span>
+        <span class="kpi-meta">
+          @if (dashboard(); as d) {
+            <span class="trend">
+              <lucide-angular [img]="trendDirection(d.purchases.trend) === 'up' ? UpIcon : trendDirection(d.purchases.trend) === 'down' ? DownIcon : FlatIcon" size="13"></lucide-angular>
+              {{ trendText(d.purchases.trend) }}
+            </span>
+            {{ compareLabel() }} · {{ d.purchases.count | number }} órdenes
+          } @else { Sin datos }
+        </span>
+      }
+    </article>
+
+    <!-- Cuentas por cobrar -->
+    <article class="kpi-card clickable" routerLink="/reporting">
+      <div class="kpi-top">
+        <span class="kpi-label">Cuentas por cobrar</span>
+        <span class="kpi-icon" [class]="overdueSeverity()"><lucide-angular [img]="ReceivableIcon" size="18"></lucide-angular></span>
+      </div>
+      @if (firstLoad()) { <span class="skeleton title"></span><span class="skeleton line" style="width: 60%"></span> } @else {
+        <span class="kpi-value" [title]="money(dashboard()?.accountsReceivable?.total)">{{ moneyCompact(dashboard()?.accountsReceivable?.total) }}</span>
+        @if (dashboard(); as d) {
+          <div class="meter" role="img" [attr.aria-label]="'Vencido: ' + (d.accountsReceivable.overduePercentage | number: '1.0-1') + '%'">
+            <span [class]="overdueSeverity()" [style.width.%]="d.accountsReceivable.overduePercentage || 0"></span>
+          </div>
+          <span class="kpi-meta">{{ moneyCompact(d.accountsReceivable.overdue) }} vencido ({{ d.accountsReceivable.overduePercentage | number: '1.0-1' }}%)</span>
+        } @else {
+          <span class="kpi-meta">Sin datos</span>
+        }
+      }
+    </article>
+
+    <!-- Ticket promedio -->
+    <article class="kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Ticket promedio</span>
+        <span class="kpi-icon success"><lucide-angular [img]="TicketIcon" size="18"></lucide-angular></span>
+      </div>
+      @if (firstLoad()) { <span class="skeleton title"></span><span class="skeleton line" style="width: 60%"></span> } @else {
+        <span class="kpi-value" [title]="money(dashboard()?.sales?.average)">{{ moneyCompact(dashboard()?.sales?.average) }}</span>
+        <span class="kpi-meta">por documento de venta</span>
+      }
+    </article>
+  </section>
+
+  <div class="dash-layout">
+    <!-- Ventas por día -->
+    <section class="surface-card">
+      <div class="surface-card-header">
+        <div>
+          <h2>Ventas del período</h2>
+          <p>
+            Total {{ money(sales()?.summary?.totalSales) }} · {{ sales()?.summary?.totalInvoices || 0 | number }} documentos
+          </p>
+        </div>
+        <button type="button" class="icon-btn" (click)="showTable.set(!showTable())"
+                [attr.aria-pressed]="showTable()" [attr.aria-label]="showTable() ? 'Ver gráfico' : 'Ver tabla'"
+                [title]="showTable() ? 'Ver gráfico' : 'Ver tabla'">
+          <lucide-angular [img]="showTable() ? ChartIcon : TableIcon" size="16"></lucide-angular>
+        </button>
+      </div>
+
+      <div class="surface-card-body">
+        @if (firstLoad()) {
+          <span class="skeleton block" style="height: 220px"></span>
+        } @else if (!bars().length) {
+          <div class="empty-state">
+            <span class="empty-state-icon"><lucide-angular [img]="ChartIcon" size="24"></lucide-angular></span>
+            <h3>Sin ventas en el período</h3>
+            <p>Cuando emitas documentos de venta verás aquí su evolución.</p>
+          </div>
+        } @else if (showTable()) {
+          <div class="table-responsive dash-table">
+            <table class="table table-sm">
+              <thead>
+                <tr><th>Fecha</th><th class="text-end">Ventas</th><th class="text-end">Documentos</th></tr>
+              </thead>
+              <tbody>
+                @for (b of bars(); track b.key) {
+                  <tr>
+                    <td class="text-capitalize">{{ b.fullLabel }}</td>
+                    <td class="text-end num">{{ money(b.value) }}</td>
+                    <td class="text-end num">{{ b.count | number }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <!-- Gráfico de barras: una serie, sin leyenda; el título describe lo graficado -->
+          <div class="bar-chart" role="img" aria-label="Ventas por fecha en pesos chilenos. Usa el botón de tabla para ver los valores.">
+            <div class="bar-chart-grid" aria-hidden="true">
+              @for (t of ticks(); track t.pct) {
+                <div class="grid-line" [style.bottom.%]="t.pct"><span>{{ t.label }}</span></div>
+              }
+            </div>
+
+            <div class="bar-chart-plot" (mouseleave)="hovered.set(null)">
+              @for (b of bars(); track b.key; let i = $index) {
+                <button type="button" class="bar-col"
+                        [class.active]="hovered() === i"
+                        (mouseenter)="hovered.set(i)" (focus)="hovered.set(i)" (blur)="hovered.set(null)"
+                        [attr.aria-label]="b.fullLabel + ': ' + money(b.value)">
+                  <span class="bar" [style.height.%]="b.height" [class.zero]="!b.value">
+                    @if (i === maxIndex() && hovered() === null) {
+                      <span class="bar-label">{{ moneyCompact(b.value) }}</span>
+                    }
+                  </span>
+                  @if (hovered() === i) {
+                    <span class="bar-tooltip" role="tooltip" [class.left]="i > bars().length * 0.66">
+                      <strong>{{ money(b.value) }}</strong>
+                      <span class="text-capitalize">{{ b.fullLabel }}</span>
+                      <small>{{ b.count | number }} documentos</small>
+                    </span>
+                  }
+                </button>
+              }
+            </div>
+
+            <div class="bar-chart-axis" aria-hidden="true">
+              @for (b of bars(); track b.key; let i = $index) {
+                <span>{{ i % labelStep() === 0 ? b.label : '' }}</span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Columna derecha -->
+    <div class="dash-side">
+      <!-- Inventario -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Inventario</h2>
+            <p>Alertas de reposición</p>
+          </div>
+          <a routerLink="/inventory" class="link-more">Ver todo</a>
+        </div>
+        <div class="surface-card-body dash-stock">
+          <a class="dash-stock-item" routerLink="/inventory">
+            <span class="kpi-icon danger"><lucide-angular [img]="OutIcon" size="18"></lucide-angular></span>
+            <span>
+              <strong>{{ outOfStockCount() | number }}</strong>
+              <small>Sin stock</small>
+            </span>
+          </a>
+          <a class="dash-stock-item" routerLink="/inventory">
+            <span class="kpi-icon warning"><lucide-angular [img]="AlertIcon" size="18"></lucide-angular></span>
+            <span>
+              <strong>{{ lowStockCount() | number }}</strong>
+              <small>Stock bajo (≤ 10)</small>
+            </span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Productos más vendidos -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Más vendidos</h2>
+            <p>Por ingresos en el período</p>
+          </div>
+        </div>
+        <div class="surface-card-body">
+          @if (firstLoad()) {
+            @for (i of [1, 2, 3]; track i) { <span class="skeleton line mb-3"></span> }
+          } @else {
+            <ol class="rank-list">
+              @for (p of topProducts()?.products ?? []; track p.productId) {
+                <li>
+                  <div class="rank-row">
+                    <span class="rank-name" [title]="p.productName">{{ p.productName }}</span>
+                    <span class="rank-value">{{ moneyCompact(p.totalRevenue) }}</span>
+                  </div>
+                  <div class="rank-bar"><span [style.width.%]="topShare(p.totalRevenue)"></span></div>
+                  <small class="cell-sub">{{ p.quantitySold | number }} unidades</small>
+                </li>
+              } @empty {
+                <li class="empty-state py-3"><p>Aún no hay ventas registradas en este período.</p></li>
+              }
+            </ol>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Accesos rápidos -->
+  <section class="mt-4">
+    <h2 class="section-title">Accesos rápidos</h2>
+    <div class="shortcut-grid">
+      @for (s of shortcuts; track s.link) {
+        <a class="shortcut" [routerLink]="s.link">
+          <span class="shortcut-icon"><lucide-angular [img]="s.icon" size="19"></lucide-angular></span>
+          <span class="shortcut-text">
+            <strong>{{ s.label }}</strong>
+            <small>{{ s.text }}</small>
+          </span>
+          <lucide-angular class="shortcut-arrow" [img]="ArrowIcon" size="15"></lucide-angular>
+        </a>
+      }
+    </div>
+  </section>
+</div>

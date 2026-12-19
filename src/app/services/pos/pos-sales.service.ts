@@ -1,6 +1,8 @@
 import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { toPagedResult } from '../pagination.util';
 import { isPlatformBrowser } from '@angular/common';
 import { BaseApiService } from '../base-api.service';
 import { HeadersService } from '../headers.service';
@@ -61,7 +63,7 @@ export class POSSalesService extends BaseApiService {
    */
   create(dto: CreatePOSSaleDto): Observable<POSSaleResponseDto> {
     this.ensureTenantId();
-    return this.post<POSSaleResponseDto>(this.endpoint, dto);
+    return this.postData<POSSaleResponseDto>(this.endpoint, dto);
   }
 
   /**
@@ -69,7 +71,7 @@ export class POSSalesService extends BaseApiService {
    */
   update(id: string, dto: UpdatePOSSaleDto): Observable<POSSaleResponseDto> {
     this.ensureTenantId();
-    return this.put<POSSaleResponseDto>(`${this.endpoint}/${id}`, dto);
+    return this.putData<POSSaleResponseDto>(`${this.endpoint}/${id}`, dto);
   }
 
   /**
@@ -77,7 +79,7 @@ export class POSSalesService extends BaseApiService {
    */
   getOpenSales(): Observable<POSSaleResponseDto[]> {
     this.ensureTenantId();
-    return this.get<POSSaleResponseDto[]>(`${this.endpoint}/open`);
+    return this.getData<POSSaleResponseDto[]>(`${this.endpoint}/open`);
   }
 
   /**
@@ -89,7 +91,7 @@ export class POSSalesService extends BaseApiService {
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
 
-    return this.get<POSSalesStatsDto>(`${this.endpoint}/stats`, params);
+    return this.getData<POSSalesStatsDto>(`${this.endpoint}/stats`, params);
   }
 
   /**
@@ -101,7 +103,7 @@ export class POSSalesService extends BaseApiService {
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
 
-    return this.get<SalesByPaymentMethodDto>(`${this.endpoint}/by-payment-method`, params);
+    return this.getData<SalesByPaymentMethodDto>(`${this.endpoint}/by-payment-method`, params);
   }
 
   /**
@@ -109,7 +111,16 @@ export class POSSalesService extends BaseApiService {
    */
   completeSale(id: string, dto: CompletePOSSaleDto): Observable<POSSaleResponseDto> {
     this.ensureTenantId();
-    return this.patch<POSSaleResponseDto>(`${this.endpoint}/${id}/complete`, dto);
+    return this.patchData<POSSaleResponseDto>(`${this.endpoint}/${id}/complete`, dto);
+  }
+
+  /**
+   * Reintentar la finalización de una venta que quedó esperando su documento
+   * (PATCH /pos/sales/:id/retry-completion)
+   */
+  retryCompletion(id: string): Observable<POSSaleResponseDto> {
+    this.ensureTenantId();
+    return this.patchData<POSSaleResponseDto>(`${this.endpoint}/${id}/retry-completion`, {});
   }
 
   /**
@@ -117,7 +128,7 @@ export class POSSalesService extends BaseApiService {
    */
   cancelSale(id: string, dto: CancelPOSSaleDto): Observable<POSSaleResponseDto> {
     this.ensureTenantId();
-    return this.patch<POSSaleResponseDto>(`${this.endpoint}/${id}/cancel`, dto);
+    return this.patchData<POSSaleResponseDto>(`${this.endpoint}/${id}/cancel`, dto);
   }
 
   /**
@@ -125,7 +136,7 @@ export class POSSalesService extends BaseApiService {
    */
   refundSale(id: string, dto: RefundPOSSaleDto): Observable<POSSaleResponseDto> {
     this.ensureTenantId();
-    return this.patch<POSSaleResponseDto>(`${this.endpoint}/${id}/refund`, dto);
+    return this.patchData<POSSaleResponseDto>(`${this.endpoint}/${id}/refund`, dto);
   }
 
   /**
@@ -133,7 +144,12 @@ export class POSSalesService extends BaseApiService {
    */
   list(query?: POSSaleQueryDto): Observable<PaginatedResponse<POSSaleResponseDto>> {
     this.ensureTenantId();
-    return this.get<PaginatedResponse<POSSaleResponseDto>>(this.endpoint, query);
+    const page = Number(query?.page) || 1;
+    const limit = Number((query as any)?.limit) || 10;
+    // El backend pagina por limit/offset (PaginationDto)
+    return this.get<any>(this.endpoint, { ...query, limit, offset: (page - 1) * limit }).pipe(
+      map(response => toPagedResult<POSSaleResponseDto>(response, page, limit) as PaginatedResponse<POSSaleResponseDto>)
+    );
   }
 
   /**
@@ -141,7 +157,7 @@ export class POSSalesService extends BaseApiService {
    */
   getById(id: string): Observable<POSSaleResponseDto> {
     this.ensureTenantId();
-    return this.get<POSSaleResponseDto>(`${this.endpoint}/${id}`);
+    return this.getData<POSSaleResponseDto>(`${this.endpoint}/${id}`);
   }
 
 

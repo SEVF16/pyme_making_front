@@ -69,8 +69,14 @@ export class TicketsService extends BaseApiService {
   }
 
   private ensureTenantId(): void {
+    // Resincronizar con la sesión (HeadersService es la fuente única del tenant)
+    const sessionTenant = this.headersService.getTenantId();
+    if (sessionTenant && sessionTenant !== this.currentTenantId) {
+      this.setTenantId(sessionTenant);
+    }
+
     if (!this.currentTenantId) {
-      throw new Error('Tenant ID no está configurado. Llama a setTenantId() primero.');
+      throw new Error('Tenant ID no está configurado. Inicia sesión nuevamente.');
     }
   }
 
@@ -100,22 +106,24 @@ export class TicketsService extends BaseApiService {
   }
 
   /**
-   * Lista tickets por compañía con filtros opcionales
+   * Lista tickets de la empresa (GET /tickets): paginado y filtrado en el backend
    */
   getTickets(params: TicketQueryDto): Observable<ApiPaginatedResponse<ITicket>> {
     this.ensureTenantId();
 
-    const queryParams: any = { ...params };
+    const toDate = (value?: Date | string) =>
+      value instanceof Date ? value.toISOString().slice(0, 10) : value;
 
-    // Asegurar valores por defecto
-    if (!queryParams.limit) queryParams.limit = 20;
-    if (!queryParams.offset) queryParams.offset = 0;
-    if (!queryParams.sortField) queryParams.sortField = 'createdAt';
-    if (!queryParams.sortDirection) queryParams.sortDirection = 'DESC';
-
-    return this.get<ApiPaginatedResponse<ITicket>>('tickets', queryParams).pipe(
-      map(response => response)
-    );
+    return this.get<ApiPaginatedResponse<ITicket>>('tickets', {
+      limit: params.limit || 20,
+      offset: params.offset || 0,
+      sortField: params.sortField || 'createdAt',
+      sortDirection: params.sortDirection || 'DESC',
+      status: params.status,
+      customerId: params.customerId,
+      dateFrom: toDate(params.dateFrom),
+      dateTo: toDate(params.dateTo),
+    });
   }
 
   /**
@@ -184,6 +192,7 @@ export class TicketsService extends BaseApiService {
 
   /**
    * Actualiza un ticket (solo en estado DRAFT)
+   * @deprecated El backend no permite editar tickets: elimina el borrador y crea uno nuevo.
    */
   updateTicket(id: string, dto: Partial<ICreateTicketDto>): Observable<ApiResponse<ITicket>> {
     this.ensureTenantId();
