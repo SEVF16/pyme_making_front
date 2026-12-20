@@ -220,3 +220,12 @@
     </div>
   </div>
 }
+
+<!-- Formulario de edición (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Editar receta" (onHide)="closeForm()">
+  <ng-template #content>
+    @if (recipe(); as record) {
+      <app-recipe-form [recordId]="record.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-recipe-form>
+    }
+  </ng-template>
+</app-sidebar-view>

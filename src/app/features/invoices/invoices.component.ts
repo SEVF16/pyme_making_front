@@ -1,7 +1,7 @@
 // invoices.component.ts
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { InvoicesService } from '../../services/invoices/invoices.service';
 import {
   InvoiceResponseDto,
@@ -12,8 +12,14 @@ import {
 import { TableColumn, TableConfig } from '../../shared/components/data-table/models/data-table.models';
 import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
 import { ButtonLibComponent } from '../../shared/components/buttonlib/button-lib.component';
-import { ButtonConfig } from '../../shared/components/buttonlib/interfaces/button.interface';
-import { FileText, Plus, LucideAngularModule } from 'lucide-angular';
+import { FileText, Plus, RefreshCw, Trash2, TriangleAlert, LucideAngularModule } from 'lucide-angular';
+import { SidebarViewComponent } from '../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { InvoiceFormComponent } from './invoice-form/invoice-form.component';
+import { toLocalDate } from '../../shared/utils/date.util';
+import { apiErrorMessage } from '../../shared/utils/http-error.util';
+import { INVOICE_STATUS_BADGE, statusBadgeHtml } from '../../shared/utils/status-badges';
+import { InvoiceStatsDto, InvoiceStatus } from '../../interfaces/invoice.interfaces';
 
 @Component({
   selector: 'app-invoices',
@@ -22,7 +28,9 @@ import { FileText, Plus, LucideAngularModule } from 'lucide-angular';
     CommonModule,
     CustomDataTableComponent,
     ButtonLibComponent,
-    LucideAngularModule
+    LucideAngularModule,
+    SidebarViewComponent,
+    InvoiceFormComponent
   ],
   templateUrl: './invoices.component.html',
   styleUrl: './invoices.component.scss'
@@ -30,88 +38,101 @@ import { FileText, Plus, LucideAngularModule } from 'lucide-angular';
 export class InvoicesComponent implements OnInit {
   readonly FileTextIcon = FileText;
   readonly PlusIcon = Plus;
+  readonly RefreshIcon = RefreshCw;
+  readonly TrashIcon = Trash2;
+  readonly AlertIcon = TriangleAlert;
 
   invoices = signal<InvoiceResponseDto[]>([]);
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
+  stats = signal<InvoiceStatsDto | null>(null);
 
-  // Paginación
-  currentPage = 1;
-  pageSize = 10;
-  totalItems = 0;
+  /** Filtro por estado (server-side) */
+  readonly status = signal<InvoiceStatus | ''>('');
+  readonly statusFilters: { value: InvoiceStatus | ''; label: string }[] = [
+    { value: '', label: 'Todas' },
+    { value: 'draft', label: 'Borradores' },
+    { value: 'sent', label: 'Enviadas' },
+    { value: 'overdue', label: 'Vencidas' },
+    { value: 'paid', label: 'Pagadas' },
+    { value: 'cancelled', label: 'Anuladas' },
+  ];
+
+  /** Confirmación de eliminación (en vez de confirm() del navegador) */
+  readonly toDelete = signal<InvoiceResponseDto | null>(null);
+  readonly deleting = signal(false);
+
+  /** Cliente preseleccionado al crear desde su ficha (?customerId=) */
+  presetCustomerId: string | null = null;
+
+  readonly averageLabel = computed(() => {
+    const s = this.stats();
+    return s ? `Promedio ${this.formatCurrency(s.averageInvoiceAmount)} por factura` : '';
+  });
 
   // Configuración de tabla
   readonly tableColumns = signal<TableColumn[]>([
     {
       field: 'invoiceNumber',
       header: 'N° Factura',
-      width: '150px'
-    },
-    {
-      field: 'type',
-      header: 'Tipo',
-      width: '150px',
-      customRender: (rowData: InvoiceResponseDto) => INVOICE_TYPE_LABELS[rowData.type]
+      width: '170px',
+      customRender: (row: InvoiceResponseDto) => `<span class="cell-title font-mono">${row.invoiceNumber}</span>`
     },
     {
       field: 'customerData.name',
       header: 'Cliente',
-      customRender: (rowData: InvoiceResponseDto) => rowData.customerData?.name || 'Consumidor Final'
+      customRender: (row: InvoiceResponseDto) =>
+        `<span class="cell-title">${this.escape(row.customerData?.name || 'Consumidor final')}</span>` +
+        `<span class="cell-sub d-block">${INVOICE_TYPE_LABELS[row.type] || row.type}</span>`
     },
     {
       field: 'issueDate',
-      header: 'Fecha Emisión',
-      width: '130px',
-      customRender: (rowData: InvoiceResponseDto) => this.formatDate(rowData.issueDate)
+      header: 'Emisión',
+      width: '120px',
+      customRender: (row: InvoiceResponseDto) => this.formatDate(row.issueDate)
     },
     {
       field: 'dueDate',
-      header: 'Fecha Vencimiento',
-      width: '150px',
-      customRender: (rowData: InvoiceResponseDto) =>
-        rowData.dueDate ? this.formatDate(rowData.dueDate) : '-'
+      header: 'Vencimiento',
+      width: '130px',
+      customRender: (row: InvoiceResponseDto) => row.dueDate
+        ? (row.isOverdue ? `<span class="pd-out">${this.formatDate(row.dueDate)}</span>` : this.formatDate(row.dueDate))
+        : '—'
     },
     {
       field: 'total',
       header: 'Total',
       width: '130px',
       align: 'right',
-      customRender: (rowData: InvoiceResponseDto) => this.formatCurrency(rowData.total)
+      customRender: (row: InvoiceResponseDto) => `<span class="num">${this.formatCurrency(row.total)}</span>`
     },
     {
       field: 'status',
       header: 'Estado',
-      width: '120px',
-      customRender: (rowData: InvoiceResponseDto) => INVOICE_STATUS_LABELS[rowData.status]
+      width: '130px',
+      customRender: (row: InvoiceResponseDto) =>
+        statusBadgeHtml(INVOICE_STATUS_LABELS[row.status] || row.status, INVOICE_STATUS_BADGE[row.status])
     },
     {
       field: 'actions',
       header: 'Acciones',
-      width: '180px',
+      width: '120px',
       align: 'center',
       actions: [
         {
           label: 'Ver',
           icon: 'eye',
           severity: 'info',
-          tooltip: 'Ver detalle',
-          command: (rowData: InvoiceResponseDto) => this.viewInvoice(rowData)
-        },
-        {
-          label: 'Editar',
-          icon: 'edit',
-          severity: 'primary',
-          tooltip: 'Editar factura',
-          command: (rowData: InvoiceResponseDto) => this.editInvoice(rowData),
-          visible: (rowData: InvoiceResponseDto) => this.canEdit(rowData)
+          tooltip: 'Ver ficha',
+          command: (row: InvoiceResponseDto) => this.viewInvoice(row)
         },
         {
           label: 'Eliminar',
           icon: 'delete',
           severity: 'danger',
-          tooltip: 'Eliminar factura',
-          command: (rowData: InvoiceResponseDto) => this.deleteInvoice(rowData),
-          visible: (rowData: InvoiceResponseDto) => this.canDelete(rowData)
+          tooltip: 'Eliminar borrador',
+          command: (row: InvoiceResponseDto) => this.toDelete.set(row),
+          visible: (row: InvoiceResponseDto) => this.canDelete(row)
         }
       ]
     }
@@ -123,36 +144,43 @@ export class InvoicesComponent implements OnInit {
     rowsPerPageOptions: [5, 10, 25, 50],
     responsive: true,
     dataKey: 'id',
-    emptyMessage: 'No hay facturas registradas',
+    emptyMessage: 'No hay facturas con este filtro',
     tableStyleClass: 'table-hover'
   });
 
-  createButtonConfig: ButtonConfig = {
-    variant: 'primary',
-    size: 'md',
-    icon: this.PlusIcon,
-    text: 'Nueva Factura',
-    iconPosition: 'left'
-  };
+  /** Panel lateral de creación */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
 
   constructor(
     private invoicesService: InvoicesService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
     this.loadInvoices();
+    this.loadStats();
+
+    // Accesos directos: ?new=1 abre el formulario (?customerId= lo preselecciona)
+    const query = this.route.snapshot.queryParamMap;
+    if (query.get('new') === '1') {
+      this.presetCustomerId = query.get('customerId');
+      this.createInvoice();
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
   }
 
+  /** Trae hasta 100 facturas; la tabla pagina en el cliente */
   loadInvoices(): void {
     this.loading.set(true);
     this.error.set(null);
 
     const params: InvoiceQueryDto = {
-      page: this.currentPage,
-      limit: this.pageSize,
+      page: 1,
+      limit: 100,
       sortBy: 'createdAt',
-      sortOrder: 'DESC'
+      sortOrder: 'DESC',
+      status: this.status() || undefined,
     };
 
     this.invoicesService.getInvoices(params).subscribe({
@@ -161,42 +189,72 @@ export class InvoicesComponent implements OnInit {
         this.loading.set(false);
       },
       error: (error) => {
-        this.error.set(error.message || 'Error al cargar facturas');
+        this.error.set(apiErrorMessage(error, 'Error al cargar facturas'));
         this.loading.set(false);
-        console.error('Error loading invoices:', error);
       }
     });
   }
 
-  onPageChange(event: any): void {
-    this.currentPage = event.page + 1;
-    this.pageSize = event.rows;
+  private loadStats(): void {
+    this.invoicesService.getStats().subscribe({
+      next: response => {
+        const s: any = response.data || {};
+        this.stats.set({
+          totalInvoices: Number(s.totalInvoices) || 0,
+          totalSales: Number(s.totalSales) || 0,
+          totalPaid: Number(s.totalPaid) || 0,
+          totalPending: Number(s.totalPending) || 0,
+          totalOverdue: Number(s.totalOverdue) || 0,
+          averageInvoiceAmount: Number(s.averageInvoiceAmount) || 0,
+        });
+      },
+      error: () => this.stats.set(null),
+    });
+  }
+
+  setStatus(status: InvoiceStatus | ''): void {
+    this.status.set(status);
     this.loadInvoices();
   }
 
+  refresh(): void {
+    this.loadInvoices();
+    this.loadStats();
+  }
+
   createInvoice(): void {
-    this.router.navigate(['/invoices/new']);
+    this.formSidebar.visible = true;
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+    this.presetCustomerId = null;
+  }
+
+  /** Factura creada: se abre su ficha */
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.router.navigate(['/invoices', id]);
   }
 
   viewInvoice(invoice: InvoiceResponseDto): void {
     this.router.navigate(['/invoices', invoice.id]);
   }
 
-  editInvoice(invoice: InvoiceResponseDto): void {
-    this.router.navigate(['/invoices', invoice.id, 'edit']);
-  }
-
-  deleteInvoice(invoice: InvoiceResponseDto): void {
-    if (!confirm(`¿Está seguro de eliminar la factura ${invoice.invoiceNumber}?`)) {
-      return;
-    }
-
+  confirmDelete(): void {
+    const invoice = this.toDelete();
+    if (!invoice || this.deleting()) return;
+    this.deleting.set(true);
     this.invoicesService.deleteInvoice(invoice.id).subscribe({
       next: () => {
-        this.loadInvoices();
+        this.deleting.set(false);
+        this.toDelete.set(null);
+        this.refresh();
       },
       error: (error) => {
-        alert(error.message || 'Error al eliminar factura');
+        this.deleting.set(false);
+        this.toDelete.set(null);
+        this.error.set(apiErrorMessage(error, 'Error al eliminar la factura'));
       }
     });
   }
@@ -204,40 +262,19 @@ export class InvoicesComponent implements OnInit {
   // ===== UTILIDADES =====
 
   formatDate(date: Date | string): string {
-    if (!date) return '-';
-    const d = new Date(date);
-    return d.toLocaleDateString('es-CL', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    });
+    if (!date) return '—';
+    return toLocalDate(date).toLocaleDateString('es-CL', { year: 'numeric', month: '2-digit', day: '2-digit' });
   }
 
   formatCurrency(amount: number): string {
-    return new Intl.NumberFormat('es-CL', {
-      style: 'currency',
-      currency: 'CLP',
-      minimumFractionDigits: 0
-    }).format(amount);
-  }
-
-  canEdit(invoice: InvoiceResponseDto): boolean {
-    return ['draft', 'sent'].includes(invoice.status);
+    return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0 }).format(Number(amount) || 0);
   }
 
   canDelete(invoice: InvoiceResponseDto): boolean {
     return invoice.status === 'draft';
   }
 
-  getStatusColor(status: string): string {
-    const colors: Record<string, string> = {
-      'draft': 'gray',
-      'sent': 'blue',
-      'paid': 'green',
-      'overdue': 'red',
-      'cancelled': 'orange',
-      'refunded': 'purple'
-    };
-    return colors[status] || 'gray';
+  private escape(value: string): string {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
   }
 }

@@ -1,21 +1,5 @@
 <p-toast></p-toast>
 
-<button type="button" class="back-link" (click)="cancel()">
-  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> {{ isEdit() ? 'Volver a la receta' : 'Volver a recetas' }}
-</button>
-
-<header class="page-header">
-  <div class="page-header-main">
-    <span class="page-header-icon"><lucide-angular [img]="RecipeIcon" size="22"></lucide-angular></span>
-    <div>
-      <h1 class="page-title">{{ isEdit() ? 'Editar receta' : 'Nueva receta' }}</h1>
-      <p class="page-subtitle">
-        {{ isEdit() ? 'Ajusta los datos generales y los insumos por lote.' : 'Indica qué producto se fabrica y qué insumos consume cada lote.' }}
-      </p>
-    </div>
-  </div>
-</header>
-
 @if (loading()) {
   <div class="surface-card"><div class="surface-card-body">
     @for (i of [1, 2, 3]; track i) {

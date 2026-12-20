@@ -1,125 +1,269 @@
-<div class="d-flex flex-column gap-3">
-    <p-button
-        class="btn-edit"
-        [outlined]="true"
-        size="small"
-        [pTooltip]="'Volver'"
-        (onClick)="backPage();">
-        <lucide-angular [img]="iconArrow" size="20" class="d-flex justify-content-center align-items-center">
-          Volver
-        </lucide-angular>
-      </p-button>
-<p-card  styleClass="info-card">
-      <ng-template pTemplate="header">
-    <div class="d-flex justify-content-between align-items-center p-3">
-      <h5 class="mb-0">Información del Cliente</h5>
-    <p-button
-        class="btn-edit"
-        [outlined]="true"
-        size="small"
-        [pTooltip]="'Editar'"
-        (onClick)="openFormSidebar();">
-        <lucide-angular [img]="iconPencil" size="16" class="d-flex justify-content-center align-items-center"></lucide-angular>
-    </p-button>
-    </div>
-  </ng-template>
-  @if (customer) {
-  <div class="container-fluid">
-    <!-- Fila 1: Información Personal -->
-    <div class="row g-3 mb-4">
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">RUT</label>
-        <div class="text-dark">{{ customer.rut }}</div>
-      </div>
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Nombre</label>
-        <div class="text-dark">{{ customer.firstName }}</div>
-      </div>
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Apellido</label>
-        <div class="text-dark">{{ customer.lastName }}</div>
-      </div>
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Email</label>
-        <div class="text-dark">{{ customer.email }}</div>
-      </div>
-    </div>
+<p-toast></p-toast>
 
-    <!-- Fila 2: Contacto y Dirección -->
-    <div class="row g-3 mb-4">
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Teléfono</label>
-        <div class="text-dark">{{ customer.phone }}</div>
-      </div>
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Dirección</label>
-        <div class="text-dark">{{ customer.address }}</div>
-      </div>
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Ciudad</label>
-        <div class="text-dark">{{ customer.city }}</div>
-      </div>
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Región</label>
-        <div class="text-dark">{{ customer.region }}</div>
-      </div>
-    </div>
+<button type="button" class="back-link" (click)="back()">
+  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> Volver a clientes
+</button>
 
-    <!-- Fila 3: Información Adicional -->
-    <div class="row g-3">
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Código Postal</label>
-        <div class="text-dark">{{ customer.postalCode }}</div>
-      </div>
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Tipo Cliente</label>
-        <div class="text-dark">{{ customer.customerType }}</div>
-      </div>
-      <!-- <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Estado</label>
-        <div class="mt-1">
-          <p-tag [value]="customer.status" [severity]="getStatusSeverity(customer.status)"></p-tag>
-        </div>
-      </div> -->
-      <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-        <label class="fw-bold text-muted small">Fecha Nacimiento</label>
-        <div class="text-dark">{{ customer.birthDate | date:'dd/MM/yyyy' }}</div>
+@if (loading() && !customer()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 48px; height: 48px; border-radius: 50%"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
       </div>
     </div>
   </div>
+  <section class="kpi-grid mb-4">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <article class="kpi-card"><span class="skeleton line" style="width: 50%"></span><span class="skeleton title"></span></article>
+    }
+  </section>
+} @else if (error()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar el cliente</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions d-flex gap-2 justify-content-center">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="back()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Reintentar', variant: 'primary' }" (buttonClick)="load()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (customer()) {
+  @if (customer(); as c) {
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="ud-avatar" aria-hidden="true">{{ initials() }}</span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title">{{ fullName() }}</h1>
+          @if (c.status) {
+            <span class="badge with-dot" [ngClass]="statusBadge[c.status] || 'neutral'">{{ statusLabels[c.status] || c.status }}</span>
+          }
+          <span class="badge neutral">{{ typeLabels[c.customerType] || c.customerType }}</span>
+          @if (c.isSupplier) { <span class="badge info">También proveedor</span> }
+        </div>
+        <p class="page-subtitle pd-subtitle">
+          <span class="code-chip">{{ c.rut }}</span>
+          @if (c.email) { <span>{{ c.email }}</span> }
+          @if (c.city) { <span class="pd-dot">·</span><span>{{ c.city }}</span> }
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      <app-button-lib [configuration]="{ text: 'Nueva cotización', icon: QuotationIcon, variant: 'secondary' }" (buttonClick)="newQuotation()"></app-button-lib>
+      <app-button-lib [configuration]="{ text: 'Nueva factura', icon: InvoiceIcon, variant: 'secondary' }" (buttonClick)="newInvoice()"></app-button-lib>
+      <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'primary' }" (buttonClick)="edit()"></app-button-lib>
+    </div>
+  </header>
+
+  @if (c.status === 'blocked') {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Cliente bloqueado: revisa su situación antes de emitirle nuevos documentos.</span>
+    </div>
+  } @else if (overdueCount()) {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Tiene {{ overdueCount() }} {{ overdueCount() === 1 ? 'factura vencida' : 'facturas vencidas' }} por cobrar.</span>
+    </div>
   }
 
-</p-card>
-</div>
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Total facturado</span></div>
+      <span class="kpi-value">{{ formatCurrency(totalBilled()) }}</span>
+      <span class="kpi-meta">{{ billedInvoices().length }} {{ billedInvoices().length === 1 ? 'factura emitida' : 'facturas emitidas' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Por cobrar</span></div>
+      <span class="kpi-value">{{ formatCurrency(pendingAmount()) }}</span>
+      <span class="kpi-meta">
+        @if (overdueCount()) {
+          <span class="badge danger"><lucide-angular [img]="AlertIcon" size="12"></lucide-angular> {{ overdueCount() }} vencida{{ overdueCount() === 1 ? '' : 's' }}</span>
+        } @else {
+          Facturas enviadas sin pagar
+        }
+      </span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Cotizaciones abiertas</span></div>
+      <span class="kpi-value">{{ openQuotations() }}</span>
+      <span class="kpi-meta">{{ quotations().length }} en total</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Límite de crédito</span></div>
+      <span class="kpi-value" [class.pd-kpi-muted]="!c.creditLimit">{{ c.creditLimit ? formatCurrency(c.creditLimit) : 'Sin límite' }}</span>
+      <span class="kpi-meta">{{ c.loyaltyPoints ? c.loyaltyPoints + ' puntos de fidelidad' : 'Sin puntos de fidelidad' }}</span>
+    </article>
+  </section>
 
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
 
-@if (formSidebarConfig.visible) {
-<app-sidebar-view
-        [config]="formSidebarConfig"
-        [title]="'Editar cliente'"
->
-  
+      <!-- Facturas -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Facturas</h2>
+            <p>Documentos de venta emitidos a este cliente.</p>
+          </div>
+          @if (draftCount()) { <span class="badge neutral">{{ draftCount() }} en borrador</span> }
+        </div>
+        @if (documentsLoading()) {
+          <div class="surface-card-body"><span class="skeleton line" style="width: 100%"></span></div>
+        } @else if (invoices().length) {
+          <div class="table-responsive">
+            <table class="table table-hover pd-table">
+              <thead>
+                <tr>
+                  <th>N° factura</th>
+                  <th>Emisión</th>
+                  <th>Vencimiento</th>
+                  <th>Estado</th>
+                  <th class="text-end">Total</th>
+                  <th class="pd-col-chevron"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (inv of invoices(); track inv.id) {
+                  <tr class="row-link" (click)="openInvoice(inv)">
+                    <td><span class="cell-title font-mono">{{ inv.invoiceNumber }}</span></td>
+                    <td>{{ formatDate(inv.issueDate) }}</td>
+                    <td [class.pd-out]="inv.isOverdue">{{ inv.dueDate ? formatDate(inv.dueDate) : '—' }}</td>
+                    <td><span class="badge with-dot" [ngClass]="invoiceStatusBadge[inv.status] || 'neutral'">{{ invoiceStatusLabels[inv.status] || inv.status }}</span></td>
+                    <td class="text-end num">{{ formatCurrency(inv.total) }}</td>
+                    <td class="pd-col-chevron"><lucide-angular [img]="ChevronIcon" size="16"></lucide-angular></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="surface-card-body">
+            <div class="pd-empty">Aún no hay facturas para este cliente.</div>
+          </div>
+        }
+      </section>
+
+      <!-- Cotizaciones -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Cotizaciones</h2>
+            <p>Propuestas comerciales enviadas a este cliente.</p>
+          </div>
+        </div>
+        @if (quotations().length) {
+          <div class="table-responsive">
+            <table class="table table-hover pd-table">
+              <thead>
+                <tr>
+                  <th>N° cotización</th>
+                  <th>Emisión</th>
+                  <th>Válida hasta</th>
+                  <th>Estado</th>
+                  <th class="text-end">Total</th>
+                  <th class="pd-col-chevron"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (q of quotations(); track q.id) {
+                  <tr class="row-link" (click)="openQuotation(q)">
+                    <td><span class="cell-title font-mono">{{ q.quotationNumber }}</span></td>
+                    <td>{{ formatDate(q.issueDate) }}</td>
+                    <td>{{ formatDate(q.validUntil) }}</td>
+                    <td><span class="badge with-dot" [ngClass]="quotationStatusBadge[q.status] || 'neutral'">{{ quotationStatusLabels[q.status] || q.status }}</span></td>
+                    <td class="text-end num">{{ formatCurrency(q.total) }}</td>
+                    <td class="pd-col-chevron"><lucide-angular [img]="ChevronIcon" size="16"></lucide-angular></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="surface-card-body">
+            <div class="pd-empty">Aún no hay cotizaciones para este cliente.</div>
+          </div>
+        }
+      </section>
+
+      @if (additionalEntries().length) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Información adicional</h2></div>
+          <div class="surface-card-body">
+            <dl class="pd-detail-list">
+              @for (entry of additionalEntries(); track entry[0]) {
+                <div><dt>{{ infoLabel(entry[0]) }}</dt><dd>{{ entry[1] }}</dd></div>
+              }
+            </dl>
+          </div>
+        </section>
+      }
+    </div>
+
+    <!-- ===================== COLUMNA LATERAL ===================== -->
+    <aside class="pd-aside">
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Contacto</h3></div>
+        <div class="surface-card-body">
+          <ul class="sd-contact">
+            @if (c.email) {
+              <li><lucide-angular [img]="MailIcon" size="15"></lucide-angular><a [href]="'mailto:' + c.email">{{ c.email }}</a></li>
+            }
+            @if (c.phone) {
+              <li><lucide-angular [img]="PhoneIcon" size="15"></lucide-angular><a [href]="'tel:' + c.phone">{{ c.phone }}</a></li>
+            }
+            @if (c.website) {
+              <li><lucide-angular [img]="WebIcon" size="15"></lucide-angular><a [href]="c.website" target="_blank" rel="noopener">{{ c.website }}</a></li>
+            }
+            @if (addressLine()) {
+              <li><lucide-angular [img]="MapIcon" size="15"></lucide-angular><span>{{ addressLine() }}@if (c.postalCode) { · {{ c.postalCode }} }</span></li>
+            }
+          </ul>
+        </div>
+      </section>
+
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Detalles</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div><dt>RUT</dt><dd class="font-mono">{{ c.rut }}</dd></div>
+            <div><dt>Tipo</dt><dd>{{ typeLabels[c.customerType] || c.customerType }}</dd></div>
+            <div><dt>Nombre</dt><dd>{{ c.firstName }}</dd></div>
+            <div><dt>Apellido</dt><dd>{{ c.lastName || '—' }}</dd></div>
+            @if (c.birthDate) { <div><dt>Nacimiento</dt><dd>{{ formatDate(c.birthDate) }}</dd></div> }
+            <div><dt>Estado</dt><dd>{{ c.status ? (statusLabels[c.status] || c.status) : '—' }}</dd></div>
+            <div><dt>Creado</dt><dd>{{ formatDate(c.createdAt) }}</dd></div>
+            <div><dt>Actualizado</dt><dd>{{ formatDate(c.updatedAt) }}</dd></div>
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
+  }
+}
+
+<!-- ===================== EDICIÓN ===================== -->
+<app-sidebar-view [config]="editSidebar" title="Editar cliente" (onHide)="closeEditor()">
   <ng-template #content>
-    <app-customer-form (customerEventChange)="onCustomerEventChange($event)" [customer]="customer"></app-customer-form>
+    @if (editing(); as current) {
+      <app-customer-form [customer]="current" (customerEventChange)="onCustomerChange($event)"></app-customer-form>
+    }
   </ng-template>
-
-  
   <ng-template #footer>
-    <div class="sidebar-footer-default">
-      
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving() }" (buttonClick)="closeEditor()"></app-button-lib>
       <app-button-lib
-        [configuration]="{
-          text: 'Editar cliente',
-                        
-          variant: 'primary',          
-          size: 'normal',             
-          iconPosition: 'right',
-          disabled: !isDisabled
-        }"
-        (buttonClick)="editCustomer()"
-        >
+        [configuration]="{ text: 'Guardar cambios', icon: EditIcon, variant: 'primary', disabled: !formValid() || saving(), loading: saving() }"
+        (buttonClick)="save()">
       </app-button-lib>
     </div>
   </ng-template>
 </app-sidebar-view>
-}

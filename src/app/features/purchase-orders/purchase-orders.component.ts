@@ -1,7 +1,7 @@
 // purchase-orders.component.ts
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { PurchaseOrdersService } from '../../services/purchase-orders/purchase-orders.service';
 import {
   PurchaseOrderResponseDto,
@@ -15,11 +15,17 @@ import { ButtonConfig } from '../../shared/components/buttonlib/interfaces/butto
 import { Plus, Eye, Edit, Trash2, LucideAngularModule } from 'lucide-angular';
 import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
 import { TableColumn } from '../../shared/components/data-table/models/data-table.models';
+import { toLocalDate } from '../../shared/utils/date.util';
+import { SidebarViewComponent } from '../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { PurchaseOrderFormComponent } from './purchase-order-form/purchase-order-form.component';
 
 @Component({
   selector: 'app-purchase-orders',
   standalone: true,
   imports: [
+    SidebarViewComponent,
+    PurchaseOrderFormComponent,
     CommonModule,
     CustomDataTableComponent,
     ButtonLibComponent,
@@ -149,12 +155,6 @@ export class PurchaseOrdersComponent implements OnInit {
           command: (rowData: PurchaseOrderResponseDto) => this.viewPurchaseOrder(rowData)
         },
         {
-          label: 'Editar',
-          icon: 'edit',
-          command: (rowData: PurchaseOrderResponseDto) => this.editPurchaseOrder(rowData),
-          disabled: (rowData: PurchaseOrderResponseDto) => !rowData.canBeEdited
-        },
-        {
           label: 'Eliminar',
           icon: 'trash-2',
           command: (rowData: PurchaseOrderResponseDto) => this.deletePurchaseOrder(rowData),
@@ -174,10 +174,17 @@ export class PurchaseOrdersComponent implements OnInit {
 
   constructor(
     private purchaseOrdersService: PurchaseOrdersService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
+    // Accesos directos: ?new=1 abre el formulario de creación
+    if (this.route.snapshot.queryParamMap.get('new') === '1') {
+      setTimeout(() => this.createNewPurchaseOrder());
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
+
     this.loadPurchaseOrders();
   }
 
@@ -211,10 +218,6 @@ export class PurchaseOrdersComponent implements OnInit {
     this.router.navigate(['/purchase-orders', purchaseOrder.id]);
   }
 
-  editPurchaseOrder(purchaseOrder: PurchaseOrderResponseDto): void {
-    this.router.navigate(['/purchase-orders', purchaseOrder.id, 'edit']);
-  }
-
   deletePurchaseOrder(purchaseOrder: PurchaseOrderResponseDto): void {
     if (!confirm(`¿Está seguro de eliminar la orden ${purchaseOrder.orderNumber}?`)) {
       return;
@@ -230,15 +233,28 @@ export class PurchaseOrdersComponent implements OnInit {
     });
   }
 
+  /** Panel lateral de creación */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
   createNewPurchaseOrder(): void {
-    this.router.navigate(['/purchase-orders/new']);
+    this.formSidebar.visible = true;
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+  }
+
+  /** Registro creado: se abre su ficha */
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.router.navigate(['/purchase-orders', id]);
   }
 
   // ===== UTILIDADES =====
 
   formatDate(date: Date | string): string {
     if (!date) return '-';
-    const d = new Date(date);
+    const d = toLocalDate(date);
     return d.toLocaleDateString('es-CL', {
       year: 'numeric',
       month: 'short',

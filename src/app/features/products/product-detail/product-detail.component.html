@@ -1,309 +1,556 @@
-<div class="d-flex flex-column gap-3">
-  <div class="d-flex justify-content-between align-items-center">
-    <p-button
-      class="btn-edit"
-      [outlined]="true"
-      size="small"
-      [pTooltip]="'Volver'"
-      (onClick)="backPage();">
-      <lucide-angular [img]="iconArrow" size="20" class="d-flex justify-content-center align-items-center">
-        Volver
-      </lucide-angular>
-    </p-button>
-      <app-button-lib
-      (buttonClick)="openFormStockSidebar()"
-      [configuration]="{
-        text: 'Actualizar Stock',
-        icon: PlusIcon,              
-        variant: 'primary',          
-        size: 'small',             
-        iconPosition: 'left'
-      }">
-    </app-button-lib>
+<p-toast></p-toast>
+
+<button type="button" class="back-link" (click)="back()">
+  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> Volver a productos
+</button>
+
+@if (loading() && !product()) {
+  <!-- Esqueleto -->
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
+      </div>
+    </div>
   </div>
-
-
-  <p-card styleClass="info-card">
-    <ng-template pTemplate="header">
-      <div class="d-flex justify-content-between align-items-center p-3">
-        <h5 class="mb-0">Información del Producto</h5>
-    <p-button
-        class="btn-edit"
-        [outlined]="true"
-        size="small"
-        [pTooltip]="'Editar'"
-        (onClick)="openFormSidebar();">
-        <lucide-angular [img]="iconPencil" size="16" class="d-flex justify-content-center align-items-center"></lucide-angular>
-    </p-button>
-      </div>
-    </ng-template>
-
-    @if (isLoading) {
-      <div class="d-flex justify-content-center align-items-center p-5">
-        <i class="pi pi-spin pi-spinner" style="font-size: 2rem"></i>
-      </div>
+  <section class="kpi-grid mb-4">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <article class="kpi-card"><span class="skeleton line" style="width: 50%"></span><span class="skeleton title"></span></article>
     }
-
-    @if (!isLoading && product) {
-      <div class="container-fluid">
-        <!-- Fila 1: Identificación Básica -->
-        <div class="row g-3 mb-4">
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">SKU</label>
-            <div class="text-dark">{{ product.sku }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Nombre</label>
-            <div class="text-dark">{{ product.name }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Código de Barras</label>
-            <div class="text-dark">{{ product.barcode || 'N/A' }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Estado</label>
-            <div class="mt-1">
-              <p-tag
-                [value]="product.isActive ? 'Activo' : 'Inactivo'"
-                [severity]="getStatusSeverity(product.isActive)">
-              </p-tag>
-            </div>
-          </div>
-        </div>
-
-        <!-- Fila 2: Descripción (full width) -->
-        <div class="row g-3 mb-4">
-          <div class="col-12">
-            <label class="fw-bold text-muted small">Descripción</label>
-            <div class="text-dark">{{ product.description }}</div>
-          </div>
-        </div>
-
-        <!-- Fila 3: Información Comercial -->
-        <div class="row g-3 mb-4">
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Precio de Venta</label>
-            <div class="text-dark">{{ product.price | currency:'CLP':'symbol-narrow':'1.0-0' }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Precio de Costo</label>
-            <div class="text-dark">{{ product.costPrice ? (product.costPrice | currency:'CLP':'symbol-narrow':'1.0-0') : 'N/A' }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Margen de Ganancia</label>
-            <div class="text-dark">
-              @if (product.costPrice) {
-                {{ calculateMargin() | number:'1.2-2' }}%
-              } @else {
-                N/A
-              }
-            </div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Categoría</label>
-            <div class="text-dark">{{ product.category }}</div>
-          </div>
-        </div>
-
-        <!-- Fila 4: Tipo y Marca -->
-        <div class="row g-3 mb-4">
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Tipo de Producto</label>
-            <div class="mt-1">
-              <p-tag
-                [value]="formatProductType(product.productType)"
-                [severity]="getProductTypeSeverity(product.productType)">
-              </p-tag>
-            </div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Marca</label>
-            <div class="text-dark">{{ product.brand || 'N/A' }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Unidad de Medida</label>
-            <div class="text-dark">{{ product.unit || 'unidad' }}</div>
-          </div>
-        </div>
-
-        <!-- Fila 5: Inventario -->
-        <div class="row g-3 mb-4">
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Stock Actual</label>
-            <div class="d-flex align-items-center gap-2">
-              <span class="text-dark">{{ product.stock ?? 0 }}</span>
-              @if (isOutOfStock()) {
-                <p-tag value="Sin Stock" severity="danger"></p-tag>
-              } @else if (isLowStock()) {
-                <p-tag value="Stock Bajo" severity="warning"></p-tag>
-              }
-            </div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Stock Mínimo</label>
-            <div class="text-dark">{{ product.minStock ?? 0 }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Stock Máximo</label>
-            <div class="text-dark">{{ product.maxStock ?? 0 }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Permite Stock Negativo</label>
-            <div class="mt-1">
-              <p-tag
-                [value]="product.allowNegativeStock ? 'Sí' : 'No'"
-                [severity]="product.allowNegativeStock ? 'info' : 'secondary'">
-              </p-tag>
-            </div>
-          </div>
-        </div>
-
-        <!-- Fila 6: Características Físicas -->
-        <div class="row g-3 mb-4">
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Peso</label>
-            <div class="text-dark">{{ product.weight ? (product.weight + ' kg') : 'N/A' }}</div>
-          </div>
-          <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-            <label class="fw-bold text-muted small">Dimensiones</label>
-            <div class="text-dark">{{ product.dimensions || 'N/A' }}</div>
-          </div>
-        </div>
-
-        <!-- Fila 7: Tags -->
-        @if (product.tags && product.tags.length > 0) {
-          <div class="row g-3 mb-4">
-            <div class="col-12">
-              <label class="fw-bold text-muted small">Etiquetas</label>
-              <div class="d-flex flex-wrap gap-2 mt-2">
-                @for (tag of product.tags; track tag) {
-                  <p-tag [value]="tag" severity="secondary"></p-tag>
-                }
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- Fila 8: Imágenes -->
-        @if (product.images && product.images.length > 0) {
-          <div class="row g-3 mb-4">
-            <div class="col-12">
-              <label class="fw-bold text-muted small">Imágenes</label>
-              <div class="d-flex flex-wrap gap-3 mt-2">
-                @for (image of product.images; track image) {
-                  <img
-                    [src]="image"
-                    [alt]="product.name"
-                    class="product-image"
-                    style="max-width: 150px; max-height: 150px; object-fit: cover; border-radius: 8px; border: 1px solid #dee2e6;">
-                }
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- Fila 9: Auditoría -->
-        @if (product.createdAt || product.updatedAt) {
-          <div class="row g-3">
-            @if (product.createdAt) {
-              <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-                <label class="fw-bold text-muted small">Fecha de Creación</label>
-                <div class="text-dark">{{ product.createdAt | date:'dd/MM/yyyy HH:mm' }}</div>
-              </div>
-            }
-            @if (product.updatedAt) {
-              <div class="col-xl-3 col-lg-6 col-md-6 col-sm-12">
-                <label class="fw-bold text-muted small">Última Actualización</label>
-                <div class="text-dark">{{ product.updatedAt | date:'dd/MM/yyyy HH:mm' }}</div>
-              </div>
-            }
-          </div>
-        }
+  </section>
+} @else if (error()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar el producto</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions d-flex gap-2 justify-content-center">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="back()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Reintentar', variant: 'primary' }" (buttonClick)="load()"></app-button-lib>
       </div>
-    }
+    </div>
+  </div>
+} @else if (product()) {
+  @if (product(); as p) {
 
-    @if (!isLoading && !product) {
-      <div class="d-flex flex-column justify-content-center align-items-center p-5">
-        <i class="pi pi-exclamation-triangle text-warning" style="font-size: 3rem"></i>
-        <p class="mt-3 text-muted">No se pudo cargar la información del producto</p>
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="page-header-icon">
+        <lucide-angular [img]="isParent() ? VariantsIcon : typeInfo().icon" size="22"></lucide-angular>
+      </span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title">{{ p.name }}</h1>
+          <span class="badge with-dot" [ngClass]="statusInfo().badge">{{ statusInfo().label }}</span>
+          <span class="badge neutral">{{ typeInfo().label }}</span>
+          @if (isParent()) {
+            <span class="badge primary">{{ variants().length }} {{ variants().length === 1 ? 'variante' : 'variantes' }}</span>
+          }
+          @if (isVariant()) {
+            <span class="badge info">Variante</span>
+          }
+        </div>
+        <p class="page-subtitle pd-subtitle">
+          <span class="code-chip">{{ p.sku }}</span>
+          <span>{{ categoryLabel(p.category) }}</span>
+          @if (p.brand) { <span class="pd-dot">·</span><span>{{ p.brand }}</span> }
+          @if (isVariant() && parent()) {
+            <span class="pd-dot">·</span>
+            <a class="pd-link" (click)="openProduct(parent())">{{ parent()?.name }}</a>
+          }
+        </p>
       </div>
-    }
-  </p-card>
-
-  <!-- Sección de Historial de Movimientos -->
-  @if (!isLoading && product) {
-    <p-card styleClass="info-card mt-3">
-      <ng-template pTemplate="header">
-        <div class="d-flex justify-content-between align-items-center p-3">
-          <h5 class="mb-0">Historial de Movimientos de Inventario</h5>
-        </div>
-      </ng-template>
-
-      @if (isLoadingHistory) {
-        <div class="d-flex justify-content-center align-items-center p-5">
-          <i class="pi pi-spin pi-spinner" style="font-size: 2rem"></i>
-          <span class="ms-3">Cargando historial de movimientos...</span>
-        </div>
+    </div>
+    <div class="page-actions">
+      @if (hasOwnStock()) {
+        <app-button-lib [configuration]="{ text: 'Kardex', icon: KardexIcon, variant: 'secondary' }" (buttonClick)="openKardex()"></app-button-lib>
       }
+      <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'primary' }" (buttonClick)="edit()"></app-button-lib>
+    </div>
+  </header>
 
-      @if (!isLoadingHistory && data.length > 0) {
-        <app-custom-data-table
-          [data]="data"
-          [columns]="historyTableColumns"
-          [config]="historyTableConfig">
-        </app-custom-data-table>
-      }
-
-      @if (!isLoadingHistory && data.length === 0) {
-        <div class="d-flex flex-column justify-content-center align-items-center p-5">
-          <i class="pi pi-inbox text-muted" style="font-size: 3rem"></i>
-          <p class="mt-3 text-muted">No se encontraron movimientos de inventario para este producto</p>
-        </div>
-      }
-    </p-card>
+  <!-- Avisos -->
+  @if (p.status === 'discontinued') {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Producto descontinuado: no aparece en el punto de venta ni en los selectores de venta.</span>
+    </div>
+  } @else if (isParent() && !loading() && !variants().length) {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Este producto no tiene variantes activas, así que no se puede vender. Agrégalas con <strong>Editar</strong>.</span>
+    </div>
+  } @else if (isParent()) {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="InfoIcon" size="16"></lucide-angular>
+      <span>Se vende por variante (talla, color, etc.). El stock y el kardex se llevan en cada variante.</span>
+    </div>
   }
-</div>
 
-@if (formSidebarConfig.visible) {
-<app-sidebar-view
-        [config]="formSidebarConfig"
-        [title]="'Editar Producto'"
-        (onCancel)="closeFormSidebar()">
-  
-  <ng-template #content>
-    @if (viewFormProduct) {
-     <app-product-form
-      [productData]="productDataForEdit"
-      (productChange)="onProductChange($event)">
-    </app-product-form>
-    }@else if (viewFormStock) {
- 
-    <app-stock-form
-      (stockChange)="onStockChange($event)"
-    >
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Precio de venta</span></div>
+      @if (isParent() && priceRange(); as range) {
+        <span class="kpi-value">
+          @if (range.same) { {{ formatCurrency(range.min) }} } @else { {{ formatCurrency(range.min) }} – {{ formatCurrency(range.max) }} }
+        </span>
+        <span class="kpi-meta">{{ range.same ? 'Mismo precio en todas las variantes' : 'Según la variante' }}</span>
+      } @else {
+        <span class="kpi-value">{{ formatCurrency(price()) }}</span>
+        <span class="kpi-meta">{{ p.unit ? 'Por ' + p.unit : 'Precio unitario' }}</span>
+      }
+    </article>
 
-    </app-stock-form>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Margen bruto</span></div>
+      <span class="kpi-value">{{ formatPercent(margin()) }}</span>
+      <span class="kpi-meta">
+        @if (profit() !== null) {
+          Ganancia {{ formatCurrency(profit()) }} por unidad{{ isParent() ? ' (precio base)' : '' }}
+        } @else {
+          <span class="badge warning with-dot">Sin costo registrado</span>
+        }
+      </span>
+    </article>
+
+    @if (tracksStock()) {
+      <article class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">{{ isParent() ? 'Stock total' : 'Stock disponible' }}</span></div>
+        <span class="kpi-value">{{ formatQty(stock()) }} <small class="pd-unit">{{ p.unit || 'u.' }}</small></span>
+        <span class="kpi-meta">
+          @if (stockStatus(); as s) {
+            <span class="badge" [ngClass]="s.badge">
+              <lucide-angular [img]="s.icon" size="12"></lucide-angular> {{ s.label }}
+            </span>
+          }
+          @if (isParent()) {
+            @if (variantsOut()) { <span>{{ variantsOut() }} sin stock</span> }
+            @if (variantsLow()) { <span>{{ variantsLow() }} con stock bajo</span> }
+          } @else if (p.minStock) {
+            <span>Mínimo {{ formatQty(p.minStock) }}</span>
+          }
+        </span>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Valor del inventario</span></div>
+        <span class="kpi-value">{{ formatCurrency(inventoryValue()) }}</span>
+        <span class="kpi-meta">{{ valuedAtCost() ? 'Valorizado a costo' : 'A costo; precio de venta si falta el costo' }}</span>
+      </article>
+    } @else {
+      <article class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Inventario</span></div>
+        <span class="kpi-value pd-kpi-text">No aplica</span>
+        <span class="kpi-meta">{{ p.productType === 'service' ? 'Los servicios no llevan stock' : 'Los productos digitales no llevan stock' }}</span>
+      </article>
     }
+  </section>
 
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
+
+      <!-- Variantes (producto padre) -->
+      @if (isParent()) {
+        <section class="surface-card">
+          <div class="surface-card-header">
+            <div>
+              <h2>Variantes</h2>
+              <p>{{ variants().length }} combinaciones a la venta. Haz clic en una para ver su ficha.</p>
+            </div>
+          </div>
+          <div class="surface-card-body">
+            <div class="pd-options">
+              @for (option of p.variantOptions || []; track option.name) {
+                <div class="pd-option">
+                  <span class="pd-option-name">{{ option.name }}</span>
+                  <div class="pd-chips">
+                    @for (value of option.values; track value) { <span class="pd-chip">{{ value }}</span> }
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Matriz de stock (dos atributos) -->
+            @if (matrix(); as m) {
+              <div class="pd-matrix-wrap">
+                <table class="pd-matrix" [attr.aria-label]="'Stock por ' + m.rowsName + ' y ' + m.colsName">
+                  <thead>
+                    <tr>
+                      <th class="pd-matrix-corner">{{ m.rowsName }} \ {{ m.colsName }}</th>
+                      @for (col of m.cols; track col) { <th>{{ col }}</th> }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of m.rows; track row.value) {
+                      <tr>
+                        <th scope="row">{{ row.value }}</th>
+                        @for (cell of row.cells; track $index) {
+                          <td>
+                            @if (cell.variant) {
+                              <button type="button" class="pd-cell" [ngClass]="cell.status?.state || 'none'"
+                                      (click)="openProduct(cell.variant)"
+                                      [pTooltip]="cell.variant.sku + ' · ' + formatCurrency(cell.variant.price) + (cell.status ? ' · ' + cell.status.label : '')"
+                                      tooltipPosition="top">
+                                <span class="pd-cell-qty">{{ formatQty(cell.variant.stock) }}</span>
+                                @if (cell.status && cell.status.state !== 'ok') {
+                                  <lucide-angular [img]="cell.status.icon" size="13"></lucide-angular>
+                                }
+                              </button>
+                            } @else {
+                              <span class="pd-cell empty" pTooltip="Combinación no creada" tooltipPosition="top">—</span>
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+                <div class="pd-legend" aria-hidden="true">
+                  <span><i class="pd-swatch ok"></i>En stock</span>
+                  <span><i class="pd-swatch low"></i><lucide-angular [img]="AlertIcon" size="12"></lucide-angular> Stock bajo</span>
+                  <span><i class="pd-swatch out"></i>Sin stock</span>
+                  <span><i class="pd-swatch none"></i>No creada</span>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Lista de variantes -->
+          @if (variants().length) {
+            <div class="table-responsive">
+              <table class="table table-hover pd-table">
+                <thead>
+                  <tr>
+                    <th>Variante</th>
+                    <th>SKU</th>
+                    <th class="text-end">Precio</th>
+                    @if (tracksStock()) { <th class="text-end">Stock</th> }
+                    <th>Estado</th>
+                    <th class="pd-col-chevron"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (v of variants(); track v.id) {
+                    <tr class="row-link" (click)="openProduct(v)">
+                      <td><span class="cell-title">{{ variantLabel(v) }}</span></td>
+                      <td><span class="font-mono">{{ v.sku }}</span></td>
+                      <td class="text-end num">{{ formatCurrency(v.price) }}</td>
+                      @if (tracksStock()) {
+                        <td class="text-end">
+                          <span class="num">{{ formatQty(v.stock) }}</span>
+                          @if (statusFor(v); as s) {
+                            @if (s.state !== 'ok') {
+                              <span class="badge pd-mini-badge" [ngClass]="s.badge">
+                                <lucide-angular [img]="s.icon" size="11"></lucide-angular> {{ s.label }}
+                              </span>
+                            }
+                          }
+                        </td>
+                      }
+                      <td><span class="badge with-dot" [ngClass]="v.isActive === false ? 'neutral' : 'success'">{{ variantStatusLabel(v) }}</span></td>
+                      <td class="pd-col-chevron"><lucide-angular [img]="ChevronIcon" size="16"></lucide-angular></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Stock por bodega (producto con stock propio) -->
+      @if (hasOwnStock()) {
+        <section class="surface-card">
+          <div class="surface-card-header">
+            <div>
+              <h2>Stock por bodega</h2>
+              <p>Dónde está físicamente el stock disponible.</p>
+            </div>
+          </div>
+          <div class="surface-card-body">
+            @if (warehouseRows().length) {
+              <ul class="pd-meter-list">
+                @for (row of warehouseRows(); track row.name) {
+                  <li>
+                    <div class="pd-meter-name">
+                      <lucide-angular [img]="WarehouseIcon" size="14"></lucide-angular>
+                      <span>{{ row.name }}</span>
+                      @if (row.code) { <span class="code-chip">{{ row.code }}</span> }
+                    </div>
+                    <div class="pd-meter-track"><span [style.width.%]="row.share"></span></div>
+                    <span class="pd-meter-value num">{{ formatQty(row.quantity) }} {{ p.unit || 'u.' }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <div class="pd-empty">Aún no hay stock registrado en bodegas.</div>
+            }
+          </div>
+        </section>
+
+        <!-- Últimos movimientos -->
+        <section class="surface-card">
+          <div class="surface-card-header">
+            <div>
+              <h2>Últimos movimientos</h2>
+              <p>Entradas y salidas recientes del kardex.</p>
+            </div>
+            <a class="link-more" (click)="openKardex()">Ver kardex</a>
+          </div>
+          @if (movements().length) {
+            <div class="table-responsive">
+              <table class="table table-sm pd-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Motivo</th>
+                    <th>Bodega</th>
+                    <th class="text-end">Cantidad</th>
+                    <th class="text-end">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of movements(); track m.id) {
+                    <tr>
+                      <td class="text-nowrap">{{ formatDateTime(m.createdAt) }}</td>
+                      <td>
+                        <div class="cell-title">{{ reasonLabels[m.reason] || m.reason }}</div>
+                        @if (m.notes) { <div class="cell-sub">{{ m.notes }}</div> }
+                      </td>
+                      <td>{{ m.warehouse?.name || '—' }}</td>
+                      <td class="text-end num" [class.pd-in]="m.quantity > 0" [class.pd-out]="m.quantity < 0">{{ movementSign(m) }}</td>
+                      <td class="text-end num">{{ formatQty(m.newStock) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="surface-card-body"><div class="pd-empty">Sin movimientos registrados.</div></div>
+          }
+        </section>
+      }
+
+      <!-- Rentabilidad + control de inventario (lado a lado, solo con stock propio) -->
+      @if (hasOwnStock()) {
+      <div class="pd-grid-2">
+        <ng-container [ngTemplateOutlet]="profitCard"></ng-container>
+        <!-- Inventario -->
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Control de inventario</h2></div>
+          <div class="surface-card-body">
+            @if (stockMeter(); as meter) {
+              <div class="pd-stock-meter" [ngClass]="stockStatus()?.state || 'ok'"
+                   role="meter" [attr.aria-valuenow]="stock()" aria-valuemin="0" [attr.aria-valuemax]="meter.max"
+                   [attr.aria-label]="'Stock ' + formatQty(stock()) + ' de un máximo de ' + formatQty(meter.max)">
+                <span class="pd-stock-fill" [style.width.%]="meter.fill"></span>
+                @if (meter.min > 0) {
+                  <span class="pd-stock-min" [style.left.%]="meter.minMark" [pTooltip]="'Mínimo ' + formatQty(meter.min)" tooltipPosition="top"></span>
+                }
+              </div>
+              <div class="pd-stock-scale"><span>0</span><span>Máx. {{ formatQty(meter.max) }}</span></div>
+            }
+            <dl class="pd-detail-list">
+              <div><dt>Stock actual</dt><dd class="num">{{ formatQty(stock()) }} {{ p.unit || 'u.' }}</dd></div>
+              <div><dt>Stock mínimo</dt><dd class="num">{{ p.minStock ? formatQty(p.minStock) : '—' }}</dd></div>
+              <div><dt>Stock máximo</dt><dd class="num">{{ p.maxStock ? formatQty(p.maxStock) : '—' }}</dd></div>
+              <div><dt>Venta sin stock</dt><dd>{{ p.allowNegativeStock ? 'Permitida' : 'No permitida' }}</dd></div>
+            </dl>
+          </div>
+        </section>
+      </div>
+      }
+
+      <!-- Descripción -->
+      @if (p.description) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Descripción</h2></div>
+          <div class="surface-card-body"><p class="pd-description">{{ p.description }}</p></div>
+        </section>
+      }
+
+      <!-- Imágenes -->
+      @if (p.images?.length) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Imágenes</h2></div>
+          <div class="surface-card-body">
+            <div class="pd-gallery">
+              @for (img of p.images; track img) {
+                @if (brokenImages().has(img)) {
+                  <div class="pd-gallery-item pd-gallery-broken" [pTooltip]="img" tooltipPosition="top">
+                    <lucide-angular [img]="ImageIcon" size="22"></lucide-angular>
+                    <span>No disponible</span>
+                  </div>
+                } @else {
+                  <a [href]="img" target="_blank" rel="noopener" class="pd-gallery-item">
+                    <img [src]="img" [alt]="p.name" loading="lazy" (error)="markBroken(img)" />
+                  </a>
+                }
+              }
+            </div>
+          </div>
+        </section>
+      }
+    </div>
+
+    <!-- ===================== COLUMNA LATERAL ===================== -->
+    <aside class="pd-aside">
+
+      <!-- Variante de… -->
+      @if (isVariant()) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h3>Variante de</h3></div>
+          <div class="surface-card-body">
+            @if (parent(); as parentProduct) {
+              <button type="button" class="pd-parent" (click)="openProduct(parentProduct)">
+                <span class="pd-parent-icon"><lucide-angular [img]="VariantsIcon" size="16"></lucide-angular></span>
+                <span class="min-w-0">
+                  <span class="cell-title d-block text-truncate">{{ parentProduct.name }}</span>
+                  <span class="cell-sub">{{ parentProduct.sku }}</span>
+                </span>
+                <lucide-angular [img]="ChevronIcon" size="16"></lucide-angular>
+              </button>
+            }
+            @if (attributeEntries().length) {
+              <dl class="pd-attr-list">
+                @for (entry of attributeEntries(); track entry[0]) {
+                  <div><dt>{{ entry[0] }}</dt><dd>{{ entry[1] }}</dd></div>
+                }
+              </dl>
+            }
+            @if (siblings().length > 1) {
+              <span class="pd-section-label">Otras variantes</span>
+              <div class="pd-chips">
+                @for (s of siblings(); track s.id) {
+                  <button type="button" class="pd-chip pd-chip-btn" [class.active]="s.id === p.id" (click)="openProduct(s)"
+                          [pTooltip]="s.sku + ' · ' + formatQty(s.stock) + ' u.'" tooltipPosition="top">
+                    {{ variantLabel(s) }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- Detalles -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Detalles</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div class="pd-span-2"><dt>SKU</dt><dd class="font-mono">{{ p.sku }}</dd></div>
+            @if (p.barcode) { <div class="pd-span-2"><dt>Código de barras</dt><dd class="font-mono">{{ p.barcode }}</dd></div> }
+            <div><dt>Categoría</dt><dd>{{ categoryLabel(p.category) }}</dd></div>
+            <div><dt>Marca</dt><dd>{{ p.brand || '—' }}</dd></div>
+            <div><dt>Tipo</dt><dd>{{ typeInfo().label }}</dd></div>
+            <div><dt>Unidad</dt><dd>{{ p.unit || '—' }}</dd></div>
+            <div><dt>Creado</dt><dd>{{ formatDate(p.createdAt) }}</dd></div>
+            <div><dt>Actualizado</dt><dd>{{ formatDate(p.updatedAt) }}</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- Rentabilidad (sin stock propio: padre, servicio o digital) -->
+      @if (!hasOwnStock()) {
+        <ng-container [ngTemplateOutlet]="profitCard"></ng-container>
+      }
+
+      <!-- Características físicas -->
+      @if (hasPhysicalInfo()) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h3>Características físicas</h3></div>
+          <div class="surface-card-body">
+            <dl class="pd-detail-list">
+              @if (p.weight) { <div><dt>Peso</dt><dd class="num">{{ formatQty(p.weight) }} g</dd></div> }
+              @if (p.dimensions) { <div><dt>Dimensiones</dt><dd>{{ p.dimensions }} cm</dd></div> }
+            </dl>
+          </div>
+        </section>
+      }
+
+      <!-- Etiquetas -->
+      @if (p.tags?.length) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h3>Etiquetas</h3></div>
+          <div class="surface-card-body">
+            <div class="pd-chips">
+              @for (tag of p.tags; track tag) {
+                <span class="pd-chip"><lucide-angular [img]="TagIcon" size="12"></lucide-angular> {{ tag }}</span>
+              }
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- Información adicional -->
+      @if (additionalEntries().length) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h3>Información adicional</h3></div>
+          <div class="surface-card-body">
+            <dl class="pd-detail-list">
+              @for (entry of additionalEntries(); track entry[0]) {
+                <div><dt>{{ infoLabel(entry[0]) }}</dt><dd>{{ entry[1] }}</dd></div>
+              }
+            </dl>
+          </div>
+        </section>
+      }
+    </aside>
+  </div>
+  }
+}
+
+<ng-template #profitCard>
+  <section class="surface-card">
+    <div class="surface-card-header"><h2>Rentabilidad{{ isParent() ? ' (precio base)' : '' }}</h2></div>
+    <div class="surface-card-body">
+      @if (costShare() !== null) {
+        <div class="pd-split" role="img"
+             [attr.aria-label]="'Costo ' + formatCurrency(cost()) + ', ganancia ' + formatCurrency(profit()) + ' de un precio de ' + formatCurrency(price())">
+          <span class="pd-split-cost" [style.width.%]="costShare()"></span>
+          <span class="pd-split-profit" [style.width.%]="100 - (costShare() || 0)"></span>
+        </div>
+        <ul class="pd-split-legend">
+          <li><i class="pd-swatch cost"></i><span>Costo</span><strong class="num">{{ formatCurrency(cost()) }}</strong></li>
+          <li><i class="pd-swatch profit"></i><span>Ganancia</span><strong class="num" [class.pd-out]="(profit() || 0) < 0">{{ formatCurrency(profit()) }}</strong></li>
+          <li class="pd-split-total"><span>Precio de venta</span><strong class="num">{{ formatCurrency(price()) }}</strong></li>
+        </ul>
+      } @else {
+        <div class="pd-empty">
+          Registra el <strong>precio de costo</strong> para ver la ganancia y el margen.
+        </div>
+      }
+    </div>
+  </section>
+</ng-template>
+
+<!-- ===================== EDICIÓN ===================== -->
+<app-sidebar-view
+  [config]="editSidebar"
+  [title]="isParent() ? 'Editar producto y variantes' : (isVariant() ? 'Editar variante' : 'Editar producto')"
+  (onHide)="closeEditor()">
+
+  <ng-template #content>
+    @if (editingProduct(); as editing) {
+      <app-product-form [product]="editing" (productChange)="onProductChange($event)"></app-product-form>
+    }
   </ng-template>
 
-    <ng-template #footer>
-    <div class="sidebar-footer-default">
-      
+  <ng-template #footer>
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
       <app-button-lib
-        [configuration]="{
-          text: productDataForEdit ? 'Actualizar producto' : 'Crear producto',
-          icon: PlusIcon,
-          variant: 'primary',
-          size: 'normal',
-          iconPosition: 'right',
-          disabled: !isDisabled
-        }"
-        (buttonClick)="onActionComplete()"
-        >
+        [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving() }"
+        (buttonClick)="closeEditor()">
+      </app-button-lib>
+      <app-button-lib
+        [configuration]="{ text: 'Guardar cambios', icon: EditIcon, variant: 'primary', disabled: !formValid() || saving(), loading: saving() }"
+        (buttonClick)="save()">
       </app-button-lib>
     </div>
   </ng-template>
 </app-sidebar-view>
-
-}

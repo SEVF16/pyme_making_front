@@ -1,210 +1,292 @@
-<div class="invoice-detail-container">
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando factura...</p>
-    </div>
-  }
+<button type="button" class="back-link" (click)="goBack()">
+  <lucide-angular [img]="ArrowLeftIcon" size="15"></lucide-angular> Volver a facturas
+</button>
 
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <app-button-lib
-        [configuration]="backButtonConfig"
-        (buttonClick)="goBack()"
-      />
-    </div>
-  }
-
-  @if (invoice() && !loading()) {
-    <div class="invoice-content">
-      <!-- Header -->
-      <div class="invoice-header">
-        <div class="header-left">
-          <app-button-lib
-            [configuration]="backButtonConfig"
-            (buttonClick)="goBack()"
-          />
-          <div class="header-info">
-            <h1 class="invoice-number">{{ invoice()!.invoiceNumber }}</h1>
-            <span
-              class="status-badge"
-              [style.background-color]="getStatusColor(invoice()!.status)"
-            >
-              {{ getStatusLabel(invoice()!.status) }}
-            </span>
-          </div>
-        </div>
-        <div class="header-actions">
-          <app-button-lib
-            [configuration]="downloadButtonConfig"
-            (buttonClick)="downloadPDF()"
-          />
-          @if (canEdit()) {
-            <app-button-lib
-              [configuration]="editButtonConfig"
-              (buttonClick)="editInvoice()"
-            />
-          }
-          @if (canDelete()) {
-            <app-button-lib
-              [configuration]="deleteButtonConfig"
-              (buttonClick)="deleteInvoice()"
-            />
-          }
-        </div>
+@if (loading() && !invoice()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
       </div>
-
-      <!-- Información General -->
-      <div class="info-section">
-        <h2 class="section-title">Información General</h2>
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="info-label">Tipo de Documento:</span>
-            <span class="info-value">{{ getTypeLabel(invoice()!.type) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Fecha de Emisión:</span>
-            <span class="info-value">{{ formatDate(invoice()!.issueDate) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Fecha de Vencimiento:</span>
-            <span class="info-value">{{ formatDate(invoice()!.dueDate!) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Método de Pago:</span>
-            <span class="info-value">{{ getPaymentMethodLabel(invoice()!.paymentMethod) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Moneda:</span>
-            <span class="info-value">{{ invoice()!.currency }}</span>
-          </div>
-          @if (invoice()!.isOverdue) {
-            <div class="info-item">
-              <span class="info-label">Días de Atraso:</span>
-              <span class="info-value text-danger">{{ invoice()!.daysPastDue }} días</span>
-            </div>
-          }
-        </div>
+    </div>
+  </div>
+} @else if (error()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar la factura</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="goBack()"></app-button-lib>
       </div>
+    </div>
+  </div>
+} @else if (invoice()) {
+  @if (invoice(); as inv) {
 
-      <!-- Datos del Cliente -->
-      @if (invoice()!.customerData) {
-        <div class="info-section">
-          <h2 class="section-title">Datos del Cliente</h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Nombre / Razón Social:</span>
-              <span class="info-value">{{ invoice()!.customerData!.name }}</span>
-            </div>
-            @if (invoice()!.customerData!.rut) {
-              <div class="info-item">
-                <span class="info-label">RUT:</span>
-                <span class="info-value">{{ invoice()!.customerData!.rut }}</span>
-              </div>
-            }
-            @if (invoice()!.customerData!.email) {
-              <div class="info-item">
-                <span class="info-label">Email:</span>
-                <span class="info-value">{{ invoice()!.customerData!.email }}</span>
-              </div>
-            }
-            @if (invoice()!.customerData!.phone) {
-              <div class="info-item">
-                <span class="info-label">Teléfono:</span>
-                <span class="info-value">{{ invoice()!.customerData!.phone }}</span>
-              </div>
-            }
-            @if (invoice()!.customerData!.address) {
-              <div class="info-item full-width">
-                <span class="info-label">Dirección:</span>
-                <span class="info-value">{{ invoice()!.customerData!.address }}</span>
-              </div>
-            }
-          </div>
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="page-header-icon"><lucide-angular [img]="InvoiceIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title font-mono">{{ inv.invoiceNumber }}</h1>
+          <span class="badge with-dot" [ngClass]="statusBadge[inv.status] || 'neutral'">{{ getStatusLabel(inv.status) }}</span>
+          <span class="badge neutral">{{ getTypeLabel(inv.type) }}</span>
         </div>
+        <p class="page-subtitle pd-subtitle">
+          <span>{{ inv.customerData?.name || 'Consumidor final' }}</span>
+          <span class="pd-dot">·</span>
+          <span>Emitida el {{ formatDate(inv.issueDate) }}</span>
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      <app-button-lib [configuration]="downloadButtonConfig" (buttonClick)="downloadPDF()"></app-button-lib>
+      @if (canDelete()) {
+        <app-button-lib [configuration]="deleteButtonConfig" (buttonClick)="deleteInvoice()"></app-button-lib>
       }
+      @if (canRegisterPayment()) {
+        <app-button-lib [configuration]="{ text: 'Registrar pago', icon: PaymentIcon, variant: 'secondary' }" (buttonClick)="registerPayment()"></app-button-lib>
+      }
+      @if (canEdit()) {
+        <app-button-lib [configuration]="editButtonConfig" (buttonClick)="editInvoice()"></app-button-lib>
+      }
+    </div>
+  </header>
 
-      <!-- Ítems de la Factura -->
-      <div class="info-section">
-        <h2 class="section-title">Ítems de la Factura</h2>
-        <div class="items-table">
-          <table>
+  @if (actionError()) {
+    <div class="alert alert-danger pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>{{ actionError() }}</span>
+    </div>
+  }
+  @if (inv.isOverdue) {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Factura vencida hace {{ inv.daysPastDue }} {{ inv.daysPastDue === 1 ? 'día' : 'días' }}.</span>
+    </div>
+  } @else if (inv.status === 'draft') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="InvoiceIcon" size="16"></lucide-angular>
+      <span>Borrador: puedes editarla o eliminarla. No tiene validez tributaria hasta emitirse.</span>
+    </div>
+  }
+
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Total</span></div>
+      <span class="kpi-value">{{ formatCurrency(inv.total) }}</span>
+      <span class="kpi-meta">{{ inv.itemCount || inv.items.length }} {{ (inv.itemCount || inv.items.length) === 1 ? 'ítem' : 'ítems' }} · {{ inv.currency }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">IVA</span></div>
+      <span class="kpi-value">{{ formatCurrency(inv.taxTotal) }}</span>
+      <span class="kpi-meta">Neto {{ formatCurrency(inv.subtotal - (inv.discountTotal || 0)) }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Pagado</span></div>
+      <span class="kpi-value">{{ formatCurrency(paidAmount()) }}</span>
+      <span class="kpi-meta">{{ payments().length }} {{ payments().length === 1 ? 'pago registrado' : 'pagos registrados' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Saldo</span></div>
+      <span class="kpi-value" [class.pd-out]="inv.isOverdue && balance() > 0">{{ formatCurrency(balance()) }}</span>
+      <span class="kpi-meta">{{ inv.dueDate ? 'Vence el ' + formatDate(inv.dueDate) : 'Sin fecha de vencimiento' }}</span>
+    </article>
+  </section>
+
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
+
+      <!-- Ítems -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Ítems</h2>
+            <p>Productos y servicios facturados.</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table pd-table doc-items">
             <thead>
               <tr>
-                <th>Producto/Servicio</th>
-                <th>Cantidad</th>
-                <th>Precio Unit.</th>
-                <th>Descuento</th>
-                <th>IVA</th>
-                <th>Total</th>
+                <th>Producto / servicio</th>
+                <th class="num">Cantidad</th>
+                <th class="num">Precio unit.</th>
+                <th class="num">Descuento</th>
+                <th class="num">IVA</th>
+                <th class="num">Total</th>
               </tr>
             </thead>
             <tbody>
-              @for (item of invoice()!.items; track item.id) {
+              @for (item of inv.items; track item.id) {
                 <tr>
                   <td>
-                    <div class="item-name">{{ item.name }}</div>
-                    @if (item.description) {
-                      <div class="item-description">{{ item.description }}</div>
+                    <span class="doc-item-name">{{ item.name }}</span>
+                    @if (item.description || item.productSku) {
+                      <span class="doc-item-sub">
+                        @if (item.productSku) { <span class="font-mono">{{ item.productSku }}</span> }
+                        @if (item.productSku && item.description) { · }
+                        {{ item.description }}
+                      </span>
                     }
                   </td>
-                  <td>{{ item.quantity }} {{ item.unit }}</td>
-                  <td>{{ formatCurrency(item.unitPrice) }}</td>
-                  <td>{{ item.discountPercentage }}%</td>
-                  <td>{{ item.taxPercentage }}%</td>
-                  <td class="text-right">{{ formatCurrency(item.total) }}</td>
+                  <td class="num">{{ item.quantity }} {{ item.unit || '' }}</td>
+                  <td class="num">{{ formatCurrency(item.unitPrice) }}</td>
+                  <td class="num">{{ item.discountTotal ? '-' + formatCurrency(item.discountTotal) : '—' }}</td>
+                  <td class="num">{{ item.taxPercentage }}%</td>
+                  <td class="num"><strong>{{ formatCurrency(item.total) }}</strong></td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      <!-- Totales -->
-      <div class="totals-section">
-        <div class="totals-grid">
-          <div class="total-row">
-            <span class="total-label">Subtotal:</span>
-            <span class="total-value">{{ formatCurrency(invoice()!.subtotal) }}</span>
+      <!-- Pagos -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Pagos</h2>
+            <p>Cobros registrados para esta factura.</p>
           </div>
-          @if (invoice()!.discountTotal > 0) {
-            <div class="total-row">
-              <span class="total-label">Descuentos:</span>
-              <span class="total-value text-danger">-{{ formatCurrency(invoice()!.discountTotal) }}</span>
-            </div>
-          }
-          @if (invoice()!.taxTotal > 0) {
-            <div class="total-row">
-              <span class="total-label">IVA (19%):</span>
-              <span class="total-value">{{ formatCurrency(invoice()!.taxTotal) }}</span>
-            </div>
-          }
-          <div class="total-row total-final">
-            <span class="total-label">TOTAL:</span>
-            <span class="total-value">{{ formatCurrency(invoice()!.total) }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Términos y Notas -->
-      @if (invoice()!.terms || invoice()!.notes) {
-        <div class="info-section">
-          <h2 class="section-title">Términos y Notas</h2>
-          @if (invoice()!.terms) {
-            <div class="note-item">
-              <span class="note-label">Términos de Pago:</span>
-              <p class="note-text">{{ invoice()!.terms }}</p>
-            </div>
-          }
-          @if (invoice()!.notes) {
-            <div class="note-item">
-              <span class="note-label">Notas:</span>
-              <p class="note-text">{{ invoice()!.notes }}</p>
-            </div>
+          @if (canRegisterPayment()) {
+            <app-button-lib [configuration]="{ text: 'Registrar pago', icon: PaymentIcon, variant: 'secondary', size: 'sm' }" (buttonClick)="registerPayment()"></app-button-lib>
           }
         </div>
+        @if (payments().length) {
+          <div class="table-responsive">
+            <table class="table table-hover pd-table">
+              <thead>
+                <tr>
+                  <th>N° pago</th>
+                  <th>Fecha</th>
+                  <th>Medio</th>
+                  <th>Estado</th>
+                  <th class="text-end">Monto</th>
+                  <th class="pd-col-chevron"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of payments(); track p.id) {
+                  <tr class="row-link" (click)="openPayment(p)">
+                    <td><span class="cell-title font-mono">{{ p.paymentNumber }}</span></td>
+                    <td>{{ formatDate(p.paymentDate) }}</td>
+                    <td>{{ paymentMethodLabels[p.paymentMethod] || p.paymentMethod }}</td>
+                    <td><span class="badge with-dot" [ngClass]="paymentStatusBadge[p.status] || 'neutral'">{{ paymentStatusLabels[p.status] || p.status }}</span></td>
+                    <td class="text-end num">{{ formatCurrency(p.amount) }}</td>
+                    <td class="pd-col-chevron"><lucide-angular [img]="ChevronIcon" size="16"></lucide-angular></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="surface-card-body"><div class="pd-empty">Aún no hay pagos registrados.</div></div>
+        }
+      </section>
+
+      <!-- Términos y notas -->
+      @if (inv.terms || inv.notes) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Términos y notas</h2></div>
+          <div class="surface-card-body">
+            @if (inv.terms) {
+              <span class="doc-note-label">Términos de pago</span>
+              <p class="doc-note">{{ inv.terms }}</p>
+            }
+            @if (inv.notes) {
+              <span class="doc-note-label" [class.mt-3]="inv.terms">Notas</span>
+              <p class="doc-note">{{ inv.notes }}</p>
+            }
+          </div>
+        </section>
       }
     </div>
+
+    <!-- ===================== COLUMNA LATERAL ===================== -->
+    <aside class="pd-aside">
+      <!-- Totales -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Totales</h3></div>
+        <div class="surface-card-body">
+          <ul class="doc-totals">
+            <li><span>Subtotal</span><strong>{{ formatCurrency(inv.subtotal) }}</strong></li>
+            @if (inv.discountTotal > 0) {
+              <li class="doc-discount"><span>Descuentos</span><strong>-{{ formatCurrency(inv.discountTotal) }}</strong></li>
+            }
+            <li><span>IVA</span><strong>{{ formatCurrency(inv.taxTotal) }}</strong></li>
+            <li class="doc-total"><span>Total</span><strong>{{ formatCurrency(inv.total) }}</strong></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Cliente -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Cliente</h3></div>
+        <div class="surface-card-body">
+          <button type="button" class="pd-record-link" (click)="openCustomer()" [disabled]="!inv.customerId">
+            <span class="pd-record-link-icon"><lucide-angular [img]="CustomerIcon" size="16"></lucide-angular></span>
+            <span class="min-w-0">
+              <span class="cell-title d-block text-truncate">{{ inv.customerData?.name || 'Consumidor final' }}</span>
+              <span class="cell-sub">{{ inv.customerData?.rut || 'Sin RUT' }}</span>
+            </span>
+            @if (inv.customerId) { <lucide-angular [img]="ChevronIcon" size="16"></lucide-angular> }
+          </button>
+          @if (inv.customerData?.email || inv.customerData?.phone || inv.customerData?.address) {
+            <dl class="pd-detail-list mt-3">
+              @if (inv.customerData?.email) { <div class="pd-span-2"><dt>Email</dt><dd>{{ inv.customerData?.email }}</dd></div> }
+              @if (inv.customerData?.phone) { <div><dt>Teléfono</dt><dd>{{ inv.customerData?.phone }}</dd></div> }
+              @if (inv.customerData?.address) { <div class="pd-span-2"><dt>Dirección</dt><dd>{{ inv.customerData?.address }}</dd></div> }
+            </dl>
+          }
+        </div>
+      </section>
+
+      <!-- Detalles -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Detalles</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div><dt>Tipo</dt><dd>{{ getTypeLabel(inv.type) }}</dd></div>
+            <div><dt>Estado</dt><dd>{{ getStatusLabel(inv.status) }}</dd></div>
+            <div><dt>Emisión</dt><dd>{{ formatDate(inv.issueDate) }}</dd></div>
+            <div><dt>Vencimiento</dt><dd [class.pd-out]="inv.isOverdue">{{ inv.dueDate ? formatDate(inv.dueDate) : '—' }}</dd></div>
+            <div><dt>Medio de pago</dt><dd>{{ getPaymentMethodLabel(inv.paymentMethod) }}</dd></div>
+            <div><dt>Moneda</dt><dd>{{ inv.currency }}</dd></div>
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
   }
-</div>
+}
+
+<!-- Confirmación de eliminación -->
+@if (confirmingDelete() && invoice(); as inv) {
+  <div class="confirm-overlay" (click)="confirmingDelete.set(false)">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon"><lucide-angular [img]="Trash2Icon" size="20"></lucide-angular></span>
+      <h3>¿Eliminar la factura {{ inv.invoiceNumber }}?</h3>
+      <p>Es un borrador: se elimina junto con sus ítems. Esta acción no se puede deshacer.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: busy() }" (buttonClick)="confirmingDelete.set(false)"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Eliminar', variant: 'danger', loading: busy(), disabled: busy() }" (buttonClick)="confirmDelete()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de edición -->
+<app-sidebar-view [config]="formSidebar" title="Editar factura" (onHide)="closeForm()">
+  <ng-template #content>
+    @if (invoice(); as inv) {
+      <app-invoice-form [recordId]="inv.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-invoice-form>
+    }
+  </ng-template>
+</app-sidebar-view>

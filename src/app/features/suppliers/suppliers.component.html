@@ -36,13 +36,13 @@
 
 <app-sidebar-view
         [config]="formSidebarConfig"
-        [title]="selectedSupplier ? 'Editar proveedor' : 'Crear proveedor'"
+        [title]="'Crear proveedor'"
         [isDisabled]="isDisabled"
         (onConfirm)="saveSupplier()"
         (onCancel)="closeFormSidebar()">
 
   <ng-template #content>
-    <app-supplier-form [supplier]="selectedSupplier" (supplierChange)="onSupplierChange($event)"></app-supplier-form>
+    <app-supplier-form (supplierChange)="onSupplierChange($event)"></app-supplier-form>
   </ng-template>
 
   <ng-template #footer>
@@ -57,7 +57,7 @@
       </app-button-lib>
       <app-button-lib
         [configuration]="{
-          text: selectedSupplier ? 'Guardar cambios' : 'Crear proveedor',
+          text: 'Crear proveedor',
           icon: PlusIcon,
           variant: 'primary',
           size: 'normal',

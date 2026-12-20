@@ -100,3 +100,21 @@
     width: calc(100vw - 24px) !important;
   }
 }
+
+// ---------------------------------------------
+// Formularios dentro del panel lateral: barra de acciones fija al pie,
+// con el mismo aspecto que .sidebar-footer-default
+// ---------------------------------------------
+.sidebar-form-actions {
+  position: sticky;
+  bottom: -24px; // compensa el padding de .p-sidebar-content
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 24px -24px -24px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--app-border);
+  background: var(--app-hover);
+}

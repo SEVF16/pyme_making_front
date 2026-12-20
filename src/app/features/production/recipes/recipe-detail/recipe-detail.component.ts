@@ -31,11 +31,16 @@ import {
 } from '../../../../interfaces/production.interfaces';
 import { ButtonLibComponent } from '../../../../shared/components/buttonlib/button-lib.component';
 import { apiErrorMessage } from '../../../../shared/utils/http-error.util';
+import { SidebarViewComponent } from '../../../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { RecipeFormComponent } from '../recipe-form/recipe-form.component';
 
 @Component({
   selector: 'app-recipe-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, ToastModule, TooltipModule, LucideAngularModule, ButtonLibComponent],
+  imports: [
+    SidebarViewComponent,
+    RecipeFormComponent,CommonModule, RouterLink, ToastModule, TooltipModule, LucideAngularModule, ButtonLibComponent],
   providers: [MessageService],
   templateUrl: './recipe-detail.component.html',
   styleUrl: './recipe-detail.component.scss'
@@ -114,12 +119,26 @@ export class RecipeDetailComponent implements OnInit {
     this.router.navigate(['/production/recipes']);
   }
 
+  /** Panel lateral de edición */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
   edit(): void {
-    this.router.navigate(['/production/recipes', this.recipe()!.id, 'edit']);
+    if (this.recipe()) {
+      this.formSidebar.visible = true;
+    }
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+  }
+
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.load(id);
   }
 
   newOrder(): void {
-    this.router.navigate(['/production/orders/new'], { queryParams: { recipeId: this.recipe()!.id } });
+    this.router.navigate(['/production/orders'], { queryParams: { new: '1', recipeId: this.recipe()!.id } });
   }
 
   openOrder(order: ProductionOrderResponseDto): void {

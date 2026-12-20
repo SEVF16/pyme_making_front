@@ -180,22 +180,16 @@ export interface QuotationQueryDto {
 // ==================== STATS DTOs ====================
 
 export interface QuotationStatsDto {
-  totalQuotations: number;
-  totalAmount: number;
-  quotationsByStatus: {
-    DRAFT: number;
-    SENT: number;
-    ACCEPTED: number;
-    REJECTED: number;
-    CONVERTED: number;
-    EXPIRED: number;
-    CANCELLED: number;
-  };
-  acceptanceRate: number;
-  conversionRate: number;
-  averageQuotationAmount: number;
-  totalAcceptedAmount: number;
-  totalConvertedAmount: number;
+  /** La API devuelve los agregados SQL tal cual: números como texto y null si no hay datos */
+  totalQuotations: number | string;
+  draftCount: number | string | null;
+  sentCount: number | string | null;
+  acceptedCount: number | string | null;
+  rejectedCount: number | string | null;
+  convertedCount: number | string | null;
+  totalValue: number | string | null;
+  averageValue: number | string | null;
+  conversionRate: string;
 }
 
 // ==================== API RESPONSE WRAPPER ====================

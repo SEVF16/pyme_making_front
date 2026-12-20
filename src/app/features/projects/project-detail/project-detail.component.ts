@@ -40,6 +40,10 @@ import {
   BarChart3,
   LucideAngularModule
 } from 'lucide-angular';
+import { toLocalDate } from '../../../shared/utils/date.util';
+import { SidebarViewComponent } from '../../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { ProjectFormComponent } from '../project-form/project-form.component';
 
 type DetailTab = 'info' | 'tasks' | 'time' | 'summary';
 
@@ -47,6 +51,8 @@ type DetailTab = 'info' | 'tasks' | 'time' | 'summary';
   selector: 'app-project-detail',
   standalone: true,
   imports: [
+    SidebarViewComponent,
+    ProjectFormComponent,
     CommonModule,
     ReactiveFormsModule,
     ButtonLibComponent,
@@ -262,11 +268,22 @@ export class ProjectDetailComponent implements OnInit {
     this.router.navigate(['/projects']);
   }
 
+  /** Panel lateral de edición */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
   editProject(): void {
-    const proj = this.project();
-    if (proj) {
-      this.router.navigate(['/projects', proj.id, 'edit']);
+    if (this.project()) {
+      this.formSidebar.visible = true;
     }
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+  }
+
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.loadProject(id);
   }
 
   // ===== WORKFLOW =====
@@ -459,7 +476,7 @@ export class ProjectDetailComponent implements OnInit {
 
   formatDate(date: Date | string | null): string {
     if (!date) return '-';
-    const d = new Date(date);
+    const d = toLocalDate(date);
     return d.toLocaleDateString('es-CL', {
       year: 'numeric',
       month: 'long',

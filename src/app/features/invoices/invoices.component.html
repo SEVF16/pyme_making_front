@@ -1,46 +1,95 @@
-<div class="invoices-container">
-  <!-- Header -->
-  <div class="page-header">
-    <div class="header-left">
-      <lucide-icon [img]="FileTextIcon" [size]="32" class="page-icon"></lucide-icon>
-      <div>
-        <h1 class="page-title">Facturas</h1>
-        <p class="page-subtitle">Gestión de facturas y documentos tributarios</p>
-      </div>
-    </div>
-    <div class="header-right">
-      <app-button-lib
-        [configuration]="createButtonConfig"
-        (buttonClick)="createInvoice()"
-      />
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="FileTextIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Facturas</h1>
+      <p class="page-subtitle">Documentos de venta: emite, edita borradores y sigue lo que tienes por cobrar.</p>
     </div>
   </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nueva factura', icon: PlusIcon, variant: 'primary' }" (buttonClick)="createInvoice()"></app-button-lib>
+  </div>
+</header>
 
-  <!-- Error Message -->
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <button (click)="error.set(null)" class="close-btn">&times;</button>
-    </div>
-  }
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Facturado</span></div>
+    <span class="kpi-value">{{ formatCurrency(stats()?.totalSales ?? 0) }}</span>
+    <span class="kpi-meta">{{ stats()?.totalInvoices ?? 0 }} facturas · {{ averageLabel() }}</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Cobrado</span></div>
+    <span class="kpi-value">{{ formatCurrency(stats()?.totalPaid ?? 0) }}</span>
+    <span class="kpi-meta">Facturas pagadas</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Por cobrar</span></div>
+    <span class="kpi-value">{{ formatCurrency(stats()?.totalPending ?? 0) }}</span>
+    <span class="kpi-meta">Enviadas y aún sin pagar</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Vencido</span></div>
+    <span class="kpi-value" [class.pd-out]="(stats()?.totalOverdue ?? 0) > 0">{{ formatCurrency(stats()?.totalOverdue ?? 0) }}</span>
+    <span class="kpi-meta">Pasado su fecha de vencimiento</span>
+  </article>
+</section>
 
-  <!-- Loading Spinner -->
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando facturas...</p>
+<div class="toolbar">
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of statusFilters; track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="setStatus(f.value)">{{ f.label }}</button>
+      }
     </div>
-  }
+  </div>
+  <div class="toolbar-group">
+    <button type="button" class="icon-btn" title="Actualizar" (click)="refresh()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
+</div>
 
-  <!-- Data Table -->
-  @if (!loading()) {
-    <div class="table-container">
-      <app-custom-data-table
-        [data]="invoices()"
-        [columns]="tableColumns()"
-        [config]="tableConfig()"
-        (pageChange)="onPageChange($event)"
-      />
+@if (error()) {
+  <div class="alert alert-danger pd-alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
+  </div>
+}
+
+<div class="surface-card">
+  @if (loading() && !invoices().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
     </div>
+  } @else {
+    <app-custom-data-table
+      [data]="invoices()"
+      [columns]="tableColumns()"
+      [config]="tableConfig()"
+    />
   }
 </div>
+
+<!-- Confirmación de eliminación -->
+@if (toDelete(); as inv) {
+  <div class="confirm-overlay" (click)="toDelete.set(null)">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon danger"><lucide-angular [img]="TrashIcon" size="20"></lucide-angular></span>
+      <h3>¿Eliminar la factura {{ inv.invoiceNumber }}?</h3>
+      <p>Es un borrador: se elimina junto con sus ítems. Esta acción no se puede deshacer.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: deleting() }" (buttonClick)="toDelete.set(null)"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Eliminar', variant: 'danger', loading: deleting(), disabled: deleting() }" (buttonClick)="confirmDelete()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de creación -->
+<app-sidebar-view [config]="formSidebar" title="Nueva factura" (onHide)="closeForm()">
+  <ng-template #content>
+    <app-invoice-form [presetCustomerId]="presetCustomerId" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-invoice-form>
+  </ng-template>
+</app-sidebar-view>

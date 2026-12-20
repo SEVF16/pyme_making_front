@@ -38,13 +38,13 @@
 
 <app-sidebar-view
         [config]="formSidebarConfig"
-        [title]="selectedUser ? 'Editar usuario' : 'Invitar usuario'"
+        [title]="'Invitar usuario'"
         [isDisabled]="isDisabled"
         (onConfirm)="saveUser()"
         (onCancel)="closeFormSidebar()">
 
   <ng-template #content>
-    <app-user-form [user]="selectedUser" (userChange)="onUserChange($event)"></app-user-form>
+    <app-user-form (userChange)="onUserChange($event)"></app-user-form>
   </ng-template>
 
   <ng-template #footer>
@@ -59,7 +59,7 @@
       </app-button-lib>
       <app-button-lib
         [configuration]="{
-          text: selectedUser ? 'Guardar cambios' : 'Enviar invitación',
+          text: 'Enviar invitación',
           icon: PlusIcon,
           variant: 'primary',
           size: 'normal',

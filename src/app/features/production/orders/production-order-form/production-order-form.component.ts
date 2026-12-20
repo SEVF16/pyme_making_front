@@ -1,9 +1,9 @@
 // production-order-form.component.ts
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of, catchError } from 'rxjs';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -69,7 +69,12 @@ export class ProductionOrderFormComponent implements OnInit {
   private readonly warehousesService = inject(WarehousesService);
   private readonly inventoryService = inject(InventoryService);
   readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+
+  /** Panel lateral: receta preseleccionada (desde la receta o su listado) */
+  @Input() recipeId: string | null = null;
+  /** Orden creada: entrega su id */
+  @Output() saved = new EventEmitter<string>();
+  @Output() cancelled = new EventEmitter<void>();
   private readonly destroyRef = inject(DestroyRef);
 
   readonly BackIcon = ArrowLeft;
@@ -172,7 +177,7 @@ export class ProductionOrderFormComponent implements OnInit {
         this.recipes.set(recipes);
         this.warehouses.set(warehouses);
 
-        const preselected = this.route.snapshot.queryParamMap.get('recipeId');
+        const preselected = this.recipeId;
         const recipe = recipes.find(r => r.id === preselected && r.recipeItems.length > 0);
         const warehouse = warehouses.find(w => w.isDefault) || warehouses[0];
         this.form.patchValue({ recipeId: recipe?.id ?? null, warehouseId: warehouse?.id ?? null });
@@ -237,13 +242,7 @@ export class ProductionOrderFormComponent implements OnInit {
       .subscribe({
         next: order => {
           this.saving.set(false);
-          this.router.navigate(['/production/orders', order.id], {
-            state: {
-              flash: this.shortages().length
-                ? 'Orden creada en borrador. Repón el stock faltante antes de confirmarla.'
-                : 'Orden creada en borrador. Confírmala para reservar el plan de producción.'
-            }
-          });
+          this.saved.emit(order.id);
         },
         error: err => {
           this.saving.set(false);
@@ -253,7 +252,7 @@ export class ProductionOrderFormComponent implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate(['/production/orders']);
+    this.cancelled.emit();
   }
 
   formatCurrency(amount: number | null | undefined): string {

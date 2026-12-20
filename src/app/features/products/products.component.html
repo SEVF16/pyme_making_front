@@ -37,13 +37,13 @@
 
 <app-sidebar-view
         [config]="formSidebarConfig"
-        [title]="selectedProduct ? 'Editar producto' : 'Crear producto'"
+        [title]="'Crear producto'"
         [isDisabled]="isDisabled"
         (onConfirm)="saveUser()"
         (onCancel)="closeFormSidebar()">
 
   <ng-template #content>
-    <app-product-form [product]="selectedProduct" (productChange)="onProductChange($event)"></app-product-form>
+    <app-product-form (productChange)="onProductChange($event)"></app-product-form>
   </ng-template>
 
   <ng-template #footer>
@@ -58,7 +58,7 @@
       </app-button-lib>
       <app-button-lib
         [configuration]="{
-          text: selectedProduct ? 'Guardar cambios' : 'Crear producto',
+          text: 'Crear producto',
           icon: PlusIcon,
           variant: 'primary',
           size: 'normal',

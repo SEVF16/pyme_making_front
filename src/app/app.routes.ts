@@ -56,11 +56,10 @@ export const routes: Routes = [
             loadComponent: () => import('./features/products/products.component').then(m => m.ProductsComponent),
           },
           {
-            path: ':id',  
+            path: ':id',
             loadComponent: () => import('./features/products/product-detail/product-detail.component').then(m => m.ProductDetailComponent),
-          }
+          },
         ]
-        
       },
       {
         path: 'customers',
@@ -77,11 +76,29 @@ export const routes: Routes = [
       },
       {
         path: 'users',
-        loadComponent: () => import('./features/users/users.component').then(m => m.UsersComponent),
+        children: [
+          {
+            path: '',
+            loadComponent: () => import('./features/users/users.component').then(m => m.UsersComponent),
+          },
+          {
+            path: ':id',
+            loadComponent: () => import('./features/users/user-detail/user-detail.component').then(m => m.UserDetailComponent),
+          },
+        ]
       },
       {
         path: 'suppliers',
-        loadComponent: () => import('./features/suppliers/suppliers.component').then(m => m.SuppliersComponent),
+        children: [
+          {
+            path: '',
+            loadComponent: () => import('./features/suppliers/suppliers.component').then(m => m.SuppliersComponent),
+          },
+          {
+            path: ':id',
+            loadComponent: () => import('./features/suppliers/supplier-detail/supplier-detail.component').then(m => m.SupplierDetailComponent),
+          },
+        ]
       },
       {
         path: 'invoices',
@@ -91,17 +108,9 @@ export const routes: Routes = [
             loadComponent: () => import('./features/invoices/invoices.component').then(m => m.InvoicesComponent),
           },
           {
-            path: 'new',
-            loadComponent: () => import('./features/invoices/invoice-form/invoice-form.component').then(m => m.InvoiceFormComponent),
-          },
-          {
             path: ':id',
             loadComponent: () => import('./features/invoices/invoice-detail/invoice-detail.component').then(m => m.InvoiceDetailComponent),
           },
-          {
-            path: ':id/edit',
-            loadComponent: () => import('./features/invoices/invoice-form/invoice-form.component').then(m => m.InvoiceFormComponent),
-          }
         ]
       },
       {
@@ -112,17 +121,9 @@ export const routes: Routes = [
             loadComponent: () => import('./features/payments/payments.component').then(m => m.PaymentsComponent),
           },
           {
-            path: 'new',
-            loadComponent: () => import('./features/payments/payment-form/payment-form.component').then(m => m.PaymentFormComponent),
-          },
-          {
             path: ':id',
             loadComponent: () => import('./features/payments/payment-detail/payment-detail.component').then(m => m.PaymentDetailComponent),
           },
-          {
-            path: ':id/edit',
-            loadComponent: () => import('./features/payments/payment-form/payment-form.component').then(m => m.PaymentFormComponent),
-          }
         ]
       },
       {
@@ -133,17 +134,9 @@ export const routes: Routes = [
             loadComponent: () => import('./features/purchase-orders/purchase-orders.component').then(m => m.PurchaseOrdersComponent),
           },
           {
-            path: 'new',
-            loadComponent: () => import('./features/purchase-orders/purchase-order-form/purchase-order-form.component').then(m => m.PurchaseOrderFormComponent),
-          },
-          {
             path: ':id',
             loadComponent: () => import('./features/purchase-orders/purchase-order-detail/purchase-order-detail.component').then(m => m.PurchaseOrderDetailComponent),
           },
-          {
-            path: ':id/edit',
-            loadComponent: () => import('./features/purchase-orders/purchase-order-form/purchase-order-form.component').then(m => m.PurchaseOrderFormComponent),
-          }
         ]
       },
       {
@@ -154,17 +147,9 @@ export const routes: Routes = [
             loadComponent: () => import('./features/quotations/quotations.component').then(m => m.QuotationsComponent),
           },
           {
-            path: 'new',
-            loadComponent: () => import('./features/quotations/quotation-form/quotation-form.component').then(m => m.QuotationFormComponent),
-          },
-          {
             path: ':id',
             loadComponent: () => import('./features/quotations/quotation-detail/quotation-detail.component').then(m => m.QuotationDetailComponent),
           },
-          {
-            path: ':id/edit',
-            loadComponent: () => import('./features/quotations/quotation-form/quotation-form.component').then(m => m.QuotationFormComponent),
-          }
         ]
       },
       {
@@ -175,17 +160,9 @@ export const routes: Routes = [
             loadComponent: () => import('./features/projects/projects.component').then(m => m.ProjectsComponent),
           },
           {
-            path: 'new',
-            loadComponent: () => import('./features/projects/project-form/project-form.component').then(m => m.ProjectFormComponent),
-          },
-          {
             path: ':id',
             loadComponent: () => import('./features/projects/project-detail/project-detail.component').then(m => m.ProjectDetailComponent),
           },
-          {
-            path: ':id/edit',
-            loadComponent: () => import('./features/projects/project-form/project-form.component').then(m => m.ProjectFormComponent),
-          }
         ]
       },
       {
@@ -199,17 +176,9 @@ export const routes: Routes = [
                 loadComponent: () => import('./features/production/recipes/recipes.component').then(m => m.RecipesComponent),
               },
               {
-                path: 'new',
-                loadComponent: () => import('./features/production/recipes/recipe-form/recipe-form.component').then(m => m.RecipeFormComponent),
-              },
-              {
                 path: ':id',
                 loadComponent: () => import('./features/production/recipes/recipe-detail/recipe-detail.component').then(m => m.RecipeDetailComponent),
               },
-              {
-                path: ':id/edit',
-                loadComponent: () => import('./features/production/recipes/recipe-form/recipe-form.component').then(m => m.RecipeFormComponent),
-              }
             ]
           },
           {
@@ -218,10 +187,6 @@ export const routes: Routes = [
               {
                 path: '',
                 loadComponent: () => import('./features/production/orders/production-orders.component').then(m => m.ProductionOrdersComponent),
-              },
-              {
-                path: 'new',
-                loadComponent: () => import('./features/production/orders/production-order-form/production-order-form.component').then(m => m.ProductionOrderFormComponent),
               },
               {
                 path: ':id',

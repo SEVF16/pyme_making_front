@@ -1,9 +1,11 @@
 // quotation-form.component.ts
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
 import { QuotationsService } from '../../../services/quotations/quotations.service';
+import { CustomersService } from '../../../services/customers/customers.service';
+import { compactPayload } from '../../../shared/utils/form-payload.util';
+import { apiErrorMessage } from '../../../shared/utils/http-error.util';
 import {
   CreateQuotationDto,
   CreateQuotationItemDto,
@@ -49,12 +51,16 @@ export class QuotationFormComponent implements OnInit {
   error = signal<string | null>(null);
   quotationId: string | null = null;
 
-  // Opciones para selects
-  customerOptions = signal<CustomerOption[]>([
-    { value: '1', label: 'Cliente 1' },
-    { value: '2', label: 'Cliente 2' },
-    { value: '3', label: 'Cliente 3' }
-  ]);
+  /** Panel lateral: id de la cotización a editar (null = nueva) */
+  @Input() recordId: string | null = null;
+  /** Cliente preseleccionado al crear desde su ficha */
+  @Input() presetCustomerId: string | null = null;
+  /** Se guardó: entrega el id de la cotización */
+  @Output() saved = new EventEmitter<string>();
+  @Output() cancelled = new EventEmitter<void>();
+
+  // Opciones para selects (clientes reales de la empresa)
+  customerOptions = signal<CustomerOption[]>([]);
 
   paymentMethodOptions = signal<{ value: string; label: string }[]>(
     Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => ({
@@ -73,7 +79,7 @@ export class QuotationFormComponent implements OnInit {
     variant: 'outline',
     size: 'md',
     icon: this.ArrowLeftIcon,
-    text: 'Volver',
+    text: 'Cancelar',
     iconPosition: 'left'
   };
 
@@ -96,22 +102,40 @@ export class QuotationFormComponent implements OnInit {
   constructor(
     private fb: FormBuilder,
     private quotationsService: QuotationsService,
-    private router: Router,
-    private route: ActivatedRoute
+    private customersService: CustomersService,
   ) {
     this.initForm();
   }
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
+    this.loadCustomers();
+    const id = this.recordId;
     if (id) {
       this.quotationId = id;
       this.isEditMode.set(true);
       this.loadQuotation(id);
     } else {
+      if (this.presetCustomerId) {
+        this.quotationForm.get('customerId')?.setValue(this.presetCustomerId);
+      }
       // Agregar un ítem por defecto en modo creación
       this.addItem();
     }
+  }
+
+  private loadCustomers(): void {
+    this.customersService.getCustomers({ limit: 100, offset: 0 }).subscribe({
+      next: response => this.customerOptions.set(
+        (response.data?.result || [])
+          .filter(c => !!c.id)
+          .map(c => ({
+            value: c.id as string,
+            label: `${`${c.firstName || ''} ${c.lastName || ''}`.trim() || c.email}${c.rut ? ' · ' + c.rut : ''}`,
+          }))
+          .sort((a, b) => a.label.localeCompare(b.label, 'es'))
+      ),
+      error: () => this.customerOptions.set([]),
+    });
   }
 
   initForm(): void {
@@ -241,8 +265,8 @@ export class QuotationFormComponent implements OnInit {
       next: (quotation) => {
         // Solo permitir edición si está en estado DRAFT
         if (quotation.status !== 'DRAFT') {
-          alert('Solo se pueden editar cotizaciones en estado Borrador');
-          this.goBack();
+          this.error.set('Solo se pueden editar cotizaciones en estado Borrador');
+          this.loading.set(false);
           return;
         }
 
@@ -292,12 +316,12 @@ export class QuotationFormComponent implements OnInit {
   onSubmit(): void {
     if (this.quotationForm.invalid) {
       this.quotationForm.markAllAsTouched();
-      alert('Por favor complete todos los campos requeridos');
+      this.error.set('Por favor complete todos los campos requeridos');
       return;
     }
 
     if (this.items.length === 0) {
-      alert('Debe agregar al menos un ítem a la cotización');
+      this.error.set('Debe agregar al menos un ítem a la cotización');
       return;
     }
 
@@ -311,7 +335,8 @@ export class QuotationFormComponent implements OnInit {
       unitPrice: parseFloat(item.unitPrice),
       discountPercentage: parseFloat(item.discountPercentage) || 0,
       discountAmount: parseFloat(item.discountAmount) || 0,
-      taxRate: parseFloat(item.taxRate) || 19,
+      // 0 es válido (exento): solo se usa 19 si el campo viene vacío
+      taxRate: Number.isFinite(parseFloat(item.taxRate)) ? parseFloat(item.taxRate) : 19,
       notes: item.notes || undefined
     }));
 
@@ -333,12 +358,14 @@ export class QuotationFormComponent implements OnInit {
         items
       };
 
-      this.quotationsService.updateQuotation(this.quotationId, updateDto).subscribe({
+      const quotationId = this.quotationId;
+      this.quotationsService.updateQuotation(quotationId, compactPayload(updateDto)).subscribe({
         next: () => {
-          this.router.navigate(['/quotations']);
+          this.loading.set(false);
+          this.saved.emit(quotationId);
         },
         error: (error) => {
-          this.error.set(error.message || 'Error al actualizar la cotización');
+          this.error.set(apiErrorMessage(error, 'Error al actualizar la cotización'));
           this.loading.set(false);
         }
       });
@@ -361,12 +388,13 @@ export class QuotationFormComponent implements OnInit {
         items
       };
 
-      this.quotationsService.createQuotation(createDto).subscribe({
-        next: () => {
-          this.router.navigate(['/quotations']);
+      this.quotationsService.createQuotation(compactPayload(createDto)).subscribe({
+        next: (quotation) => {
+          this.loading.set(false);
+          this.saved.emit(quotation.id);
         },
         error: (error) => {
-          this.error.set(error.message || 'Error al crear la cotización');
+          this.error.set(apiErrorMessage(error, 'Error al crear la cotización'));
           this.loading.set(false);
         }
       });
@@ -374,7 +402,7 @@ export class QuotationFormComponent implements OnInit {
   }
 
   goBack(): void {
-    this.router.navigate(['/quotations']);
+    this.cancelled.emit();
   }
 
   formatCurrency(amount: number): string {

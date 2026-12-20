@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
-import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
+import { Component, Input, Optional, Self } from '@angular/core';
+import { AbstractControl, ControlValueAccessor, FormControl, NgControl, ReactiveFormsModule } from '@angular/forms';
 import { DropdownModule } from 'primeng/dropdown';
 
 export interface Option {
@@ -8,6 +8,15 @@ export interface Option {
   value: any;
 }
 
+/**
+ * Selector (p-dropdown) que acepta el control de dos formas:
+ *   <app-select-lib [control]="form.get('campo')">
+ *   <app-select-lib formControlName="campo">
+ *
+ * Con formControlName actúa como ControlValueAccessor "de paso": el dropdown
+ * interno se enlaza al mismo FormControl, así que valor, validación y estado
+ * se sincronizan sin lógica propia.
+ */
 @Component({
   selector: 'app-select-lib',
   standalone: true,
@@ -15,7 +24,7 @@ export interface Option {
   templateUrl: './select-lib.component.html',
   styleUrl: './select-lib.component.scss'
 })
-export class SelectLibComponent {
+export class SelectLibComponent implements ControlValueAccessor {
   @Input() label: string = '';
   @Input() placeholder: string = 'Selecciona una opción';
   @Input() options: Option[] = [];
@@ -26,19 +35,38 @@ export class SelectLibComponent {
 
   selectId = `simple-select-${Math.random().toString(36).substr(2, 9)}`;
 
+  constructor(@Optional() @Self() private readonly ngControl: NgControl | null) {
+    if (this.ngControl) {
+      this.ngControl.valueAccessor = this;
+    }
+  }
+
+  /** Control efectivo: el de [control] o el de formControlName */
+  get boundControl(): FormControl | null {
+    return ((this.control ?? this.ngControl?.control) as FormControl) ?? null;
+  }
+
+  // ControlValueAccessor: el dropdown interno ya escribe y lee el mismo FormControl
+  writeValue(): void {}
+  registerOnChange(): void {}
+  registerOnTouched(): void {}
+  setDisabledState(): void {}
+
   hasRequiredValidator(): boolean {
-    if (!this.control?.validator) return false;
-    const validator = this.control.validator({} as AbstractControl);
+    const control = this.boundControl;
+    if (!control?.validator) return false;
+    const validator = control.validator({} as AbstractControl);
     return !!(validator && validator['required']);
   }
 
   hasError(): boolean {
-    return !!(this.control && this.control.invalid && (this.control.dirty || this.control.touched));
+    const control = this.boundControl;
+    return !!(control && control.invalid && (control.dirty || control.touched));
   }
 
   getErrorMessage(): string {
-    if (!this.control?.errors) return '';
-    const errors = this.control.errors;
+    const errors = this.boundControl?.errors;
+    if (!errors) return '';
     if (errors['required']) return `${this.label || 'Este campo'} es requerido`;
     return 'Campo inválido';
   }

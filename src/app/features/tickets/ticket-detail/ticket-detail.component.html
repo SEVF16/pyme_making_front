@@ -1,177 +1,257 @@
-<!-- ticket-detail.component.html -->
-<div class="ticket-detail-container" *ngIf="!loading && ticket">
-  <!-- Header -->
-  <div class="detail-header">
-    <div class="header-left">
-      <button class="back-button" (click)="goBack()">
-        <lucide-angular [img]="ArrowLeftIcon" [size]="20"></lucide-angular>
-        Volver
-      </button>
-      <h1>{{ ticket.ticketNumber | ticketNumber }}</h1>
-      <span [class]="'badge ' + getStatusBadgeClass(ticket.status)">
-        {{ ticket.status | ticketStatus }}
-      </span>
-    </div>
+<button type="button" class="back-link" (click)="goBack()">
+  <lucide-angular [img]="ArrowLeftIcon" size="15"></lucide-angular> Volver a tickets
+</button>
 
-    <div class="header-right">
-      <app-button-lib
-        
-        label="Imprimir"
-        severity="primary"
-        (click)="printTicket()"
-      ></app-button-lib>
-
-      <app-button-lib
-        *ngIf="ticket.canCancel()"
-        
-        label="Cancelar"
-        severity="danger"
-        (click)="cancelTicket()"
-      ></app-button-lib>
-
-      <app-button-lib
-        *ngIf="ticket.canConvert()"
-        
-        label="Convertir a Boleta"
-        severity="success"
-        (click)="convertToBoleta()"
-      ></app-button-lib>
-    </div>
-  </div>
-
-  <!-- Disclaimer Legal -->
-  <div appTicketDisclaimer></div>
-
-  <!-- Información de Conversión -->
-  <div *ngIf="ticket.isConverted()" class="conversion-info">
-    <div class="conversion-icon">✓</div>
-    <div class="conversion-text">
-      <strong>Este ticket fue convertido a Boleta Electrónica</strong>
-      <p>Fecha de conversión: {{ formatDate(ticket.convertedAt) }}</p>
-      <!-- <a [routerLink]="['/invoices', ticket.convertedToInvoiceId]" class="view-invoice-link">
-        Ver Boleta →
-      </a> -->
-    </div>
-  </div>
-
-  <!-- Grid de Información -->
-  <div class="info-grid">
-    <!-- Cliente -->
-    <div class="info-card">
-      <h3>Información del Cliente</h3>
-      <div class="info-content">
-        <div class="info-row">
-          <span class="label">Nombre:</span>
-          <span class="value">{{ ticket.customerData?.name || 'Consumidor Final' }}</span>
-        </div>
-        <div class="info-row" *ngIf="ticket.customerData?.rut">
-          <span class="label">RUT:</span>
-          <span class="value">{{ ticket.customerData?.rut }}</span>
-        </div>
-        <div class="info-row" *ngIf="ticket.customerData?.email">
-          <span class="label">Email:</span>
-          <span class="value">{{ ticket.customerData?.email }}</span>
-        </div>
-        <div class="info-row" *ngIf="ticket.customerData?.phone">
-          <span class="label">Teléfono:</span>
-          <span class="value">{{ ticket.customerData?.phone  }}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Información General -->
-    <div class="info-card">
-      <h3>Información General</h3>
-      <div class="info-content">
-        <div class="info-row">
-          <span class="label">Fecha de Emisión:</span>
-          <span class="value">{{ formatDate(ticket.issueDate) }}</span>
-        </div>
-        <div class="info-row">
-          <span class="label">Método de Pago:</span>
-          <span class="value">{{ formatPaymentMethod(ticket.paymentMethod) }}</span>
-        </div>
-        <div class="info-row" *ngIf="ticket.transactionReference">
-          <span class="label">Referencia:</span>
-          <span class="value">{{ ticket.transactionReference }}</span>
-        </div>
-        <div class="info-row" *ngIf="ticket.notes">
-          <span class="label">Notas:</span>
-          <span class="value">{{ ticket.notes }}</span>
-        </div>
+@if (loading() && !ticket()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
       </div>
     </div>
   </div>
+} @else if (error() && !ticket()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar el ticket</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="goBack()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (ticket()) {
+  @if (ticket(); as t) {
 
-  <!-- Items -->
-  <div class="items-card">
-    <h3>Detalle de Items</h3>
-    <div class="items-table-container">
-      <table class="items-table">
-        <thead>
-          <tr>
-            <th>Descripción</th>
-            <th class="text-center">Cantidad</th>
-            <th class="text-right">Precio Unit.</th>
-            <th class="text-right">Descuento</th>
-            <th class="text-right">IVA</th>
-            <th class="text-right">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let item of ticket.items">
-            <td>
-              <div class="item-description">{{ item.description }}</div>
-              <div class="item-sku" *ngIf="item.sku">SKU: {{ item.sku }}</div>
-            </td>
-            <td class="text-center">{{ item.quantity }}</td>
-            <td class="text-right">{{ formatCurrency(item.unitPrice) }}</td>
-            <td class="text-right">
-              <span *ngIf="item.discountAmount > 0">
-                -{{ formatCurrency(item.discountAmount) }}
-                <small *ngIf="item.discountPercentage > 0">({{ item.discountPercentage }}%)</small>
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="page-header-icon"><lucide-angular [img]="TicketIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title font-mono">{{ t.ticketNumber }}</h1>
+          <span class="badge with-dot" [ngClass]="statusBadge[t.status] || 'neutral'">{{ getStatusLabel(t.status) }}</span>
+          @if (t.convertedToInvoiceId) {
+            <span class="badge with-dot primary">Convertido en boleta</span>
+          }
+        </div>
+        <p class="page-subtitle pd-subtitle">
+          <span>{{ t.customerData?.name || 'Consumidor final' }}</span>
+          <span class="pd-dot">·</span>
+          <span>{{ formatDateTime(t.issuedAt || t.issueDate) }}</span>
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      @if (canCancel()) {
+        <app-button-lib [configuration]="{ text: 'Anular', icon: CancelIcon, variant: 'secondary' }" (buttonClick)="ask('cancel')"></app-button-lib>
+      }
+      @if (t.status === 'ISSUED') {
+        <app-button-lib [configuration]="{ text: 'Imprimir', icon: PrinterIcon, variant: 'secondary' }" (buttonClick)="printTicket()"></app-button-lib>
+      }
+      @if (canConvert()) {
+        <app-button-lib [configuration]="{ text: 'Convertir en boleta', icon: BoletaIcon, variant: 'primary' }" (buttonClick)="ask('convert')"></app-button-lib>
+      }
+      @if (t.convertedToInvoiceId) {
+        <app-button-lib [configuration]="{ text: 'Ver boleta', icon: BoletaIcon, variant: 'primary' }" (buttonClick)="openBoleta()"></app-button-lib>
+      }
+    </div>
+  </header>
+
+  @if (actionError()) {
+    <div class="alert alert-danger pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>{{ actionError() }}</span>
+    </div>
+  }
+  @if (t.status === 'CANCELLED') {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Ticket anulado el {{ formatDateTime(t.cancelledAt) }}.</span>
+    </div>
+  } @else {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="InfoIcon" size="16"></lucide-angular>
+      <span>{{ t.legalDisclaimer || 'Este documento no es válido como boleta tributaria.' }}</span>
+    </div>
+  }
+
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Total</span></div>
+      <span class="kpi-value">{{ formatCurrency(t.total) }}</span>
+      <span class="kpi-meta">{{ t.items.length }} {{ t.items.length === 1 ? 'producto' : 'productos' }} · {{ unitCount() }} {{ unitCount() === 1 ? 'unidad' : 'unidades' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Neto</span></div>
+      <span class="kpi-value">{{ formatCurrency(net()) }}</span>
+      <span class="kpi-meta">IVA {{ formatCurrency(t.taxTotal) }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Medio de pago</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ paymentMethodLabel(t.paymentMethod) }}</span>
+      <span class="kpi-meta">{{ t.transactionReference ? 'Ref. ' + t.transactionReference : 'Sin referencia' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Descuentos</span></div>
+      <span class="kpi-value">{{ formatCurrency(t.discountTotal) }}</span>
+      <span class="kpi-meta">{{ t.discountTotal > 0 ? 'Aplicados en la venta' : 'Sin descuentos' }}</span>
+    </article>
+  </section>
+
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
+
+      <!-- Ítems -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Productos</h2>
+            <p>Detalle de lo vendido.</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table pd-table doc-items">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th class="num">Cantidad</th>
+                <th class="num">Precio unit.</th>
+                <th class="num">Descuento</th>
+                <th class="num">IVA</th>
+                <th class="num">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of t.items; track item.id) {
+                <tr>
+                  <td>
+                    <span class="doc-item-name">{{ item.description }}</span>
+                    @if (item.sku) { <span class="doc-item-sub font-mono">{{ item.sku }}</span> }
+                  </td>
+                  <td class="num">{{ item.quantity }}</td>
+                  <td class="num">{{ formatCurrency(item.unitPrice) }}</td>
+                  <td class="num">{{ itemDiscount(item) }}</td>
+                  <td class="num">{{ item.taxRate }}%</td>
+                  <td class="num"><strong>{{ formatCurrency(item.lineTotal) }}</strong></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6"><div class="pd-empty">El ticket no tiene productos.</div></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if (t.notes) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Notas</h2></div>
+          <div class="surface-card-body">
+            <p class="doc-note">{{ t.notes }}</p>
+          </div>
+        </section>
+      }
+    </div>
+
+    <!-- ===================== COLUMNA LATERAL ===================== -->
+    <aside class="pd-aside">
+      <!-- Totales -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Totales</h3></div>
+        <div class="surface-card-body">
+          <ul class="doc-totals">
+            <li><span>Subtotal</span><strong>{{ formatCurrency(t.subtotal) }}</strong></li>
+            @if (t.discountTotal > 0) {
+              <li class="doc-discount"><span>Descuentos</span><strong>-{{ formatCurrency(t.discountTotal) }}</strong></li>
+            }
+            <li><span>IVA</span><strong>{{ formatCurrency(t.taxTotal) }}</strong></li>
+            <li class="doc-total"><span>Total</span><strong>{{ formatCurrency(t.total) }}</strong></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Cliente -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Cliente</h3></div>
+        <div class="surface-card-body">
+          <button type="button" class="pd-record-link" (click)="openCustomer()" [disabled]="!t.customerId">
+            <span class="pd-record-link-icon"><lucide-angular [img]="CustomerIcon" size="16"></lucide-angular></span>
+            <span class="min-w-0">
+              <span class="cell-title d-block text-truncate">{{ t.customerData?.name || 'Consumidor final' }}</span>
+              <span class="cell-sub">{{ t.customerData?.rut || 'Sin RUT' }}</span>
+            </span>
+            @if (t.customerId) { <lucide-angular [img]="ChevronIcon" size="16"></lucide-angular> }
+          </button>
+          @if (t.customerData?.email || t.customerData?.phone) {
+            <dl class="pd-detail-list mt-3">
+              @if (t.customerData?.email) { <div class="pd-span-2"><dt>Email</dt><dd>{{ t.customerData?.email }}</dd></div> }
+              @if (t.customerData?.phone) { <div><dt>Teléfono</dt><dd>{{ t.customerData?.phone }}</dd></div> }
+            </dl>
+          }
+        </div>
+      </section>
+
+      <!-- Seguimiento -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Seguimiento</h3></div>
+        <div class="surface-card-body">
+          <ol class="doc-timeline">
+            @for (step of timeline(); track step.title) {
+              <li>
+                <span class="doc-timeline-dot" [ngClass]="step.state"></span>
+                <div>
+                  <div class="doc-timeline-title">{{ step.title }}</div>
+                  <div class="doc-timeline-date">{{ step.date ? formatDateTime(step.date) : 'Pendiente' }}</div>
+                </div>
+              </li>
+            }
+          </ol>
+          @if (t.posSaleId) {
+            <button type="button" class="pd-record-link mt-3" (click)="openSale()">
+              <span class="pd-record-link-icon"><lucide-angular [img]="SaleIcon" size="16"></lucide-angular></span>
+              <span class="min-w-0">
+                <span class="cell-title d-block">Venta POS de origen</span>
+                <span class="cell-sub">Ver la venta del punto de venta</span>
               </span>
-              <span *ngIf="item.discountAmount === 0">-</span>
-            </td>
-            <td class="text-right">{{ formatCurrency(item.taxAmount) }}</td>
-            <td class="text-right total-cell">{{ formatCurrency(item.lineTotal) }}</td>
-          </tr>
-        </tbody>
-      </table>
+              <lucide-angular [img]="ChevronIcon" size="16"></lucide-angular>
+            </button>
+          }
+        </div>
+      </section>
+    </aside>
+  </div>
+  }
+}
+
+<!-- Confirmación de acciones -->
+@if (pendingAction(); as action) {
+  <div class="confirm-overlay" (click)="closeDialog()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      @if (action === 'cancel') {
+        <span class="confirm-icon warning"><lucide-angular [img]="CancelIcon" size="20"></lucide-angular></span>
+        <h3>¿Anular el ticket {{ ticket()?.ticketNumber }}?</h3>
+        <p>El ticket queda anulado y no se puede revertir.</p>
+        <div class="confirm-field">
+          <label class="form-label" for="ticket-reason">Motivo (opcional)</label>
+          <textarea id="ticket-reason" class="form-control" rows="3" maxlength="500" [(ngModel)]="reason" [disabled]="busy()"></textarea>
+        </div>
+      } @else {
+        <span class="confirm-icon primary"><lucide-angular [img]="BoletaIcon" size="20"></lucide-angular></span>
+        <h3>¿Convertir en boleta?</h3>
+        <p>Se genera una boleta con los mismos productos. Es irreversible: el ticket ya no se podrá anular (habría que anular la boleta).</p>
+      }
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary', disabled: busy() }" (buttonClick)="closeDialog()"></app-button-lib>
+        <app-button-lib
+          [configuration]="{ text: action === 'cancel' ? 'Anular ticket' : 'Convertir', variant: action === 'cancel' ? 'danger' : 'primary', loading: busy(), disabled: busy() }"
+          (buttonClick)="confirmAction()"
+        ></app-button-lib>
+      </div>
     </div>
   </div>
-
-  <!-- Totales -->
-  <div class="totals-card">
-    <h3>Totales</h3>
-    <div class="totals-content">
-      <div class="total-row">
-        <span class="label">Subtotal:</span>
-        <span class="value">{{ formatCurrency(ticket.subtotal) }}</span>
-      </div>
-      <div class="total-row" *ngIf="ticket.discountTotal > 0">
-        <span class="label">Descuentos:</span>
-        <span class="value discount">-{{ formatCurrency(ticket.discountTotal) }}</span>
-      </div>
-      <div class="total-row">
-        <span class="label">IVA (19%):</span>
-        <span class="value">{{ formatCurrency(ticket.taxTotal) }}</span>
-      </div>
-      <div class="total-row total">
-        <span class="label">TOTAL:</span>
-        <span class="value">{{ formatCurrency(ticket.total) }}</span>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Loading -->
-<div *ngIf="loading" class="loading-container">
-  <p>Cargando ticket...</p>
-</div>
-
-<!-- Error -->
-<div *ngIf="error && !loading" class="error-container">
-  <p>{{ error }}</p>
-  <button class="back-button" (click)="goBack()">Volver a la lista</button>
-</div>
+}

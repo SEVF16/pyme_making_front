@@ -18,18 +18,25 @@ export type PurchaseOrderType =
 
 // ==================== RESPONSE DTOs ====================
 
+/** Ítem tal como lo devuelve la API (GET /purchase-orders/:id) */
 export interface PurchaseOrderItemResponseDto {
   id: string;
   purchaseOrderId: string;
-  name: string;
-  description?: string;
+  productId?: string;
+  /** Nombre/descripción de la línea */
+  description: string;
+  sku?: string;
+  unit: string;
   quantity: number;
-  unitPrice: number;
-  taxPercentage: number;
-  totalPrice: number;
   receivedQuantity: number;
   pendingQuantity: number;
+  unitPrice: number;
+  discount: number;
+  lineTotal: number;
+  expectedDeliveryDate?: Date;
+  notes?: string;
   isFullyReceived: boolean;
+  isPartiallyReceived: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -50,8 +57,13 @@ export interface PurchaseOrderResponseDto {
   type: PurchaseOrderType;
   status: PurchaseOrderStatus;
   currency: string;
+  exchangeRate?: number;
+  orderDate?: Date;
   subtotal: number;
-  tax: number;
+  discountTotal: number;
+  /** IVA de la orden (la API no lo calcula por ítem) */
+  taxTotal: number;
+  shippingCost: number;
   total: number;
   expectedDeliveryDate?: Date;
   actualDeliveryDate?: Date;
@@ -87,8 +99,8 @@ export interface PurchaseOrderResponseDto {
   updatedAt: Date;
   createdBy: string;
 
-  // Campos calculados (helpers)
-  isDraft: boolean;
+  // Campos calculados (helpers). isDraft no lo envía la API: usar status === 'DRAFT'
+  isDraft?: boolean;
   isPendingApproval: boolean;
   isApproved: boolean;
   isSentToSupplier: boolean;
@@ -104,40 +116,45 @@ export interface PurchaseOrderResponseDto {
 
 // ==================== CREATE DTOs ====================
 
+/** Ítem que recibe la API al crear/editar una orden */
 export interface CreatePurchaseOrderItemDto {
-  name: string;
-  description?: string;
+  productId?: string;
+  /** Nombre/descripción de la línea (obligatorio) */
+  description: string;
+  sku?: string;
+  unit?: string;
   quantity: number;
   unitPrice: number;
-  taxPercentage?: number;
+  discount?: number;
+  expectedDeliveryDate?: string;
+  notes?: string;
 }
 
 export interface CreatePurchaseOrderDto {
+  companyId: string;
   supplierId: string;
-  type: PurchaseOrderType;
+  type?: PurchaseOrderType;
   currency?: string;
   expectedDeliveryDate?: Date | string;
   notes?: string;
+  /** IVA total de la orden */
+  taxTotal?: number;
   items: CreatePurchaseOrderItemDto[];
 }
 
 // ==================== UPDATE DTOs ====================
 
+/** El proveedor no se cambia al editar. Si se envían items, reemplazan a los actuales */
 export interface UpdatePurchaseOrderDto {
-  supplierId?: string;
   type?: PurchaseOrderType;
   currency?: string;
   expectedDeliveryDate?: Date | string;
   notes?: string;
+  taxTotal?: number;
+  items?: CreatePurchaseOrderItemDto[];
 }
 
-export interface UpdatePurchaseOrderItemDto {
-  name?: string;
-  description?: string;
-  quantity?: number;
-  unitPrice?: number;
-  taxPercentage?: number;
-}
+export type UpdatePurchaseOrderItemDto = Partial<CreatePurchaseOrderItemDto>;
 
 // ==================== ACTION DTOs ====================
 
@@ -273,7 +290,7 @@ export function calculateItemTotal(
   return subtotal + tax;
 }
 
-export function calculateOrderTotals(items: CreatePurchaseOrderItemDto[]): {
+export function calculateOrderTotals(items: { quantity: number; unitPrice: number; taxPercentage?: number }[]): {
   subtotal: number;
   tax: number;
   total: number;

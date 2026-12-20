@@ -70,6 +70,14 @@ export class ProjectsService extends BaseApiService {
   }
 
   /**
+   * Editar un proyecto pendiente
+   */
+  updateProject(id: string, project: UpdateProjectDto): Observable<ProjectResponseDto> {
+    this.ensureTenantId();
+    return this.putData<ProjectResponseDto>(`projects/${id}`, project);
+  }
+
+  /**
    * Obtener todos los proyectos
    */
   getProjects(): Observable<ProjectResponseDto[]> {

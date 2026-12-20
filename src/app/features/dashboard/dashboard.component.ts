@@ -52,10 +52,10 @@ export class DashboardComponent implements OnInit {
 
   readonly periods = PERIODS;
   readonly shortcuts = [
-    { label: 'Nueva factura', text: 'Emite un documento de venta', icon: FileText, link: '/invoices/new' },
+    { label: 'Nueva factura', text: 'Emite un documento de venta', icon: FileText, link: '/invoices', query: { new: '1' } },
     { label: 'Venta POS', text: 'Registra una venta en caja', icon: Store, link: '/pos/sales/new' },
     { label: 'Inventario', text: 'Ingresos, salidas y transferencias', icon: Boxes, link: '/inventory' },
-    { label: 'Orden de compra', text: 'Abastece tus bodegas', icon: Truck, link: '/purchase-orders/new' },
+    { label: 'Orden de compra', text: 'Abastece tus bodegas', icon: Truck, link: '/purchase-orders', query: { new: '1' } },
     { label: 'Clientes', text: 'Gestiona tu cartera', icon: Users, link: '/customers' },
     { label: 'Reportes', text: 'Analiza el desempeño', icon: BarChart3, link: '/reporting' },
   ];

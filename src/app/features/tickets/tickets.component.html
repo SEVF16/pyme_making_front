@@ -1,81 +1,81 @@
-<!-- tickets.component.html -->
-<div class="tickets-container">
-  <!-- Header -->
-  <div class="page-header">
-    <div class="header-left">
-      <lucide-angular [img]="ReceiptIcon" [size]="32" class="header-icon"></lucide-angular>
-      <h1>Tickets</h1>
-    </div>
-    <div class="header-right">
-      <app-button-lib
-        
-        label="Nuevo Ticket"
-        severity="primary"
-        (click)="refreshTickets()"
-      ></app-button-lib>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="TicketIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Tickets</h1>
+      <p class="page-subtitle">Comprobantes de las ventas del punto de venta: revísalos, imprímelos o conviértelos en boleta.</p>
     </div>
   </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nueva venta', icon: PlusIcon, variant: 'primary' }" (buttonClick)="newSale()"></app-button-lib>
+  </div>
+</header>
 
-  <!-- Filtros -->
-  <div class="filters-container">
-    <div class="filter-group">
-      <label for="status-filter">Estado:</label>
-      <select
-        id="status-filter"
-        [(ngModel)]="selectedStatus"
-        (change)="onStatusChange(selectedStatus)"
-        class="filter-select"
-      >
-        <option value="ALL">Todos</option>
-        <option value="DRAFT">Borrador</option>
-        <option value="ISSUED">Emitido</option>
-        <option value="CANCELLED">Cancelado</option>
-      </select>
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Vendido</span></div>
+    <span class="kpi-value">{{ formatCurrency(kpis().issuedTotal) }}</span>
+    <span class="kpi-meta">{{ kpis().issuedCount }} tickets emitidos</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Hoy</span></div>
+    <span class="kpi-value">{{ formatCurrency(kpis().todayTotal) }}</span>
+    <span class="kpi-meta">{{ kpis().todayCount }} {{ kpis().todayCount === 1 ? 'venta' : 'ventas' }} en el día</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Ticket promedio</span></div>
+    <span class="kpi-value">{{ formatCurrency(kpis().average) }}</span>
+    <span class="kpi-meta">Sobre los tickets emitidos</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Anulados</span></div>
+    <span class="kpi-value">{{ kpis().cancelled }}</span>
+    <span class="kpi-meta">{{ kpis().converted }} convertidos en boleta</span>
+  </article>
+</section>
+
+<div class="alert alert-info pd-alert">
+  <lucide-angular [img]="InfoIcon" size="16"></lucide-angular>
+  <span>Los tickets no son documentos tributarios. Para entregar un documento válido ante el SII, convierte el ticket en boleta desde su ficha.</span>
+</div>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of statusFilters; track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="setStatus(f.value)">{{ f.label }}</button>
+      }
     </div>
-
-    <div class="filter-group">
-      <label for="search-filter">Buscar:</label>
-      <input
-        id="search-filter"
-        type="text"
-        placeholder="Número o cliente..."
-        [(ngModel)]="searchTerm"
-        (input)="onSearch(searchTerm)"
-        class="filter-input"
-      />
-    </div>
-
-    <button
-      class="refresh-button"
-      (click)="refreshTickets()"
-      [disabled]="loading"
-    >
-      Actualizar
+    @if (hasMore()) {
+      <span class="cell-sub">Mostrando los últimos {{ limit }} tickets</span>
+    }
+  </div>
+  <div class="toolbar-group">
+    <button type="button" class="icon-btn" title="Actualizar" (click)="loadTickets()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
     </button>
   </div>
+</div>
 
-  <!-- Disclaimer -->
-  <div class="info-disclaimer">
-    ℹ️ Los tickets no son documentos tributarios válidos. Para generar boletas electrónicas, debe habilitar la integración con SII.
+@if (error()) {
+  <div class="alert alert-danger pd-alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
   </div>
+}
 
-  <!-- Loading -->
-  <div *ngIf="loading" class="loading-container">
-    <p>Cargando tickets...</p>
-  </div>
-
-  <!-- Error -->
-  <div *ngIf="error && !loading" class="error-container">
-    <p>{{ error }}</p>
-  </div>
-
-  <!-- Tabla -->
-  <div *ngIf="!loading && !error">
+<div class="surface-card">
+  @if (loading() && !tickets().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
+    </div>
+  } @else {
     <app-custom-data-table
+      [data]="filteredTickets()"
       [columns]="tableColumns()"
-      [data]="data"
       [config]="tableConfig()"
-      
-    ></app-custom-data-table>
-  </div>
+    />
+  }
 </div>

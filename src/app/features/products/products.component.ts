@@ -7,7 +7,7 @@ import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ProductsService } from '../../services/products/products.service';
 import { Product, ProductChangeEvent, ProductQueryParams } from '../../interfaces/product.interfaces';
-import { ApiPaginatedResponse, ApiResponse } from '../../interfaces/api-response.interfaces';
+import { ApiPaginatedResponse } from '../../interfaces/api-response.interfaces';
 import { TableColumn, TableConfig } from '../../shared/components/data-table/models/data-table.models';
 import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
 import { Building2, LucideAngularModule, Plus } from 'lucide-angular';
@@ -39,8 +39,6 @@ export class ProductsComponent implements OnInit {
   saving = false;
   deleting = false;
 
-  // Producto seleccionado para edición (null = modo creación)
-  selectedProduct: Product | null = null;
   private pendingDto: ProductChangeEvent['product'] | null = null;
 
   // Confirmación de eliminación
@@ -73,8 +71,8 @@ export class ProductsComponent implements OnInit {
           label: 'Ver',
           icon: 'eye',
           severity: 'info',
-          tooltip: 'Ver detalles',
-          command: (rowData) => this.openDetail(rowData)
+          tooltip: 'Ver ficha del producto',
+          command: (rowData) => this.viewProduct(rowData)
         },
         {
           label: 'Historial',
@@ -82,13 +80,6 @@ export class ProductsComponent implements OnInit {
           severity: 'primary',
           tooltip: 'Historial de stock (kardex)',
           command: (rowData) => this.viewHistory(rowData)
-        },
-        {
-          label: 'Editar',
-          icon: 'edit',
-          severity: 'primary',
-          tooltip: 'Editar producto',
-          command: (rowData) => this.editProduct(rowData)
         },
         {
           label: 'Eliminar',
@@ -118,15 +109,18 @@ export class ProductsComponent implements OnInit {
     private router: Router,
   ) {}
 
-  /** Página de detalle del producto (/products/:id) */
-  openDetail(rowData: any): void {
-    if (!rowData?.id) return;
-    this.router.navigate(['/products', rowData.id]);
-  }
-
   /** Abre el kardex del producto: stock por bodega + historial de movimientos */
   viewHistory(rowData: any): void {
     if (!rowData?.id) return;
+    if (rowData.hasVariants) {
+      this.messageService.add({
+        severity: 'info',
+        summary: 'Producto con variantes',
+        detail: 'El stock se lleva por variante: elige la talla/color en el kardex'
+      });
+      this.router.navigate(['/inventory/kardex']);
+      return;
+    }
     this.router.navigate(['/inventory/kardex'], { queryParams: { productId: rowData.id } });
   }
 
@@ -135,7 +129,6 @@ export class ProductsComponent implements OnInit {
   }
 
   openFormSidebar(): void {
-    this.selectedProduct = null;
     this.pendingDto = null;
     this.isDisabled = false;
     this.formSidebarConfig.visible = true;
@@ -143,7 +136,6 @@ export class ProductsComponent implements OnInit {
 
   closeFormSidebar(): void {
     this.formSidebarConfig.visible = false;
-    this.selectedProduct = null;
     this.pendingDto = null;
   }
 
@@ -158,6 +150,8 @@ export class ProductsComponent implements OnInit {
       offset: offset,
       sortField: 'name',
       sortDirection: 'ASC',
+      // Catálogo: productos simples y padres; las variantes se ven al editar el padre
+      excludeVariants: true,
     };
 
     this.productsService.getProductsSummary(queryParams).subscribe({
@@ -184,9 +178,13 @@ export class ProductsComponent implements OnInit {
   private setTable(products: Product[]): void {
     this.data = products.map(product => ({
       id: product.id,
-      name: product.name,
+      name: product.hasVariants
+        ? `${product.name} · ${product.variantCount ?? 0} variante${product.variantCount === 1 ? '' : 's'}`
+        : product.name,
       price: this.formatPrice(product.price),
-      stock: product.stock,
+      // El padre no lleva stock: se muestra la suma de sus variantes
+      stock: product.hasVariants ? (product.variantStock ?? 0) : product.stock,
+      hasVariants: !!product.hasVariants,
       // /products/summary devuelve `status` ('active' | 'inactive' | 'discontinued'), no `isActive`
       status: this.statusLabel(product),
       sku: product.sku,
@@ -209,30 +207,10 @@ export class ProductsComponent implements OnInit {
     this.pendingDto = productEvent.product;
   }
 
+  /** Ficha del producto */
   viewProduct(rowData: any): void {
     if (!rowData?.id) return;
-    this.loading = true;
-    this.productsService.getProductById(rowData.id).subscribe({
-      next: (response: ApiResponse<Product>) => {
-        this.loading = false;
-        this.selectedProduct = response.data;
-        this.pendingDto = null;
-        this.formSidebarConfig.visible = true;
-      },
-      error: (error) => {
-        this.loading = false;
-        console.error('Error loading product:', error);
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'No se pudo cargar el producto'
-        });
-      }
-    });
-  }
-
-  editProduct(rowData: any): void {
-    this.viewProduct(rowData);
+    this.router.navigate(['/products', rowData.id]);
   }
 
   confirmDeleteProduct(rowData: any): void {
@@ -278,20 +256,14 @@ export class ProductsComponent implements OnInit {
 
     this.saving = true;
 
-    const request$ = this.selectedProduct?.id
-      ? this.productsService.updateProduct(this.selectedProduct.id, {
-          ...this.pendingDto,
-          id: this.selectedProduct.id,
-        })
-      : this.productsService.createProduct(this.pendingDto);
-
-    request$.subscribe({
+    // El listado solo crea productos: la edición se hace desde la ficha (/products/:id)
+    this.productsService.createProduct(this.pendingDto).subscribe({
       next: () => {
         this.saving = false;
         this.messageService.add({
           severity: 'success',
           summary: 'Éxito',
-          detail: this.selectedProduct?.id ? 'Producto actualizado con éxito' : 'Producto creado con éxito'
+          detail: 'Producto creado con éxito'
         });
         this.closeFormSidebar();
         this.loadProducts(this.currentPage);
@@ -302,9 +274,15 @@ export class ProductsComponent implements OnInit {
         this.messageService.add({
           severity: 'error',
           summary: 'Error',
-          detail: error?.error?.message || 'Error al guardar el producto'
+          detail: this.errorMessage(error, 'Error al guardar el producto')
         });
       }
     });
+  }
+
+  private errorMessage(error: any, fallback: string): string {
+    const message = error?.error?.message;
+    if (Array.isArray(message)) return message.join('. ');
+    return message || fallback;
   }
 }

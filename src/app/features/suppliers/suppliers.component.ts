@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
+import { Router } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
 import { Building2, LucideAngularModule, Plus } from 'lucide-angular';
@@ -20,6 +21,7 @@ import {
   SUPPLIER_BUSINESS_TYPE_LABELS,
   SUPPLIER_STATUS_LABELS,
 } from '../../interfaces/suppliers/suppliers.interfaces';
+import { apiErrorMessage } from '../../shared/utils/http-error.util';
 
 @Component({
   selector: 'app-suppliers',
@@ -44,7 +46,6 @@ export class SuppliersComponent implements OnInit {
   saving = false;
   deleting = false;
 
-  selectedSupplier: ISupplier | null = null;
   private pendingDto: ICreateSupplierDto | null = null;
   supplierToDelete: ISupplier | null = null;
 
@@ -85,13 +86,6 @@ export class SuppliersComponent implements OnInit {
           command: (rowData) => this.viewSupplier(rowData)
         },
         {
-          label: 'Editar',
-          icon: 'edit',
-          severity: 'primary',
-          tooltip: 'Editar proveedor',
-          command: (rowData) => this.editSupplier(rowData)
-        },
-        {
           label: 'Eliminar',
           icon: 'delete',
           severity: 'danger',
@@ -118,6 +112,7 @@ export class SuppliersComponent implements OnInit {
   constructor(
     private suppliersService: SuppliersService,
     private messageService: MessageService,
+    private router: Router,
   ) {}
 
   ngOnInit(): void {
@@ -125,7 +120,6 @@ export class SuppliersComponent implements OnInit {
   }
 
   openFormSidebar(): void {
-    this.selectedSupplier = null;
     this.pendingDto = null;
     this.isDisabled = false;
     this.formSidebarConfig.visible = true;
@@ -133,7 +127,6 @@ export class SuppliersComponent implements OnInit {
 
   closeFormSidebar(): void {
     this.formSidebarConfig.visible = false;
-    this.selectedSupplier = null;
     this.pendingDto = null;
   }
 
@@ -183,30 +176,10 @@ export class SuppliersComponent implements OnInit {
     this.pendingDto = event.data;
   }
 
+  /** Ficha del proveedor (la edición se hace desde ahí) */
   viewSupplier(rowData: any): void {
     if (!rowData?.id) return;
-    this.loading = true;
-    this.suppliersService.getSupplierById(rowData.id).subscribe({
-      next: (response: ApiResponse<ISupplier>) => {
-        this.loading = false;
-        this.selectedSupplier = response.data;
-        this.pendingDto = null;
-        this.formSidebarConfig.visible = true;
-      },
-      error: (error) => {
-        this.loading = false;
-        console.error('Error loading supplier:', error);
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'No se pudo cargar el proveedor'
-        });
-      }
-    });
-  }
-
-  editSupplier(rowData: any): void {
-    this.viewSupplier(rowData);
+    this.router.navigate(['/suppliers', rowData.id]);
   }
 
   confirmDeleteSupplier(rowData: any): void {
@@ -240,7 +213,7 @@ export class SuppliersComponent implements OnInit {
         this.messageService.add({
           severity: 'error',
           summary: 'Error',
-          detail: error?.error?.message || 'No se pudo eliminar el proveedor'
+          detail: apiErrorMessage(error, 'No se pudo eliminar el proveedor')
         });
       }
     });
@@ -264,21 +237,14 @@ export class SuppliersComponent implements OnInit {
       this.messageService.add({
         severity: 'error',
         summary: 'Error',
-        detail: error?.error?.message || 'Error al guardar el proveedor'
+        detail: apiErrorMessage(error, 'Error al guardar el proveedor')
       });
     };
 
-    if (this.selectedSupplier?.id) {
-      const { rut, companyId, ...updateDto } = this.pendingDto;
-      this.suppliersService.updateSupplier(this.selectedSupplier.id, updateDto).subscribe({
-        next: () => onSuccess('Proveedor actualizado con éxito'),
-        error: onError,
-      });
-    } else {
-      this.suppliersService.createSupplier(this.pendingDto).subscribe({
-        next: () => onSuccess('Proveedor creado con éxito'),
-        error: onError,
-      });
-    }
+    // El listado solo crea: la edición se hace en la ficha (/suppliers/:id)
+    this.suppliersService.createSupplier(this.pendingDto).subscribe({
+      next: () => onSuccess('Proveedor creado con éxito'),
+      error: onError,
+    });
   }
 }

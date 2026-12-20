@@ -1,9 +1,8 @@
 // recipe-form.component.ts
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, Subject, concat, debounceTime, distinctUntilChanged, of, switchMap, toArray, catchError } from 'rxjs';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -80,8 +79,6 @@ export class RecipeFormComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly productionService = inject(ProductionService);
   private readonly productsService = inject(ProductsService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly messages = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -93,6 +90,12 @@ export class RecipeFormComponent implements OnInit {
   readonly AlertIcon = CircleAlert;
   readonly InfoIcon = Info;
   readonly EmptyIcon = PackageSearch;
+
+  /** Panel lateral: id de la receta a editar (null = nueva) */
+  @Input() recordId: string | null = null;
+  /** Se guardó: entrega el id de la receta */
+  @Output() saved = new EventEmitter<string>();
+  @Output() cancelled = new EventEmitter<void>();
 
   readonly recipeId = signal<string | null>(null);
   readonly isEdit = computed(() => !!this.recipeId());
@@ -184,17 +187,6 @@ export class RecipeFormComponent implements OnInit {
 
   readonly hasRowIssues = computed(() => this.rowIssues().some(Boolean));
 
-  constructor() {
-    // Mensaje enviado por la pantalla anterior (solo durante la navegación, no al recargar)
-    const state = this.router.getCurrentNavigation()?.extras?.state as { flash?: string; flashSeverity?: string } | undefined;
-    if (state?.flash) {
-      const severity = state.flashSeverity || 'success';
-      queueMicrotask(() =>
-        this.messages.add({ severity, summary: severity === 'warn' ? 'Atención' : 'Listo', detail: state.flash, life: 8000 })
-      );
-    }
-  }
-
   get items(): FormArray<FormGroup> {
     return this.form.get('items') as FormArray<FormGroup>;
   }
@@ -227,7 +219,7 @@ export class RecipeFormComponent implements OnInit {
 
     this.loadCatalog();
 
-    const id = this.route.snapshot.paramMap.get('id');
+    const id = this.recordId;
     if (id) {
       this.recipeId.set(id);
       this.loadRecipe(id);
@@ -434,11 +426,11 @@ export class RecipeFormComponent implements OnInit {
           this.runSequential(ops).subscribe({
             next: () => this.finish(recipe.id, 'Receta creada correctamente.'),
             error: err => {
-              // La receta quedó creada: se abre en modo edición para corregir el insumo con problema
+              // La receta quedó creada: el panel pasa a modo edición para corregir el insumo con problema
               this.saving.set(false);
-              this.router.navigate(['/production/recipes', recipe.id, 'edit'], {
-                state: { flash: `La receta se creó, pero un insumo no se pudo agregar: ${apiErrorMessage(err, 'error desconocido')}`, flashSeverity: 'warn' }
-              });
+              this.recipeId.set(recipe.id);
+              this.loadRecipe(recipe.id);
+              this.saveError.set(`La receta se creó, pero un insumo no se pudo agregar: ${apiErrorMessage(err, 'error desconocido')}`);
             }
           });
         },
@@ -513,14 +505,13 @@ export class RecipeFormComponent implements OnInit {
     return ops.length ? concat(...ops).pipe(toArray()) : of([]);
   }
 
-  private finish(id: string, message: string): void {
+  private finish(id: string, _message: string): void {
     this.saving.set(false);
-    this.router.navigate(['/production/recipes', id], { state: { flash: message } });
+    this.saved.emit(id);
   }
 
   cancel(): void {
-    const id = this.recipeId();
-    this.router.navigate(id ? ['/production/recipes', id] : ['/production/recipes']);
+    this.cancelled.emit();
   }
 
   // ===== Formato =====

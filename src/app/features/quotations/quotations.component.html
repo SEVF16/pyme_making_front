@@ -1,38 +1,95 @@
-<div class="quotations-container">
-  <div class="header">
-    <div class="header-content">
-      <h1 class="title">Cotizaciones</h1>
-      <p class="subtitle">Gestiona las cotizaciones para clientes</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="QuotationIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Cotizaciones</h1>
+      <p class="page-subtitle">Propuestas a clientes: envíalas, registra su respuesta y conviértelas en factura.</p>
     </div>
-    <app-button-lib
-      [configuration]="newQuotationButtonConfig"
-      (buttonClick)="createNewQuotation()"
-    />
   </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nueva cotización', icon: PlusIcon, variant: 'primary' }" (buttonClick)="createNewQuotation()"></app-button-lib>
+  </div>
+</header>
 
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando cotizaciones...</p>
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Cotizado</span></div>
+    <span class="kpi-value">{{ formatCurrency(kpis()?.totalValue ?? 0) }}</span>
+    <span class="kpi-meta">{{ kpis()?.total ?? 0 }} cotizaciones · promedio {{ formatCurrency(kpis()?.averageValue ?? 0) }}</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">En curso</span></div>
+    <span class="kpi-value">{{ (kpis()?.draft ?? 0) + (kpis()?.sent ?? 0) }}</span>
+    <span class="kpi-meta">{{ kpis()?.draft ?? 0 }} borradores · {{ kpis()?.sent ?? 0 }} enviadas</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Ganadas</span></div>
+    <span class="kpi-value">{{ (kpis()?.accepted ?? 0) + (kpis()?.converted ?? 0) }}</span>
+    <span class="kpi-meta">{{ kpis()?.converted ?? 0 }} ya convertidas en factura</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Tasa de aceptación</span></div>
+    <span class="kpi-value">{{ acceptanceRate() === null ? '—' : acceptanceRate() + '%' }}</span>
+    <span class="kpi-meta">Sobre las cotizaciones respondidas ({{ kpis()?.rejected ?? 0 }} rechazadas)</span>
+  </article>
+</section>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of statusFilters; track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="setStatus(f.value)">{{ f.label }}</button>
+      }
     </div>
-  }
+  </div>
+  <div class="toolbar-group">
+    <button type="button" class="icon-btn" title="Actualizar" (click)="refresh()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
+</div>
 
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <button (click)="loadQuotations()">Reintentar</button>
+@if (error()) {
+  <div class="alert alert-danger pd-alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
+  </div>
+}
+
+<div class="surface-card">
+  @if (loading() && !quotations().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
     </div>
-  }
-
-  @if (!loading() && !error()) {
-    <div class="table-container">
-      <app-custom-data-table
-        [columns]="tableColumns()"
-        [data]="quotations()"
-
-        (onPageChange)="onPageChange($event)"
-        dataKey="id"
-      />
-    </div>
+  } @else {
+    <app-custom-data-table
+      [data]="quotations()"
+      [columns]="tableColumns()"
+      [config]="tableConfig()"
+    />
   }
 </div>
+
+<!-- Confirmación de eliminación -->
+@if (toDelete(); as q) {
+  <div class="confirm-overlay" (click)="toDelete.set(null)">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon danger"><lucide-angular [img]="TrashIcon" size="20"></lucide-angular></span>
+      <h3>¿Eliminar la cotización {{ q.quotationNumber }}?</h3>
+      <p>Es un borrador: se elimina junto con sus ítems. Esta acción no se puede deshacer.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: deleting() }" (buttonClick)="toDelete.set(null)"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Eliminar', variant: 'danger', loading: deleting(), disabled: deleting() }" (buttonClick)="confirmDelete()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de creación (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Nueva cotización" (onHide)="closeForm()">
+  <ng-template #content>
+    <app-quotation-form [presetCustomerId]="presetCustomerId" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-quotation-form>
+  </ng-template>
+</app-sidebar-view>

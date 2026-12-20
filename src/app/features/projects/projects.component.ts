@@ -1,7 +1,7 @@
 // projects.component.ts
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ProjectsService } from '../../services/projects/projects.service';
 import {
   ProjectResponseDto,
@@ -16,11 +16,17 @@ import { ButtonConfig } from '../../shared/components/buttonlib/interfaces/butto
 import { Plus, Eye, Edit, PlayCircle, CheckCircle, XCircle, Briefcase, LucideAngularModule } from 'lucide-angular';
 import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
 import { TableColumn } from '../../shared/components/data-table/models/data-table.models';
+import { toLocalDate } from '../../shared/utils/date.util';
+import { SidebarViewComponent } from '../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { ProjectFormComponent } from './project-form/project-form.component';
 
 @Component({
   selector: 'app-projects',
   standalone: true,
   imports: [
+    SidebarViewComponent,
+    ProjectFormComponent,
     CommonModule,
     CustomDataTableComponent,
     ButtonLibComponent,
@@ -133,12 +139,6 @@ export class ProjectsComponent implements OnInit {
           disabled: (rowData: ProjectResponseDto) => !canPerformAction(rowData.status, 'complete')
         },
         {
-          label: 'Editar',
-          icon: 'edit',
-          command: (rowData: ProjectResponseDto) => this.editProject(rowData),
-          disabled: (rowData: ProjectResponseDto) => !canPerformAction(rowData.status, 'edit')
-        },
-        {
           label: 'Cancelar',
           icon: 'x-circle',
           command: (rowData: ProjectResponseDto) => this.cancelProject(rowData),
@@ -165,10 +165,17 @@ export class ProjectsComponent implements OnInit {
 
   constructor(
     private projectsService: ProjectsService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
+    // Accesos directos: ?new=1 abre el formulario de creación
+    if (this.route.snapshot.queryParamMap.get('new') === '1') {
+      setTimeout(() => this.createNewProject());
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
+
     this.loadProjects();
   }
 
@@ -199,10 +206,6 @@ export class ProjectsComponent implements OnInit {
 
   viewProject(project: ProjectResponseDto): void {
     this.router.navigate(['/projects', project.id]);
-  }
-
-  editProject(project: ProjectResponseDto): void {
-    this.router.navigate(['/projects', project.id, 'edit']);
   }
 
   startProject(project: ProjectResponseDto): void {
@@ -249,15 +252,28 @@ export class ProjectsComponent implements OnInit {
     });
   }
 
+  /** Panel lateral de creación */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
   createNewProject(): void {
-    this.router.navigate(['/projects/new']);
+    this.formSidebar.visible = true;
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+  }
+
+  /** Registro creado: se abre su ficha */
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.router.navigate(['/projects', id]);
   }
 
   // ===== UTILIDADES =====
 
   formatDate(date: Date | string | null): string {
     if (!date) return '-';
-    const d = new Date(date);
+    const d = toLocalDate(date);
     return d.toLocaleDateString('es-CL', {
       year: 'numeric',
       month: 'short',

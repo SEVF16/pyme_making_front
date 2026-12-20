@@ -1,46 +1,100 @@
-<div class="payments-container">
-  <!-- Header -->
-  <div class="page-header">
-    <div class="header-left">
-      <lucide-icon [img]="CreditCardIcon" [size]="32" class="page-icon"></lucide-icon>
-      <div>
-        <h1 class="page-title">Pagos</h1>
-        <p class="page-subtitle">Gestión de pagos recibidos y realizados</p>
-      </div>
-    </div>
-    <div class="header-right">
-      <app-button-lib
-        [configuration]="createButtonConfig"
-        (buttonClick)="createPayment()"
-      />
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="PaymentIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Pagos</h1>
+      <p class="page-subtitle">Cobros de facturas y pagos a proveedores: regístralos y confírmalos cuando lleguen.</p>
     </div>
   </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nuevo pago', icon: PlusIcon, variant: 'primary' }" (buttonClick)="createPayment()"></app-button-lib>
+  </div>
+</header>
 
-  <!-- Error Message -->
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <button (click)="error.set(null)" class="close-btn">&times;</button>
-    </div>
-  }
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Recibido</span></div>
+    <span class="kpi-value">{{ formatCurrency(stats()?.totalAmountInbound ?? 0) }}</span>
+    <span class="kpi-meta">{{ stats()?.totalInbound ?? 0 }} cobros registrados</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Pagado</span></div>
+    <span class="kpi-value">{{ formatCurrency(stats()?.totalAmountOutbound ?? 0) }}</span>
+    <span class="kpi-meta">{{ stats()?.totalOutbound ?? 0 }} pagos a proveedores</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Por confirmar</span></div>
+    <span class="kpi-value" [class.pd-out]="(stats()?.totalPending ?? 0) > 0">{{ stats()?.totalPending ?? 0 }}</span>
+    <span class="kpi-meta">Pagos pendientes de procesar</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Completados</span></div>
+    <span class="kpi-value">{{ stats()?.totalCompleted ?? 0 }}</span>
+    <span class="kpi-meta">{{ stats()?.totalFailed ?? 0 }} fallidos · {{ stats()?.totalRefunded ?? 0 }} reembolsados</span>
+  </article>
+</section>
 
-  <!-- Loading Spinner -->
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando pagos...</p>
+<div class="toolbar">
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por tipo">
+      @for (f of typeFilters; track f.value) {
+        <button type="button" [class.active]="type() === f.value" (click)="setType(f.value)">{{ f.label }}</button>
+      }
     </div>
-  }
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of statusFilters; track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="setStatus(f.value)">{{ f.label }}</button>
+      }
+    </div>
+  </div>
+  <div class="toolbar-group">
+    <button type="button" class="icon-btn" title="Actualizar" (click)="refresh()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
+</div>
 
-  <!-- Data Table -->
-  @if (!loading()) {
-    <div class="table-container">
-      <app-custom-data-table
-        [data]="payments()"
-        [columns]="tableColumns()"
-        [config]="tableConfig()"
-        (pageChange)="onPageChange($event)"
-      />
+@if (error()) {
+  <div class="alert alert-danger pd-alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
+  </div>
+}
+
+<div class="surface-card">
+  @if (loading() && !payments().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
     </div>
+  } @else {
+    <app-custom-data-table
+      [data]="payments()"
+      [columns]="tableColumns()"
+      [config]="tableConfig()"
+    />
   }
 </div>
+
+<!-- Confirmación de eliminación -->
+@if (toDelete(); as p) {
+  <div class="confirm-overlay" (click)="toDelete.set(null)">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon danger"><lucide-angular [img]="TrashIcon" size="20"></lucide-angular></span>
+      <h3>¿Eliminar el pago {{ p.paymentNumber }}?</h3>
+      <p>Se elimina el registro de {{ formatCurrency(p.amount, p.currency) }}. Esta acción no se puede deshacer.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: deleting() }" (buttonClick)="toDelete.set(null)"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Eliminar', variant: 'danger', loading: deleting(), disabled: deleting() }" (buttonClick)="confirmDelete()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de creación (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Nuevo pago" (onHide)="closeForm()">
+  <ng-template #content>
+    <app-payment-form [presetInvoiceId]="presetInvoiceId" [presetAmount]="presetAmount" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-payment-form>
+  </ng-template>
+</app-sidebar-view>

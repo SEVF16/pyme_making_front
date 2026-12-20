@@ -1,5 +1,5 @@
 // invoice-detail.component.ts
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { InvoicesService } from '../../../services/invoices/invoices.service';
@@ -11,7 +11,15 @@ import {
 } from '../../../interfaces/invoice.interfaces';
 import { ButtonLibComponent } from '../../../shared/components/buttonlib/button-lib.component';
 import { ButtonConfig } from '../../../shared/components/buttonlib/interfaces/button.interface';
-import { Edit, Trash2, Download, ArrowLeft, LucideAngularModule } from 'lucide-angular';
+import { Edit, Trash2, Download, ArrowLeft, ChevronRight, CreditCard, FileText, TriangleAlert, User, LucideAngularModule } from 'lucide-angular';
+import { SidebarViewComponent } from '../../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { InvoiceFormComponent } from '../invoice-form/invoice-form.component';
+import { toLocalDate } from '../../../shared/utils/date.util';
+import { apiErrorMessage } from '../../../shared/utils/http-error.util';
+import { INVOICE_STATUS_BADGE, PAYMENT_STATUS_BADGE } from '../../../shared/utils/status-badges';
+import { PaymentsService } from '../../../services/payments/payments.service';
+import { PaymentResponseDto, PAYMENT_STATUS_LABELS, PAYMENT_METHOD_LABELS as PAYMENT_DOC_METHOD_LABELS } from '../../../interfaces/payment.interfaces';
 
 @Component({
   selector: 'app-invoice-detail',
@@ -19,7 +27,9 @@ import { Edit, Trash2, Download, ArrowLeft, LucideAngularModule } from 'lucide-a
   imports: [
     CommonModule,
     ButtonLibComponent,
-    LucideAngularModule
+    LucideAngularModule,
+    SidebarViewComponent,
+    InvoiceFormComponent
   ],
   templateUrl: './invoice-detail.component.html',
   styleUrl: './invoice-detail.component.scss'
@@ -29,46 +39,41 @@ export class InvoiceDetailComponent implements OnInit {
   readonly Trash2Icon = Trash2;
   readonly DownloadIcon = Download;
   readonly ArrowLeftIcon = ArrowLeft;
+  readonly ChevronIcon = ChevronRight;
+  readonly PaymentIcon = CreditCard;
+  readonly InvoiceIcon = FileText;
+  readonly AlertIcon = TriangleAlert;
+  readonly CustomerIcon = User;
+
+  readonly statusBadge = INVOICE_STATUS_BADGE;
+  readonly paymentStatusBadge = PAYMENT_STATUS_BADGE;
+  readonly paymentStatusLabels = PAYMENT_STATUS_LABELS as Record<string, string>;
+  readonly paymentMethodLabels = PAYMENT_DOC_METHOD_LABELS as Record<string, string>;
+
+  /** Pagos registrados para esta factura */
+  readonly payments = signal<PaymentResponseDto[]>([]);
+  readonly paidAmount = computed(() =>
+    this.payments().filter(p => p.status === 'COMPLETED').reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+  );
+  readonly balance = computed(() => Math.max(0, (Number(this.invoice()?.total) || 0) - this.paidAmount()));
+
+  /** Confirmación de eliminación y errores de acciones (sin alert/confirm del navegador) */
+  readonly confirmingDelete = signal(false);
+  readonly busy = signal(false);
+  readonly actionError = signal<string | null>(null);
 
   invoice = signal<InvoiceResponseDto | null>(null);
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
 
   // Botones
-  backButtonConfig: ButtonConfig = {
-    variant: 'outline',
-    size: 'md',
-    icon: this.ArrowLeftIcon,
-    text: 'Volver',
-    iconPosition: 'left'
-  };
-
-  editButtonConfig: ButtonConfig = {
-    variant: 'primary',
-    size: 'md',
-    icon: this.EditIcon,
-    text: 'Editar',
-    iconPosition: 'left'
-  };
-
-  deleteButtonConfig: ButtonConfig = {
-    variant: 'outline',
-    size: 'md',
-    icon: this.Trash2Icon,
-    text: 'Eliminar',
-    iconPosition: 'left'
-  };
-
-  downloadButtonConfig: ButtonConfig = {
-    variant: 'outline',
-    size: 'md',
-    icon: this.DownloadIcon,
-    text: 'Descargar PDF',
-    iconPosition: 'left'
-  };
+  readonly editButtonConfig: ButtonConfig = { variant: 'primary', icon: this.EditIcon, text: 'Editar' };
+  readonly deleteButtonConfig: ButtonConfig = { variant: 'secondary', icon: this.Trash2Icon, text: 'Eliminar' };
+  readonly downloadButtonConfig: ButtonConfig = { variant: 'secondary', icon: this.DownloadIcon, text: 'Descargar PDF' };
 
   constructor(
     private invoicesService: InvoicesService,
+    private paymentsService: PaymentsService,
     private router: Router,
     private route: ActivatedRoute
   ) {}
@@ -88,6 +93,7 @@ export class InvoiceDetailComponent implements OnInit {
       next: (response) => {
         this.invoice.set(response.data);
         this.loading.set(false);
+        this.loadPayments(id);
       },
       error: (error) => {
         this.error.set('Error al cargar la factura');
@@ -101,27 +107,48 @@ export class InvoiceDetailComponent implements OnInit {
     this.router.navigate(['/invoices']);
   }
 
+  /** Panel lateral de edición */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
   editInvoice(): void {
-    const inv = this.invoice();
-    if (inv) {
-      this.router.navigate(['/invoices', inv.id, 'edit']);
+    if (this.invoice()) {
+      this.formSidebar.visible = true;
     }
   }
 
+  closeForm(): void {
+    this.formSidebar.visible = false;
+  }
+
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.loadInvoice(id);
+  }
+
+  private loadPayments(invoiceId: string): void {
+    this.paymentsService.getPaymentsByInvoice(invoiceId).subscribe({
+      next: response => this.payments.set(response.data || []),
+      error: () => this.payments.set([]),
+    });
+  }
+
   deleteInvoice(): void {
+    if (this.invoice()) this.confirmingDelete.set(true);
+  }
+
+  confirmDelete(): void {
     const inv = this.invoice();
-    if (!inv) return;
-
-    if (!confirm(`¿Está seguro de eliminar la factura ${inv.invoiceNumber}?`)) {
-      return;
-    }
-
+    if (!inv || this.busy()) return;
+    this.busy.set(true);
     this.invoicesService.deleteInvoice(inv.id).subscribe({
       next: () => {
+        this.busy.set(false);
         this.router.navigate(['/invoices']);
       },
       error: (error) => {
-        alert(error.message || 'Error al eliminar factura');
+        this.busy.set(false);
+        this.confirmingDelete.set(false);
+        this.actionError.set(apiErrorMessage(error, 'Error al eliminar la factura'));
       }
     });
   }
@@ -139,10 +166,29 @@ export class InvoiceDetailComponent implements OnInit {
         a.click();
         window.URL.revokeObjectURL(url);
       },
-      error: (error) => {
-        alert('Error al descargar PDF');
-      }
+      error: (error) => this.actionError.set(apiErrorMessage(error, 'No se pudo descargar el PDF')),
     });
+  }
+
+  /** Abre el formulario de pago con esta factura ya elegida */
+  registerPayment(): void {
+    const inv = this.invoice();
+    if (inv) this.router.navigate(['/payments'], { queryParams: { new: '1', invoiceId: inv.id, amount: this.balance() } });
+  }
+
+  openCustomer(): void {
+    const id = this.invoice()?.customerId;
+    if (id) this.router.navigate(['/customers', id]);
+  }
+
+  openPayment(payment: PaymentResponseDto): void {
+    this.router.navigate(['/payments', payment.id]);
+  }
+
+  /** Se puede cobrar una factura emitida que no esté pagada ni anulada */
+  canRegisterPayment(): boolean {
+    const status = this.invoice()?.status;
+    return !!status && ['sent', 'overdue'].includes(status) && this.balance() > 0;
   }
 
   // ===== UTILIDADES =====
@@ -160,21 +206,9 @@ export class InvoiceDetailComponent implements OnInit {
     return PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS] || method;
   }
 
-  getStatusColor(status: string): string {
-    const colors: Record<string, string> = {
-      'draft': '#6b7280',
-      'sent': '#3b82f6',
-      'paid': '#10b981',
-      'overdue': '#ef4444',
-      'cancelled': '#f97316',
-      'refunded': '#8b5cf6'
-    };
-    return colors[status] || '#6b7280';
-  }
-
   formatDate(date: Date | string): string {
     if (!date) return '-';
-    const d = new Date(date);
+    const d = toLocalDate(date);
     return d.toLocaleDateString('es-CL', {
       year: 'numeric',
       month: 'long',
@@ -182,12 +216,12 @@ export class InvoiceDetailComponent implements OnInit {
     });
   }
 
-  formatCurrency(amount: number): string {
+  formatCurrency(amount: number | string | null | undefined): string {
     return new Intl.NumberFormat('es-CL', {
       style: 'currency',
       currency: 'CLP',
       minimumFractionDigits: 0
-    }).format(amount);
+    }).format(Number(amount) || 0);
   }
 
   canEdit(): boolean {

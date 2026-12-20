@@ -1,299 +1,312 @@
-<div class="quotation-detail-container">
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando cotización...</p>
+<button type="button" class="back-link" (click)="goBack()">
+  <lucide-angular [img]="ArrowLeftIcon" size="15"></lucide-angular> Volver a cotizaciones
+</button>
+
+@if (loading() && !quotation()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
+      </div>
+    </div>
+  </div>
+} @else if (error() && !quotation()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar la cotización</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="goBack()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (quotation()) {
+  @if (quotation(); as q) {
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="page-header-icon"><lucide-angular [img]="QuotationIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title font-mono">{{ q.quotationNumber }}</h1>
+          <span class="badge with-dot" [ngClass]="statusBadge[q.status] || 'neutral'">{{ getStatusLabel(q.status) }}</span>
+        </div>
+        <p class="page-subtitle pd-subtitle">
+          <span>{{ q.customerData?.name || 'Sin cliente' }}</span>
+          <span class="pd-dot">·</span>
+          <span>Emitida el {{ formatDate(q.issueDate) }}</span>
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      @if (canPerformAction('delete')) {
+        <app-button-lib [configuration]="{ text: 'Eliminar', icon: TrashIcon, variant: 'secondary' }" (buttonClick)="ask('delete')"></app-button-lib>
+      }
+      @if (canPerformAction('cancel')) {
+        <app-button-lib [configuration]="{ text: 'Cancelar', icon: CancelIcon, variant: 'secondary' }" (buttonClick)="ask('cancel')"></app-button-lib>
+      }
+      @if (canPerformAction('reject')) {
+        <app-button-lib [configuration]="{ text: 'Rechazada', icon: RejectIcon, variant: 'secondary' }" (buttonClick)="ask('reject')"></app-button-lib>
+      }
+      @if (canPerformAction('send')) {
+        <app-button-lib [configuration]="{ text: 'Enviar al cliente', icon: SendIcon, variant: 'secondary' }" (buttonClick)="ask('send')"></app-button-lib>
+      }
+      @if (canPerformAction('edit')) {
+        <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'primary' }" (buttonClick)="editQuotation()"></app-button-lib>
+      }
+      @if (canPerformAction('accept')) {
+        <app-button-lib [configuration]="{ text: 'Aceptada', icon: AcceptIcon, variant: 'primary' }" (buttonClick)="ask('accept')"></app-button-lib>
+      }
+      @if (canPerformAction('convert')) {
+        <app-button-lib [configuration]="{ text: 'Convertir en factura', icon: InvoiceIcon, variant: 'primary' }" (buttonClick)="ask('convert')"></app-button-lib>
+      }
+      @if (q.convertedToInvoiceId) {
+        <app-button-lib [configuration]="{ text: 'Ver factura', icon: InvoiceIcon, variant: 'primary' }" (buttonClick)="openInvoice()"></app-button-lib>
+      }
+    </div>
+  </header>
+
+  @if (actionError()) {
+    <div class="alert alert-danger pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>{{ actionError() }}</span>
+    </div>
+  }
+  @if (notice()) {
+    <div class="alert alert-success pd-alert">
+      <lucide-angular [img]="AcceptIcon" size="16"></lucide-angular>
+      <span>{{ notice() }}</span>
+    </div>
+  }
+  @if (isOpen() && q.isExpired) {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>La vigencia terminó el {{ formatDate(q.validUntil) }}. Actualiza la fecha o cancela la cotización.</span>
+    </div>
+  } @else if (q.status === 'SENT') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="SendIcon" size="16"></lucide-angular>
+      <span>Enviada al cliente: registra su respuesta con «Aceptada» o «Rechazada».</span>
+    </div>
+  } @else if (q.status === 'ACCEPTED') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="AcceptIcon" size="16"></lucide-angular>
+      <span>El cliente aceptó: ya puedes convertirla en factura.</span>
     </div>
   }
 
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <app-button-lib
-        [configuration]="backButtonConfig"
-        (buttonClick)="goBack()"
-      />
-    </div>
-  }
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Total</span></div>
+      <span class="kpi-value">{{ formatCurrency(q.total) }}</span>
+      <span class="kpi-meta">{{ q.items.length }} {{ q.items.length === 1 ? 'ítem' : 'ítems' }} · {{ q.currency }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Neto</span></div>
+      <span class="kpi-value">{{ formatCurrency(net()) }}</span>
+      <span class="kpi-meta">IVA {{ formatCurrency(q.taxTotal) }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Descuentos</span></div>
+      <span class="kpi-value">{{ formatCurrency(q.discountTotal) }}</span>
+      <span class="kpi-meta">{{ q.discountTotal > 0 ? 'Aplicados a los ítems' : 'Sin descuentos' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Vigencia</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ formatDate(q.validUntil) }}</span>
+      <span class="kpi-meta" [class.pd-out]="isOpen() && (q.isExpired || q.daysUntilExpiry <= 3)">{{ isOpen() ? getExpiryText() : getStatusLabel(q.status) }}</span>
+    </article>
+  </section>
 
-  @if (quotation() && !loading()) {
-    <div class="quotation-content">
-      <div class="quotation-header">
-        <div class="header-left">
-          <app-button-lib
-            [configuration]="backButtonConfig"
-            (buttonClick)="goBack()"
-          />
-          <div class="header-info">
-            <h1 class="quotation-number">{{ quotation()!.quotationNumber }}</h1>
-            <span
-              class="status-badge"
-              [style.background-color]="getStatusColor(quotation()!.status)"
-            >
-              {{ getStatusLabel(quotation()!.status) }}
-            </span>
-            <span class="expiry-badge" [style.color]="getExpiryColor()">
-              {{ getExpiryText() }}
-            </span>
-          </div>
-        </div>
-        <div class="header-actions">
-          @if (canPerformAction('send')) {
-            <app-button-lib
-              [configuration]="sendButtonConfig"
-              (buttonClick)="sendQuotation()"
-            />
-          }
-          @if (canPerformAction('accept')) {
-            <app-button-lib
-              [configuration]="acceptButtonConfig"
-              (buttonClick)="acceptQuotation()"
-            />
-          }
-          @if (canPerformAction('reject')) {
-            <app-button-lib
-              [configuration]="rejectButtonConfig"
-              (buttonClick)="rejectQuotation()"
-            />
-          }
-          @if (canPerformAction('convert')) {
-            <app-button-lib
-              [configuration]="convertButtonConfig"
-              (buttonClick)="convertToInvoice()"
-            />
-          }
-          @if (canPerformAction('edit')) {
-            <app-button-lib
-              [configuration]="editButtonConfig"
-              (buttonClick)="editQuotation()"
-            />
-          }
-          @if (canPerformAction('cancel')) {
-            <app-button-lib
-              [configuration]="cancelButtonConfig"
-              (buttonClick)="cancelQuotation()"
-            />
-          }
-          @if (canPerformAction('delete')) {
-            <app-button-lib
-              [configuration]="deleteButtonConfig"
-              (buttonClick)="deleteQuotation()"
-            />
-          }
-        </div>
-      </div>
-
-      <!-- Información General -->
-      <div class="info-section">
-        <h2 class="section-title">Información General</h2>
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="info-label">Fecha de Emisión:</span>
-            <span class="info-value">{{ formatDate(quotation()!.issueDate) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Válida Hasta:</span>
-            <span class="info-value">{{ formatDate(quotation()!.validUntil) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Moneda:</span>
-            <span class="info-value">{{ quotation()!.currency }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Tasa de Cambio:</span>
-            <span class="info-value">{{ quotation()!.exchangeRate }}</span>
-          </div>
-          @if (quotation()!.paymentMethod) {
-            <div class="info-item">
-              <span class="info-label">Método de Pago:</span>
-              <span class="info-value">{{ getPaymentMethodLabel(quotation()!.paymentMethod) }}</span>
-            </div>
-          }
-          @if (quotation()!.paymentTermsDays) {
-            <div class="info-item">
-              <span class="info-label">Términos de Pago:</span>
-              <span class="info-value">{{ quotation()!.paymentTermsDays }} días</span>
-            </div>
-          }
-        </div>
-      </div>
-
-      <!-- Datos del Cliente -->
-      @if (quotation()!.customerData) {
-        <div class="info-section">
-          <h2 class="section-title">Datos del Cliente</h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Nombre:</span>
-              <span class="info-value">{{ quotation()!.customerData!.name }}</span>
-            </div>
-            @if (quotation()!.customerData!.rut) {
-              <div class="info-item">
-                <span class="info-label">RUT:</span>
-                <span class="info-value">{{ quotation()!.customerData!.rut }}</span>
-              </div>
-            }
-            @if (quotation()!.customerData!.email) {
-              <div class="info-item">
-                <span class="info-label">Email:</span>
-                <span class="info-value">{{ quotation()!.customerData!.email }}</span>
-              </div>
-            }
-            @if (quotation()!.customerData!.phone) {
-              <div class="info-item">
-                <span class="info-label">Teléfono:</span>
-                <span class="info-value">{{ quotation()!.customerData!.phone }}</span>
-              </div>
-            }
-            @if (quotation()!.customerData!.address) {
-              <div class="info-item span-2">
-                <span class="info-label">Dirección:</span>
-                <span class="info-value">{{ quotation()!.customerData!.address }}</span>
-              </div>
-            }
-          </div>
-        </div>
-      }
-
-      <!-- Fechas de Workflow -->
-      @if (quotation()!.sentAt || quotation()!.acceptedAt || quotation()!.rejectedAt || quotation()!.convertedAt) {
-        <div class="info-section">
-          <h2 class="section-title">Historial de Estados</h2>
-          <div class="info-grid">
-            @if (quotation()!.sentAt) {
-              <div class="info-item">
-                <span class="info-label">Enviada:</span>
-                <span class="info-value">{{ formatDate(quotation()!.sentAt!) }}</span>
-              </div>
-            }
-            @if (quotation()!.acceptedAt) {
-              <div class="info-item">
-                <span class="info-label">Aceptada:</span>
-                <span class="info-value">{{ formatDate(quotation()!.acceptedAt!) }}</span>
-              </div>
-            }
-            @if (quotation()!.rejectedAt) {
-              <div class="info-item">
-                <span class="info-label">Rechazada:</span>
-                <span class="info-value">{{ formatDate(quotation()!.rejectedAt!) }}</span>
-              </div>
-            }
-            @if (quotation()!.convertedAt) {
-              <div class="info-item">
-                <span class="info-label">Convertida:</span>
-                <span class="info-value">{{ formatDate(quotation()!.convertedAt!) }}</span>
-              </div>
-            }
-          </div>
-        </div>
-      }
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
 
       <!-- Ítems -->
-      <div class="info-section">
-        <h2 class="section-title">Ítems de la Cotización</h2>
-        <div class="items-table">
-          <table>
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Ítems</h2>
+            <p>Productos y servicios cotizados.</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table pd-table doc-items">
             <thead>
               <tr>
                 <th>Descripción</th>
-                <th>Cantidad</th>
-                <th>Precio Unit.</th>
-                <th>Desc. %</th>
-                <th>Desc. Monto</th>
-                <th>IVA %</th>
-                <th>Subtotal</th>
-                <th>Descuento</th>
-                <th>IVA</th>
-                <th>Total</th>
+                <th class="num">Cantidad</th>
+                <th class="num">Precio unit.</th>
+                <th class="num">Descuento</th>
+                <th class="num">IVA</th>
+                <th class="num">Total</th>
               </tr>
             </thead>
             <tbody>
-              @for (item of quotation()!.items; track item.id) {
+              @for (item of q.items; track item.id) {
                 <tr>
-                  <td class="item-description">
-                    {{ item.description }}
-                    @if (item.notes) {
-                      <div class="item-notes">{{ item.notes }}</div>
-                    }
+                  <td>
+                    <span class="doc-item-name">{{ item.description }}</span>
+                    @if (item.notes) { <span class="doc-item-sub">{{ item.notes }}</span> }
                   </td>
-                  <td class="text-center">{{ item.quantity }}</td>
-                  <td class="text-right">{{ formatCurrency(item.unitPrice, quotation()!.currency) }}</td>
-                  <td class="text-center">{{ item.discountPercentage }}%</td>
-                  <td class="text-right">{{ formatCurrency(item.discountAmount, quotation()!.currency) }}</td>
-                  <td class="text-center">{{ item.taxRate }}%</td>
-                  <td class="text-right">{{ formatCurrency(item.subtotal, quotation()!.currency) }}</td>
-                  <td class="text-right">-{{ formatCurrency(item.discountTotal, quotation()!.currency) }}</td>
-                  <td class="text-right">{{ formatCurrency(item.taxAmount, quotation()!.currency) }}</td>
-                  <td class="text-right total-col">{{ formatCurrency(item.lineTotal, quotation()!.currency) }}</td>
+                  <td class="num">{{ item.quantity }}</td>
+                  <td class="num">{{ formatCurrency(item.unitPrice) }}</td>
+                  <td class="num">{{ itemDiscount(item) }}</td>
+                  <td class="num">{{ item.taxRate }}%</td>
+                  <td class="num"><strong>{{ formatCurrency(item.lineTotal) }}</strong></td>
                 </tr>
+              } @empty {
+                <tr><td colspan="6"><div class="pd-empty">La cotización no tiene ítems.</div></td></tr>
               }
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      <!-- Totales -->
-      <div class="totals-section">
-        <div class="totals-grid">
-          <div class="total-row">
-            <span class="total-label">Subtotal:</span>
-            <span class="total-value">{{ formatCurrency(quotation()!.subtotal, quotation()!.currency) }}</span>
+      <!-- Notas y condiciones -->
+      @if (q.terms || q.notes || q.internalNotes || q.rejectionReason) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Notas y condiciones</h2></div>
+          <div class="surface-card-body">
+            @if (q.rejectionReason) {
+              <span class="doc-note-label">Motivo de rechazo</span>
+              <p class="doc-note">{{ q.rejectionReason }}</p>
+            }
+            @if (q.terms) {
+              <span class="doc-note-label">Términos y condiciones</span>
+              <p class="doc-note">{{ q.terms }}</p>
+            }
+            @if (q.notes) {
+              <span class="doc-note-label">Notas para el cliente</span>
+              <p class="doc-note">{{ q.notes }}</p>
+            }
+            @if (q.internalNotes) {
+              <span class="doc-note-label">Notas internas</span>
+              <p class="doc-note">{{ q.internalNotes }}</p>
+            }
           </div>
-          <div class="total-row">
-            <span class="total-label">Descuentos:</span>
-            <span class="total-value">-{{ formatCurrency(quotation()!.discountTotal, quotation()!.currency) }}</span>
-          </div>
-          <div class="total-row">
-            <span class="total-label">IVA:</span>
-            <span class="total-value">{{ formatCurrency(quotation()!.taxTotal, quotation()!.currency) }}</span>
-          </div>
-          <div class="total-row total-final">
-            <span class="total-label">Total:</span>
-            <span class="total-value">{{ formatCurrency(quotation()!.total, quotation()!.currency) }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Notas y Términos -->
-      @if (quotation()!.notes) {
-        <div class="info-section">
-          <h2 class="section-title">Notas para el Cliente</h2>
-          <p class="note-text">{{ quotation()!.notes }}</p>
-        </div>
-      }
-
-      @if (quotation()!.terms) {
-        <div class="info-section">
-          <h2 class="section-title">Términos y Condiciones</h2>
-          <p class="note-text">{{ quotation()!.terms }}</p>
-        </div>
-      }
-
-      @if (quotation()!.internalNotes) {
-        <div class="info-section alert-section">
-          <h2 class="section-title">Notas Internas</h2>
-          <p class="note-text">{{ quotation()!.internalNotes }}</p>
-        </div>
-      }
-
-      <!-- Información de Rechazo -->
-      @if (quotation()!.rejectionReason) {
-        <div class="info-section alert-section">
-          <h2 class="section-title">Razón del Rechazo</h2>
-          <p class="note-text">{{ quotation()!.rejectionReason }}</p>
-        </div>
-      }
-
-      <!-- Información de Conversión -->
-      @if (quotation()!.convertedToInvoiceId) {
-        <div class="info-section success-section">
-          <h2 class="section-title">Convertida a Factura</h2>
-          <div class="info-item">
-            <span class="info-label">ID de Factura:</span>
-            <span class="info-value">{{ quotation()!.convertedToInvoiceId }}</span>
-          </div>
-        </div>
+        </section>
       }
     </div>
+
+    <!-- ===================== COLUMNA LATERAL ===================== -->
+    <aside class="pd-aside">
+      <!-- Totales -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Totales</h3></div>
+        <div class="surface-card-body">
+          <ul class="doc-totals">
+            <li><span>Subtotal</span><strong>{{ formatCurrency(q.subtotal) }}</strong></li>
+            @if (q.discountTotal > 0) {
+              <li class="doc-discount"><span>Descuentos</span><strong>-{{ formatCurrency(q.discountTotal) }}</strong></li>
+            }
+            <li><span>IVA</span><strong>{{ formatCurrency(q.taxTotal) }}</strong></li>
+            <li class="doc-total"><span>Total</span><strong>{{ formatCurrency(q.total) }}</strong></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Cliente -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Cliente</h3></div>
+        <div class="surface-card-body">
+          <button type="button" class="pd-record-link" (click)="openCustomer()" [disabled]="!q.customerId">
+            <span class="pd-record-link-icon"><lucide-angular [img]="CustomerIcon" size="16"></lucide-angular></span>
+            <span class="min-w-0">
+              <span class="cell-title d-block text-truncate">{{ q.customerData?.name || 'Sin cliente' }}</span>
+              <span class="cell-sub">{{ q.customerData?.rut || 'Sin RUT' }}</span>
+            </span>
+            @if (q.customerId) { <lucide-angular [img]="ChevronIcon" size="16"></lucide-angular> }
+          </button>
+          @if (q.customerData?.email || q.customerData?.phone || q.customerData?.address) {
+            <dl class="pd-detail-list mt-3">
+              @if (q.customerData?.email) { <div class="pd-span-2"><dt>Email</dt><dd>{{ q.customerData?.email }}</dd></div> }
+              @if (q.customerData?.phone) { <div><dt>Teléfono</dt><dd>{{ q.customerData?.phone }}</dd></div> }
+              @if (q.customerData?.address) { <div class="pd-span-2"><dt>Dirección</dt><dd>{{ q.customerData?.address }}</dd></div> }
+            </dl>
+          }
+        </div>
+      </section>
+
+      <!-- Seguimiento -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Seguimiento</h3></div>
+        <div class="surface-card-body">
+          <ol class="doc-timeline">
+            @for (step of timeline(); track step.title) {
+              <li>
+                <span class="doc-timeline-dot" [ngClass]="step.state"></span>
+                <div>
+                  <div class="doc-timeline-title">{{ step.title }}</div>
+                  <div class="doc-timeline-date">{{ step.date ? formatDate(step.date) : 'Pendiente' }}</div>
+                </div>
+              </li>
+            }
+          </ol>
+        </div>
+      </section>
+
+      <!-- Condiciones comerciales -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Condiciones</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div><dt>Emisión</dt><dd>{{ formatDate(q.issueDate) }}</dd></div>
+            <div><dt>Válida hasta</dt><dd [class.pd-out]="isOpen() && q.isExpired">{{ formatDate(q.validUntil) }}</dd></div>
+            <div><dt>Medio de pago</dt><dd>{{ getPaymentMethodLabel(q.paymentMethod) }}</dd></div>
+            <div><dt>Plazo de pago</dt><dd>{{ q.paymentTermsDays ? q.paymentTermsDays + ' días' : 'Contado' }}</dd></div>
+            <div><dt>Moneda</dt><dd>{{ q.currency }}</dd></div>
+            @if (q.globalDiscountPercentage > 0) {
+              <div><dt>Desc. global</dt><dd>{{ q.globalDiscountPercentage }}%</dd></div>
+            }
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
   }
-</div>
+}
+
+<!-- Confirmación de acciones -->
+@if (dialog(); as d) {
+  <div class="confirm-overlay" (click)="closeDialog()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon" [ngClass]="d.tone">
+        @switch (pendingAction()) {
+          @case ('send') { <lucide-angular [img]="SendIcon" size="20"></lucide-angular> }
+          @case ('accept') { <lucide-angular [img]="AcceptIcon" size="20"></lucide-angular> }
+          @case ('reject') { <lucide-angular [img]="RejectIcon" size="20"></lucide-angular> }
+          @case ('convert') { <lucide-angular [img]="InvoiceIcon" size="20"></lucide-angular> }
+          @case ('cancel') { <lucide-angular [img]="CancelIcon" size="20"></lucide-angular> }
+          @default { <lucide-angular [img]="TrashIcon" size="20"></lucide-angular> }
+        }
+      </span>
+      <h3>{{ d.title }}</h3>
+      <p>{{ d.message }}</p>
+      @if (d.askReason) {
+        <div class="confirm-field">
+          <label class="form-label" for="quotation-reason">Motivo (opcional)</label>
+          <textarea id="quotation-reason" class="form-control" rows="3" maxlength="500" [(ngModel)]="reason" [disabled]="busy()"></textarea>
+        </div>
+      }
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary', disabled: busy() }" (buttonClick)="closeDialog()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: d.confirmText, variant: d.variant, loading: busy(), disabled: busy() }" (buttonClick)="confirmAction()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de edición -->
+<app-sidebar-view [config]="formSidebar" title="Editar cotización" (onHide)="closeForm()">
+  <ng-template #content>
+    @if (quotation(); as q) {
+      <app-quotation-form [recordId]="q.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-quotation-form>
+    }
+  </ng-template>
+</app-sidebar-view>

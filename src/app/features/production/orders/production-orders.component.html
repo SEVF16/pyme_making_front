@@ -199,3 +199,10 @@
     </div>
   </div>
 }
+
+<!-- Formulario de creación (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Nueva orden de producción" (onHide)="closeForm()">
+  <ng-template #content>
+    <app-production-order-form [recipeId]="presetRecipeId" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-production-order-form>
+  </ng-template>
+</app-sidebar-view>

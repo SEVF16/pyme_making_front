@@ -1,0 +1,128 @@
+// =============================================
+// Variantes de producto (talla, color, etc.)
+// =============================================
+
+.variants-card {
+  .surface-card-header {
+    gap: 16px;
+  }
+}
+
+.variants-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  lucide-angular {
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+}
+
+.variants-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+
+// Stock del padre = suma de variantes
+.variant-stock-total {
+  display: flex;
+  flex-direction: column;
+
+  .variant-stock-value {
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0 0.75rem;
+    border: 1px dashed var(--app-border-strong);
+    border-radius: var(--border-radius);
+    background: var(--app-hover);
+    font-weight: 600;
+    color: var(--app-text-strong);
+  }
+}
+
+// ---------- Atributos ----------
+.variant-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.variant-options-head,
+.variant-option-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) 1fr 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.variant-options-head {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--app-text-muted);
+}
+
+.variant-options-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.variants-alert {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  font-size: 0.8125rem;
+}
+
+.variants-empty {
+  padding: 20px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--app-text-muted);
+  border: 1px dashed var(--app-border-strong);
+  border-radius: var(--border-radius);
+}
+
+// ---------- Grilla ----------
+.variants-editor {
+  border: 1px solid var(--app-border);
+  border-radius: var(--border-radius);
+  margin-bottom: 6px;
+
+  .table td { padding: 6px 8px; }
+  .table th { padding: 8px; }
+
+  input { width: 100%; }
+
+  ::ng-deep .p-inputnumber { width: 100%; }
+  ::ng-deep .p-inputnumber-input { width: 100%; text-align: right; }
+
+  .col-variant { min-width: 150px; }
+  .col-sku { min-width: 170px; }
+  .col-money { width: 120px; min-width: 110px; }
+  .col-qty { width: 100px; min-width: 90px; }
+  .col-barcode { min-width: 130px; }
+  .col-actions { width: 44px; text-align: center; }
+
+  .col-variant .cell-title {
+    font-weight: 600;
+    color: var(--app-text-strong);
+    margin-right: 6px;
+  }
+
+  tfoot td {
+    font-weight: 600;
+    color: var(--app-text-strong);
+    background: var(--app-hover);
+  }
+}

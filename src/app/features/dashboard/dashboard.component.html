@@ -255,7 +255,7 @@
     <h2 class="section-title">Accesos rápidos</h2>
     <div class="shortcut-grid">
       @for (s of shortcuts; track s.link) {
-        <a class="shortcut" [routerLink]="s.link">
+        <a class="shortcut" [routerLink]="s.link" [queryParams]="$any(s).query">
           <span class="shortcut-icon"><lucide-angular [img]="s.icon" size="19"></lucide-angular></span>
           <span class="shortcut-text">
             <strong>{{ s.label }}</strong>

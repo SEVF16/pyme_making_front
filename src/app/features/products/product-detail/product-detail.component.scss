@@ -1,38 +1,262 @@
-.info-card {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+// =============================================
+// Ficha de producto
+// =============================================
+
+:host { display: block; }
+
+// ---------- Atributos del padre ----------
+.pd-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pd-option {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.pd-option-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--app-text-strong);
+}
+
+// ---------- Matriz de stock (estado: ícono + leyenda, nunca solo color) ----------
+.pd-matrix-wrap {
+  margin-top: 20px;
+  overflow-x: auto;
+}
+
+.pd-matrix {
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 0.8125rem;
+
+  th {
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--app-text-muted);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  tbody th {
+    text-align: right;
+    color: var(--app-text-strong);
+  }
+
+  .pd-matrix-corner {
+    text-align: left;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--app-text-subtle);
+  }
+
+  td { padding: 0; }
+}
+
+.pd-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 72px;
+  height: 40px;
+  padding: 0 10px;
   border-radius: 8px;
-
-  ::ng-deep .p-card-body {
-    padding: 1.5rem;
-  }
-}
-
-.btn-edit {
-  ::ng-deep button {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-}
-
-.product-image {
-  transition: transform 0.2s ease-in-out;
+  border: 1px solid transparent;
+  font-weight: 600;
+  color: var(--app-text-strong); // el número va en tinta de texto
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
 
-  &:hover {
-    transform: scale(1.05);
+  &:hover:not(.empty) { box-shadow: var(--box-shadow-md, 0 4px 12px rgba(0, 0, 0, 0.08)); transform: translateY(-1px); }
+  &:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+  // Solo se destacan los problemas: "en stock" queda neutro
+  &.ok { background: var(--app-card); border-color: var(--app-border-strong); }
+  &.low { background: var(--app-warning-soft); border-color: rgba(245, 158, 11, 0.35); lucide-angular { color: var(--app-warning-strong); } }
+  &.out { background: var(--app-danger-soft); border-color: rgba(239, 68, 68, 0.3); lucide-angular { color: var(--app-danger-strong); } }
+  &.none { background: var(--app-neutral-soft); }
+
+  &.empty {
+    cursor: default;
+    background: transparent;
+    border: 1px dashed var(--app-border-strong);
+    color: var(--app-text-subtle);
+    font-weight: 400;
   }
 }
 
-// Responsive text sizing
-@media (max-width: 768px) {
-  .info-card {
-    ::ng-deep .p-card-body {
-      padding: 1rem;
-    }
+.pd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 0.75rem;
+  color: var(--app-text-muted);
+
+  span { display: inline-flex; align-items: center; gap: 6px; }
+}
+
+.pd-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+
+  &.ok { background: var(--app-card); border: 1px solid var(--app-border-strong); }
+  &.low { background: var(--app-warning-soft); border: 1px solid rgba(245, 158, 11, 0.55); }
+  &.out { background: var(--app-danger-soft); border: 1px solid rgba(239, 68, 68, 0.5); }
+  &.none { background: transparent; border: 1px dashed var(--app-border-strong); }
+  &.cost { background: var(--app-neutral-strong); opacity: 0.45; border-radius: 999px; }
+  &.profit { background: var(--primary-500); border-radius: 999px; }
+}
+
+// ---------- Medidor de stock (severidad en el relleno; pista del mismo tono) ----------
+.pd-stock-meter {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  margin-top: 4px;
+
+  .pd-stock-fill {
+    display: block;
+    height: 100%;
+    min-width: 4px;
+    border-radius: 999px;
+    transition: width 0.4s ease;
   }
 
-  label {
-    font-size: 0.75rem !important;
+  &.ok { background: var(--app-success-soft); .pd-stock-fill { background: var(--app-success); } }
+  &.low { background: var(--app-warning-soft); .pd-stock-fill { background: var(--app-warning); } }
+  &.out { background: var(--app-danger-soft); .pd-stock-fill { background: var(--app-danger); } }
+}
+
+.pd-stock-min {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--app-text-strong);
+  opacity: 0.55;
+}
+
+.pd-stock-scale {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 16px;
+  font-size: 0.7rem;
+  color: var(--app-text-subtle);
+}
+
+// ---------- Rentabilidad: barra segmentada delgada (costo | ganancia) ----------
+.pd-split {
+  display: flex;
+  gap: 2px; // separación de superficie entre segmentos
+  height: 8px;
+  margin-bottom: 14px;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    min-width: 0;
   }
+}
+
+.pd-split-cost { background: var(--app-neutral-strong); opacity: 0.45; }
+.pd-split-profit { background: var(--primary-500); }
+
+.pd-split-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8125rem;
+
+  li {
+    display: grid;
+    grid-template-columns: 12px 1fr auto;
+    gap: 8px;
+    align-items: center;
+    color: var(--app-text);
+  }
+
+  strong { color: var(--app-text-strong); }
+
+  .pd-split-total {
+    grid-template-columns: 1fr auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--app-border);
+    font-weight: 600;
+  }
+}
+
+// ---------- Producto principal (variante) ----------
+.pd-parent {
+  display: grid;
+  grid-template-columns: 36px 1fr 16px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-card);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover { border-color: var(--primary-300); background: var(--primary-50); }
+  > lucide-angular { color: var(--app-text-subtle); }
+}
+
+.pd-parent-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--primary-50);
+  color: var(--primary-600);
+}
+
+// ---------- Galería ----------
+.pd-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.pd-gallery-item {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--app-border);
+  background: var(--app-hover);
+
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+
+.pd-gallery-broken {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--app-text-subtle);
+  border-style: dashed;
 }

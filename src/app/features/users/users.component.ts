@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
+import { Router } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
 import { Building2, LucideAngularModule, Plus } from 'lucide-angular';
@@ -16,6 +17,7 @@ import { SidebarConfig } from '../../shared/components/sidebar-view/interfaces/s
 import { UserFormComponent } from './user-form/user-form.component';
 import { DataChangeEvent } from '../../shared/interfaces/data-change-event.interface';
 import { ICreateUserInvitationDto, IUser, USER_ROLE_LABELS, USER_STATUS_LABELS } from '../../interfaces/users/users.interfaces';
+import { apiErrorMessage } from '../../shared/utils/http-error.util';
 
 const MANAGE_ROLES = ['admin', 'manager'];
 
@@ -42,7 +44,6 @@ export class UsersComponent implements OnInit {
   saving = false;
   deleting = false;
 
-  selectedUser: IUser | null = null;
   private pendingDto: ICreateUserInvitationDto | null = null;
   userToDelete: IUser | null = null;
 
@@ -82,14 +83,6 @@ export class UsersComponent implements OnInit {
           command: (rowData) => this.viewUser(rowData)
         },
         {
-          label: 'Editar',
-          icon: 'edit',
-          severity: 'primary',
-          tooltip: 'Editar usuario',
-          command: (rowData) => this.editUser(rowData),
-          visible: () => this.canManageUsers
-        },
-        {
           label: 'Eliminar',
           icon: 'delete',
           severity: 'danger',
@@ -118,6 +111,7 @@ export class UsersComponent implements OnInit {
     private usersService: UsersService,
     private authService: AuthService,
     private messageService: MessageService,
+    private router: Router,
   ) {}
 
   ngOnInit(): void {
@@ -127,7 +121,6 @@ export class UsersComponent implements OnInit {
   }
 
   openFormSidebar(): void {
-    this.selectedUser = null;
     this.pendingDto = null;
     this.isDisabled = false;
     this.formSidebarConfig.visible = true;
@@ -135,7 +128,6 @@ export class UsersComponent implements OnInit {
 
   closeFormSidebar(): void {
     this.formSidebarConfig.visible = false;
-    this.selectedUser = null;
     this.pendingDto = null;
   }
 
@@ -193,30 +185,10 @@ export class UsersComponent implements OnInit {
     this.pendingDto = event.data;
   }
 
+  /** Ficha del usuario (la edición se hace desde ahí) */
   viewUser(rowData: any): void {
     if (!rowData?.id) return;
-    this.loading = true;
-    this.usersService.getUserById(rowData.id).subscribe({
-      next: (response: ApiResponse<IUser>) => {
-        this.loading = false;
-        this.selectedUser = response.data;
-        this.pendingDto = null;
-        this.formSidebarConfig.visible = true;
-      },
-      error: (error) => {
-        this.loading = false;
-        console.error('Error loading user:', error);
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'No se pudo cargar el usuario'
-        });
-      }
-    });
-  }
-
-  editUser(rowData: any): void {
-    this.viewUser(rowData);
+    this.router.navigate(['/users', rowData.id]);
   }
 
   confirmDeleteUser(rowData: any): void {
@@ -250,7 +222,7 @@ export class UsersComponent implements OnInit {
         this.messageService.add({
           severity: 'error',
           summary: 'Error',
-          detail: error?.error?.message || 'No se pudo eliminar el usuario'
+          detail: apiErrorMessage(error, 'No se pudo eliminar el usuario')
         });
       }
     });
@@ -274,25 +246,14 @@ export class UsersComponent implements OnInit {
       this.messageService.add({
         severity: 'error',
         summary: 'Error',
-        detail: error?.error?.message || 'Error al guardar el usuario'
+        detail: apiErrorMessage(error, 'Error al guardar el usuario')
       });
     };
 
-    if (this.selectedUser?.id) {
-      this.usersService.updateUser(this.selectedUser.id, {
-        firstName: this.pendingDto.firstName,
-        lastName: this.pendingDto.lastName,
-        phone: this.pendingDto.phone,
-        role: this.pendingDto.role,
-      }).subscribe({
-        next: () => onSuccess('Usuario actualizado con éxito'),
-        error: onError,
-      });
-    } else {
-      this.usersService.inviteUser(this.pendingDto).subscribe({
-        next: () => onSuccess('Invitación enviada con éxito'),
-        error: onError,
-      });
-    }
+    // El listado solo invita: la edición se hace en la ficha (/users/:id)
+    this.usersService.inviteUser(this.pendingDto).subscribe({
+      next: () => onSuccess('Invitación enviada con éxito'),
+      error: onError,
+    });
   }
 }

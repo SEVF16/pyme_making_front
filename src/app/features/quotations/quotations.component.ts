@@ -1,21 +1,34 @@
 // quotations.component.ts
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { QuotationsService } from '../../services/quotations/quotations.service';
 import {
   QuotationResponseDto,
-  QUOTATION_STATUS_LABELS,
-  QUOTATION_STATUS_COLORS,
-  getExpiryColor
+  QuotationStatus,
+  QUOTATION_STATUS_LABELS
 } from '../../interfaces/quotation.interfaces';
-
 import { ButtonLibComponent } from '../../shared/components/buttonlib/button-lib.component';
-
-import { ButtonConfig } from '../../shared/components/buttonlib/interfaces/button.interface';
-import { Plus, Eye, Edit, Trash2, Send, CheckCircle, XCircle, FileText, LucideAngularModule } from 'lucide-angular';
+import { FileSignature, Plus, RefreshCw, Trash2, TriangleAlert, LucideAngularModule } from 'lucide-angular';
 import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
-import { TableColumn } from '../../shared/components/data-table/models/data-table.models';
+import { TableColumn, TableConfig } from '../../shared/components/data-table/models/data-table.models';
+import { toLocalDate } from '../../shared/utils/date.util';
+import { apiErrorMessage } from '../../shared/utils/http-error.util';
+import { QUOTATION_STATUS_BADGE, escapeHtml, statusBadgeHtml } from '../../shared/utils/status-badges';
+import { SidebarViewComponent } from '../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { QuotationFormComponent } from './quotation-form/quotation-form.component';
+
+interface QuotationKpis {
+  total: number;
+  totalValue: number;
+  averageValue: number;
+  draft: number;
+  sent: number;
+  accepted: number;
+  converted: number;
+  rejected: number;
+}
 
 @Component({
   selector: 'app-quotations',
@@ -24,288 +37,265 @@ import { TableColumn } from '../../shared/components/data-table/models/data-tabl
     CommonModule,
     CustomDataTableComponent,
     ButtonLibComponent,
-    LucideAngularModule
+    LucideAngularModule,
+    SidebarViewComponent,
+    QuotationFormComponent
   ],
   templateUrl: './quotations.component.html',
   styleUrl: './quotations.component.scss'
 })
 export class QuotationsComponent implements OnInit {
+  readonly QuotationIcon = FileSignature;
   readonly PlusIcon = Plus;
-  readonly EyeIcon = Eye;
-  readonly EditIcon = Edit;
-  readonly Trash2Icon = Trash2;
-  readonly SendIcon = Send;
-  readonly CheckCircleIcon = CheckCircle;
-  readonly XCircleIcon = XCircle;
-  readonly FileTextIcon = FileText;
+  readonly RefreshIcon = RefreshCw;
+  readonly TrashIcon = Trash2;
+  readonly AlertIcon = TriangleAlert;
 
   quotations = signal<QuotationResponseDto[]>([]);
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
+  readonly kpis = signal<QuotationKpis | null>(null);
 
-  // Paginación
-  currentPage = signal<number>(1);
-  totalRecords = signal<number>(0);
-  pageSize = signal<number>(10);
+  /** Filtro por estado (server-side) */
+  readonly status = signal<QuotationStatus | ''>('');
+  readonly statusFilters: { value: QuotationStatus | ''; label: string }[] = [
+    { value: '', label: 'Todas' },
+    { value: 'DRAFT', label: 'Borradores' },
+    { value: 'SENT', label: 'Enviadas' },
+    { value: 'ACCEPTED', label: 'Aceptadas' },
+    { value: 'CONVERTED', label: 'Convertidas' },
+    { value: 'REJECTED', label: 'Rechazadas' },
+    { value: 'EXPIRED', label: 'Expiradas' },
+  ];
+
+  /** Confirmación de eliminación (en vez de confirm() del navegador) */
+  readonly toDelete = signal<QuotationResponseDto | null>(null);
+  readonly deleting = signal(false);
+
+  /** Cliente preseleccionado al crear desde su ficha (?customerId=) */
+  presetCustomerId: string | null = null;
+
+  /** % de cotizaciones respondidas que el cliente aceptó (aceptadas + convertidas) */
+  readonly acceptanceRate = computed(() => {
+    const k = this.kpis();
+    if (!k) return null;
+    const won = k.accepted + k.converted;
+    const answered = won + k.rejected;
+    return answered > 0 ? Math.round((won / answered) * 100) : null;
+  });
 
   readonly tableColumns = signal<TableColumn[]>([
     {
       field: 'quotationNumber',
       header: 'N° Cotización',
       width: '150px',
-    },
-    {
-      field: 'status',
-      header: 'Estado',
-      width: '150px',
-      customRender: (rowData: QuotationResponseDto) => {
-        const label = QUOTATION_STATUS_LABELS[rowData.status];
-        const color = QUOTATION_STATUS_COLORS[rowData.status];
-        return `
-          <span style="
-            background-color: ${color};
-            color: white;
-            padding: 0.25rem 0.75rem;
-            border-radius: 0.375rem;
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            display: inline-block;
-          ">${label}</span>
-        `;
-      }
+      customRender: (row: QuotationResponseDto) => `<span class="cell-title font-mono">${escapeHtml(row.quotationNumber)}</span>`
     },
     {
       field: 'customerData',
       header: 'Cliente',
-      width: '200px',
-      customRender: (rowData: QuotationResponseDto) => {
-        return rowData.customerData?.name || '-';
-      }
+      customRender: (row: QuotationResponseDto) =>
+        `<span class="cell-title">${escapeHtml(row.customerData?.name || 'Sin cliente')}</span>` +
+        (row.customerData?.rut ? `<span class="cell-sub d-block">${escapeHtml(row.customerData.rut)}</span>` : '')
     },
     {
       field: 'issueDate',
-      header: 'Fecha Emisión',
-      width: '130px',
-      customRender: (rowData: QuotationResponseDto) => {
-        return this.formatDate(rowData.issueDate);
-      }
+      header: 'Emisión',
+      width: '120px',
+      customRender: (row: QuotationResponseDto) => this.formatDate(row.issueDate)
     },
     {
       field: 'validUntil',
-      header: 'Válida Hasta',
-      width: '130px',
-      customRender: (rowData: QuotationResponseDto) => {
-        return this.formatDate(rowData.validUntil);
-      }
-    },
-    {
-      field: 'daysUntilExpiry',
-      header: 'Días Restantes',
+      header: 'Vigencia',
       width: '150px',
-      customRender: (rowData: QuotationResponseDto) => {
-        const color = getExpiryColor(rowData.daysUntilExpiry, rowData.isExpired);
-        const text = rowData.isExpired
-          ? 'Expirada'
-          : `${rowData.daysUntilExpiry} días`;
-
-        return `
-          <span style="
-            color: ${color};
-            font-weight: 600;
-            font-size: 0.875rem;
-          ">${text}</span>
-        `;
-      }
+      customRender: (row: QuotationResponseDto) => this.validityHtml(row)
     },
     {
       field: 'total',
       header: 'Total',
-      width: '150px',
-      customRender: (rowData: QuotationResponseDto) => {
-        return this.formatCurrency(rowData.total, rowData.currency);
-      }
+      width: '130px',
+      align: 'right',
+      customRender: (row: QuotationResponseDto) => `<span class="num">${this.formatCurrency(row.total, row.currency)}</span>`
+    },
+    {
+      field: 'status',
+      header: 'Estado',
+      width: '130px',
+      customRender: (row: QuotationResponseDto) =>
+        statusBadgeHtml(QUOTATION_STATUS_LABELS[row.status] || row.status, QUOTATION_STATUS_BADGE[row.status])
     },
     {
       field: 'actions',
       header: 'Acciones',
-      width: '200px',
+      width: '120px',
+      align: 'center',
       actions: [
         {
           label: 'Ver',
           icon: 'eye',
-          command: (rowData: QuotationResponseDto) => this.viewQuotation(rowData)
-        },
-        {
-          label: 'Enviar',
-          icon: 'send',
-          command: (rowData: QuotationResponseDto) => this.sendQuotation(rowData),
-          disabled: (rowData: QuotationResponseDto) => rowData.status !== 'DRAFT' || rowData.isExpired
-        },
-        {
-          label: 'Aceptar',
-          icon: 'check-circle',
-          command: (rowData: QuotationResponseDto) => this.acceptQuotation(rowData),
-          disabled: (rowData: QuotationResponseDto) => rowData.status !== 'SENT' || rowData.isExpired
-        },
-        {
-          label: 'Convertir',
-          icon: 'file-text',
-          command: (rowData: QuotationResponseDto) => this.convertToInvoice(rowData),
-          disabled: (rowData: QuotationResponseDto) => rowData.status !== 'ACCEPTED'
-        },
-        {
-          label: 'Editar',
-          icon: 'edit',
-          command: (rowData: QuotationResponseDto) => this.editQuotation(rowData),
-          disabled: (rowData: QuotationResponseDto) => rowData.status !== 'DRAFT'
+          severity: 'info',
+          tooltip: 'Ver ficha',
+          command: (row: QuotationResponseDto) => this.viewQuotation(row)
         },
         {
           label: 'Eliminar',
-          icon: 'trash-2',
-          command: (rowData: QuotationResponseDto) => this.deleteQuotation(rowData),
-          disabled: (rowData: QuotationResponseDto) => rowData.status !== 'DRAFT'
+          icon: 'delete',
+          severity: 'danger',
+          tooltip: 'Eliminar borrador',
+          command: (row: QuotationResponseDto) => this.toDelete.set(row),
+          visible: (row: QuotationResponseDto) => row.status === 'DRAFT'
         }
       ]
     }
   ]);
 
-  newQuotationButtonConfig: ButtonConfig = {
-    variant: 'primary',
-    size: 'md',
-    icon: this.PlusIcon,
-    text: 'Nueva Cotización',
-    iconPosition: 'left'
-  };
+  readonly tableConfig = signal<TableConfig>({
+    showPaginator: true,
+    rows: 10,
+    rowsPerPageOptions: [5, 10, 25, 50],
+    responsive: true,
+    dataKey: 'id',
+    emptyMessage: 'No hay cotizaciones con este filtro',
+    tableStyleClass: 'table-hover'
+  });
+
+  /** Panel lateral de creación */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
 
   constructor(
     private quotationsService: QuotationsService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
     this.loadQuotations();
+    this.loadStats();
+
+    // Accesos directos: ?new=1 abre el formulario (?customerId= lo preselecciona)
+    const query = this.route.snapshot.queryParamMap;
+    if (query.get('new') === '1') {
+      this.presetCustomerId = query.get('customerId');
+      this.createNewQuotation();
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
   }
 
-  loadQuotations(page: number = 1): void {
+  private get companyId(): string {
+    return localStorage.getItem('tenant_id') || '';
+  }
+
+  /** Trae hasta 100 cotizaciones; la tabla pagina en el cliente */
+  loadQuotations(): void {
     this.loading.set(true);
     this.error.set(null);
 
-    const companyId = localStorage.getItem('tenant_id') || '';
-
     this.quotationsService.getQuotations({
-      page,
-      pageSize: this.pageSize(),
-      companyId
+      page: 1,
+      pageSize: 100,
+      companyId: this.companyId,
+      status: this.status() || undefined,
     }).subscribe({
       next: (response) => {
-        this.quotations.set(response.result);
-        this.totalRecords.set(response.result.length);
-        this.currentPage.set(page);
+        this.quotations.set(response.result || []);
         this.loading.set(false);
       },
       error: (error) => {
-        this.error.set('Error al cargar las cotizaciones');
+        this.error.set(apiErrorMessage(error, 'Error al cargar las cotizaciones'));
         this.loading.set(false);
       }
     });
   }
 
-  onPageChange(event: any): void {
-    const page = event.page + 1;
-    this.loadQuotations(page);
+  private loadStats(): void {
+    this.quotationsService.getStats(this.companyId).subscribe({
+      next: s => {
+        const n = (v: unknown) => Number(v) || 0;
+        this.kpis.set({
+          total: n(s?.totalQuotations),
+          totalValue: n(s?.totalValue),
+          averageValue: n(s?.averageValue),
+          draft: n(s?.draftCount),
+          sent: n(s?.sentCount),
+          accepted: n(s?.acceptedCount),
+          converted: n(s?.convertedCount),
+          rejected: n(s?.rejectedCount),
+        });
+      },
+      error: () => this.kpis.set(null),
+    });
+  }
+
+  setStatus(status: QuotationStatus | ''): void {
+    this.status.set(status);
+    this.loadQuotations();
+  }
+
+  refresh(): void {
+    this.loadQuotations();
+    this.loadStats();
   }
 
   viewQuotation(quotation: QuotationResponseDto): void {
     this.router.navigate(['/quotations', quotation.id]);
   }
 
-  sendQuotation(quotation: QuotationResponseDto): void {
-    if (!confirm(`¿Está seguro de enviar la cotización ${quotation.quotationNumber} al cliente?`)) {
-      return;
-    }
-
-    this.quotationsService.sendQuotation(quotation.id).subscribe({
-      next: () => {
-        this.loadQuotations(this.currentPage());
-      },
-      error: (error) => {
-        alert(error.message || 'Error al enviar la cotización');
-      }
-    });
-  }
-
-  acceptQuotation(quotation: QuotationResponseDto): void {
-    if (!confirm(`¿Está seguro de aceptar la cotización ${quotation.quotationNumber}?`)) {
-      return;
-    }
-
-    this.quotationsService.acceptQuotation(quotation.id).subscribe({
-      next: () => {
-        this.loadQuotations(this.currentPage());
-      },
-      error: (error) => {
-        alert(error.message || 'Error al aceptar la cotización');
-      }
-    });
-  }
-
-  convertToInvoice(quotation: QuotationResponseDto): void {
-    if (!confirm(`¿Está seguro de convertir la cotización ${quotation.quotationNumber} a factura?`)) {
-      return;
-    }
-
-    this.quotationsService.convertToInvoice(quotation.id).subscribe({
-      next: (result) => {
-        alert(`Cotización convertida exitosamente. ID de factura: ${result.convertedToInvoiceId}`);
-        this.loadQuotations(this.currentPage());
-      },
-      error: (error) => {
-        alert(error.message || 'Error al convertir la cotización');
-      }
-    });
-  }
-
-  editQuotation(quotation: QuotationResponseDto): void {
-    this.router.navigate(['/quotations', quotation.id, 'edit']);
-  }
-
-  deleteQuotation(quotation: QuotationResponseDto): void {
-    if (!confirm(`¿Está seguro de eliminar la cotización ${quotation.quotationNumber}?`)) {
-      return;
-    }
-
+  confirmDelete(): void {
+    const quotation = this.toDelete();
+    if (!quotation || this.deleting()) return;
+    this.deleting.set(true);
     this.quotationsService.deleteQuotation(quotation.id).subscribe({
       next: () => {
-        this.loadQuotations(this.currentPage());
+        this.deleting.set(false);
+        this.toDelete.set(null);
+        this.refresh();
       },
       error: (error) => {
-        alert(error.message || 'Error al eliminar la cotización');
+        this.deleting.set(false);
+        this.toDelete.set(null);
+        this.error.set(apiErrorMessage(error, 'Error al eliminar la cotización'));
       }
     });
   }
 
   createNewQuotation(): void {
-    this.router.navigate(['/quotations/new']);
+    this.formSidebar.visible = true;
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+    this.presetCustomerId = null;
+  }
+
+  /** Registro creado: se abre su ficha */
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.router.navigate(['/quotations', id]);
   }
 
   // ===== UTILIDADES =====
 
-  formatDate(date: Date | string): string {
-    if (!date) return '-';
-    const d = new Date(date);
-    return d.toLocaleDateString('es-CL', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+  /** Fecha de vigencia + días restantes (solo para las que siguen abiertas) */
+  private validityHtml(row: QuotationResponseDto): string {
+    const date = this.formatDate(row.validUntil);
+    if (!['DRAFT', 'SENT'].includes(row.status)) return date;
+    if (row.isExpired) return `${date}<span class="cell-sub d-block pd-out">Vencida</span>`;
+    const days = Number(row.daysUntilExpiry);
+    if (!Number.isFinite(days)) return date;
+    const text = days === 0 ? 'Vence hoy' : `Quedan ${days} ${days === 1 ? 'día' : 'días'}`;
+    return `${date}<span class="cell-sub d-block${days <= 3 ? ' pd-out' : ''}">${text}</span>`;
   }
 
-  formatCurrency(amount: number, currency: string = 'CLP'): string {
+  formatDate(date: Date | string): string {
+    if (!date) return '—';
+    return toLocalDate(date).toLocaleDateString('es-CL', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  }
+
+  formatCurrency(amount: number | string | null | undefined, currency: string = 'CLP'): string {
     return new Intl.NumberFormat('es-CL', {
       style: 'currency',
-      currency: currency,
+      currency: currency || 'CLP',
       minimumFractionDigits: 0
-    }).format(amount);
+    }).format(Number(amount) || 0);
   }
 }

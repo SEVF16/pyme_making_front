@@ -1,9 +1,11 @@
 // purchase-order-form.component.ts
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
 import { PurchaseOrdersService } from '../../../services/purchase-orders/purchase-orders.service';
+import { SuppliersService } from '../../../services/suppliers/suppliers.service';
+import { compactPayload } from '../../../shared/utils/form-payload.util';
+import { apiErrorMessage } from '../../../shared/utils/http-error.util';
 import {
   CreatePurchaseOrderDto,
   CreatePurchaseOrderItemDto,
@@ -49,12 +51,14 @@ export class PurchaseOrderFormComponent implements OnInit {
   error = signal<string | null>(null);
   purchaseOrderId: string | null = null;
 
-  // Opciones para selects
-  supplierOptions = signal<SupplierOption[]>([
-    { value: '1', label: 'Proveedor 1' },
-    { value: '2', label: 'Proveedor 2' },
-    { value: '3', label: 'Proveedor 3' }
-  ]);
+  /** Panel lateral: id de la orden a editar (null = nueva) */
+  @Input() recordId: string | null = null;
+  /** Se guardó: entrega el id de la orden */
+  @Output() saved = new EventEmitter<string>();
+  @Output() cancelled = new EventEmitter<void>();
+
+  // Proveedores reales de la empresa
+  supplierOptions = signal<SupplierOption[]>([]);
 
   typeOptions = signal<{ value: string; label: string }[]>(
     Object.entries(PURCHASE_ORDER_TYPE_LABELS).map(([value, label]) => ({
@@ -73,7 +77,7 @@ export class PurchaseOrderFormComponent implements OnInit {
     variant: 'outline',
     size: 'md',
     icon: this.ArrowLeftIcon,
-    text: 'Volver',
+    text: 'Cancelar',
     iconPosition: 'left'
   };
 
@@ -96,14 +100,14 @@ export class PurchaseOrderFormComponent implements OnInit {
   constructor(
     private fb: FormBuilder,
     private purchaseOrdersService: PurchaseOrdersService,
-    private router: Router,
-    private route: ActivatedRoute
+    private suppliersService: SuppliersService,
   ) {
     this.initForm();
   }
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
+    this.loadSuppliers();
+    const id = this.recordId;
     if (id) {
       this.purchaseOrderId = id;
       this.isEditMode.set(true);
@@ -112,6 +116,19 @@ export class PurchaseOrderFormComponent implements OnInit {
       // Agregar un ítem por defecto en modo creación
       this.addItem();
     }
+  }
+
+  private loadSuppliers(): void {
+    this.suppliersService.getSuppliers({ limit: 100, offset: 0 } as any).subscribe({
+      next: response => {
+        const suppliers = (response.data as any)?.data || (response.data as any)?.result || [];
+        this.supplierOptions.set(suppliers
+          .filter((s: any) => !!s.id)
+          .map((s: any) => ({ value: s.id, label: `${s.displayName || s.businessName || s.firstName}${s.rut ? ' · ' + s.rut : ''}` }))
+          .sort((a: SupplierOption, b: SupplierOption) => a.label.localeCompare(b.label, 'es')));
+      },
+      error: () => this.supplierOptions.set([]),
+    });
   }
 
   initForm(): void {
@@ -147,7 +164,7 @@ export class PurchaseOrderFormComponent implements OnInit {
     if (this.items.length > 1) {
       this.items.removeAt(index);
     } else {
-      alert('Debe haber al menos un ítem en la orden');
+      this.error.set('Debe haber al menos un ítem en la orden');
     }
   }
 
@@ -188,11 +205,17 @@ export class PurchaseOrderFormComponent implements OnInit {
         const purchaseOrder = response.data;
 
         // Solo permitir edición si está en estado DRAFT
-        if (!purchaseOrder.canBeEdited) {
-          alert('Solo se pueden editar órdenes en estado Borrador');
-          this.goBack();
+        if (purchaseOrder.status !== 'DRAFT') {
+          this.error.set('Solo se pueden editar órdenes en estado Borrador');
+          this.loading.set(false);
           return;
         }
+
+        // El proveedor no se cambia al editar (la API no lo permite)
+        this.purchaseOrderForm.get('supplierId')?.disable({ emitEvent: false });
+        // La API guarda el IVA total de la orden, no por ítem: se deduce la tasa
+        const subtotal = Number(purchaseOrder.subtotal) || 0;
+        const taxRate = subtotal > 0 ? Math.round((Number(purchaseOrder.taxTotal) || 0) / subtotal * 100) : 19;
 
         this.purchaseOrderForm.patchValue({
           supplierId: purchaseOrder.supplierId,
@@ -208,11 +231,11 @@ export class PurchaseOrderFormComponent implements OnInit {
         purchaseOrder.items.forEach(item => {
           const itemForm = this.createItemForm();
           itemForm.patchValue({
-            name: item.name,
-            description: item.description || '',
+            name: item.description,
+            description: item.notes || '',
             quantity: item.quantity,
             unitPrice: item.unitPrice,
-            taxPercentage: item.taxPercentage
+            taxPercentage: taxRate
           });
           this.items.push(itemForm);
         });
@@ -229,63 +252,71 @@ export class PurchaseOrderFormComponent implements OnInit {
   onSubmit(): void {
     if (this.purchaseOrderForm.invalid) {
       this.purchaseOrderForm.markAllAsTouched();
-      alert('Por favor complete todos los campos requeridos');
+      this.error.set('Por favor complete todos los campos requeridos');
       return;
     }
 
     if (this.items.length === 0) {
-      alert('Debe agregar al menos un ítem a la orden');
+      this.error.set('Debe agregar al menos un ítem a la orden');
       return;
     }
 
     this.loading.set(true);
     this.error.set(null);
 
-    const formValue = this.purchaseOrderForm.value;
+    const formValue = this.purchaseOrderForm.getRawValue();
+    // La API recibe la línea como `description` y el detalle como `notes`;
+    // el IVA va como total de la orden (taxTotal)
     const items: CreatePurchaseOrderItemDto[] = formValue.items.map((item: any) => ({
-      name: item.name,
-      description: item.description || undefined,
+      description: item.name,
+      notes: item.description || undefined,
       quantity: parseFloat(item.quantity),
       unitPrice: parseFloat(item.unitPrice),
-      taxPercentage: parseFloat(item.taxPercentage) || 0
     }));
+    const taxTotal = Math.round(this.getTax());
 
     if (this.isEditMode() && this.purchaseOrderId) {
       // Modo edición
       const updateDto: UpdatePurchaseOrderDto = {
-        supplierId: formValue.supplierId,
         type: formValue.type,
         currency: formValue.currency,
         expectedDeliveryDate: formValue.expectedDeliveryDate || undefined,
-        notes: formValue.notes || undefined
+        notes: formValue.notes || undefined,
+        taxTotal,
+        items
       };
 
-      this.purchaseOrdersService.updatePurchaseOrder(this.purchaseOrderId, updateDto).subscribe({
+      const purchaseOrderId = this.purchaseOrderId;
+      this.purchaseOrdersService.updatePurchaseOrder(purchaseOrderId, compactPayload(updateDto)).subscribe({
         next: () => {
-          this.router.navigate(['/purchase-orders']);
+          this.loading.set(false);
+          this.saved.emit(purchaseOrderId);
         },
         error: (error) => {
-          this.error.set(error.message || 'Error al actualizar la orden de compra');
+          this.error.set(apiErrorMessage(error, 'Error al actualizar la orden de compra'));
           this.loading.set(false);
         }
       });
     } else {
       // Modo creación
       const createDto: CreatePurchaseOrderDto = {
+        companyId: localStorage.getItem('tenant_id') || '',
         supplierId: formValue.supplierId,
         type: formValue.type,
         currency: formValue.currency,
         expectedDeliveryDate: formValue.expectedDeliveryDate || undefined,
         notes: formValue.notes || undefined,
+        taxTotal,
         items
       };
 
-      this.purchaseOrdersService.createPurchaseOrder(createDto).subscribe({
-        next: () => {
-          this.router.navigate(['/purchase-orders']);
+      this.purchaseOrdersService.createPurchaseOrder(compactPayload(createDto)).subscribe({
+        next: (response) => {
+          this.loading.set(false);
+          this.saved.emit(response.data.id);
         },
         error: (error) => {
-          this.error.set(error.message || 'Error al crear la orden de compra');
+          this.error.set(apiErrorMessage(error, 'Error al crear la orden de compra'));
           this.loading.set(false);
         }
       });
@@ -293,7 +324,7 @@ export class PurchaseOrderFormComponent implements OnInit {
   }
 
   goBack(): void {
-    this.router.navigate(['/purchase-orders']);
+    this.cancelled.emit();
   }
 
   formatCurrency(amount: number): string {

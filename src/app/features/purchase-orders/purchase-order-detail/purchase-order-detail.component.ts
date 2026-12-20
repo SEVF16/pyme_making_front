@@ -22,11 +22,17 @@ import {
   Package,
   LucideAngularModule
 } from 'lucide-angular';
+import { toLocalDate } from '../../../shared/utils/date.util';
+import { SidebarViewComponent } from '../../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { PurchaseOrderFormComponent } from '../purchase-order-form/purchase-order-form.component';
 
 @Component({
   selector: 'app-purchase-order-detail',
   standalone: true,
   imports: [
+    SidebarViewComponent,
+    PurchaseOrderFormComponent,
     CommonModule,
     ButtonLibComponent,
     LucideAngularModule
@@ -144,11 +150,22 @@ export class PurchaseOrderDetailComponent implements OnInit {
     this.router.navigate(['/purchase-orders']);
   }
 
+  /** Panel lateral de edición */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
   editPurchaseOrder(): void {
-    const po = this.purchaseOrder();
-    if (po) {
-      this.router.navigate(['/purchase-orders', po.id, 'edit']);
+    if (this.purchaseOrder()) {
+      this.formSidebar.visible = true;
     }
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+  }
+
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.loadPurchaseOrder(id);
   }
 
   deletePurchaseOrder(): void {
@@ -243,7 +260,7 @@ export class PurchaseOrderDetailComponent implements OnInit {
     }
 
     const quantityStr = prompt(
-      `Recibir ítem: ${item.name}\nCantidad pendiente: ${item.pendingQuantity}\n\nIngrese cantidad a recibir:`
+      `Recibir ítem: ${item.description}\nCantidad pendiente: ${item.pendingQuantity}\n\nIngrese cantidad a recibir:`
     );
 
     if (!quantityStr) return;
@@ -308,7 +325,7 @@ export class PurchaseOrderDetailComponent implements OnInit {
 
   formatDate(date: Date | string): string {
     if (!date) return '-';
-    const d = new Date(date);
+    const d = toLocalDate(date);
     return d.toLocaleDateString('es-CL', {
       year: 'numeric',
       month: 'long',

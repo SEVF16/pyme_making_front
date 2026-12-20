@@ -2,7 +2,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
@@ -32,6 +32,9 @@ import {
 } from '../../../interfaces/production.interfaces';
 import { ButtonLibComponent } from '../../../shared/components/buttonlib/button-lib.component';
 import { apiErrorMessage } from '../../../shared/utils/http-error.util';
+import { SidebarViewComponent } from '../../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { ProductionOrderFormComponent } from './production-order-form/production-order-form.component';
 
 type StatusFilter = 'all' | 'pending' | 'finished' | 'cancelled';
 export type OrderAction = 'confirm' | 'start' | 'execute' | 'cancel';
@@ -41,7 +44,9 @@ const PENDING: ProductionOrderStatus[] = ['draft', 'confirmed', 'in_process'];
 @Component({
   selector: 'app-production-orders',
   standalone: true,
-  imports: [CommonModule, FormsModule, ToastModule, TooltipModule, InputTextareaModule, LucideAngularModule, ButtonLibComponent],
+  imports: [
+    SidebarViewComponent,
+    ProductionOrderFormComponent,CommonModule, FormsModule, ToastModule, TooltipModule, InputTextareaModule, LucideAngularModule, ButtonLibComponent],
   providers: [MessageService],
   templateUrl: './production-orders.component.html',
   styleUrl: './production-orders.component.scss'
@@ -49,6 +54,7 @@ const PENDING: ProductionOrderStatus[] = ['draft', 'confirmed', 'in_process'];
 export class ProductionOrdersComponent implements OnInit {
   private readonly productionService = inject(ProductionService);
   private readonly router = inject(Router);
+  private readonly sidebarRoute = inject(ActivatedRoute);
   private readonly messages = inject(MessageService);
 
   readonly FactoryIcon = Factory;
@@ -106,6 +112,13 @@ export class ProductionOrdersComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // Accesos directos: ?new=1 abre el formulario de creación
+    if (this.sidebarRoute.snapshot.queryParamMap.get('new') === '1') {
+      this.presetRecipeId = this.sidebarRoute.snapshot.queryParamMap.get('recipeId');
+      setTimeout(() => this.create());
+      this.router.navigate([], { relativeTo: this.sidebarRoute, queryParams: {}, replaceUrl: true });
+    }
+
     this.load();
   }
 
@@ -124,8 +137,25 @@ export class ProductionOrdersComponent implements OnInit {
     });
   }
 
+  /** Receta preseleccionada al crear desde una receta (?recipeId=) */
+  presetRecipeId: string | null = null;
+
+  /** Panel lateral de creación */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
   create(): void {
-    this.router.navigate(['/production/orders/new']);
+    this.formSidebar.visible = true;
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+    this.presetRecipeId = null;
+  }
+
+  /** Registro creado: se abre su ficha */
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.router.navigate(['/production/orders', id]);
   }
 
   view(order: ProductionOrderResponseDto): void {

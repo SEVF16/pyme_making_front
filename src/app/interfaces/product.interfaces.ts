@@ -11,6 +11,37 @@ export interface ProductAdditionalInfo {
 }
 
 /**
+ * Atributo de variante del producto padre (ej: Talla → 38, 39, 40)
+ */
+export interface ProductVariantOption {
+  name: string;
+  values: string[];
+}
+
+/**
+ * Variante a crear o actualizar. Los campos omitidos se heredan del padre.
+ */
+export interface ProductVariantInput {
+  id?: string;
+  attributes: Record<string, string>;
+  sku?: string;
+  price?: number;
+  costPrice?: number;
+  stock?: number;
+  minStock?: number;
+  barcode?: string;
+}
+
+/**
+ * PUT /products/:id/variants — lista completa: con id se actualiza, sin id se crea,
+ * las que no vienen se descontinúan
+ */
+export interface SyncProductVariantsDto {
+  variantOptions?: ProductVariantOption[];
+  variants: ProductVariantInput[];
+}
+
+/**
  * Interface para el modelo de Producto
  * Define la estructura de datos de un producto en el sistema
  */
@@ -47,7 +78,16 @@ export interface Product {
 
   // Estado y relaciones
   isActive?: boolean;
+  status?: 'active' | 'inactive' | 'discontinued' | string;
   companyId: string;
+
+  // Variantes: el padre (hasVariants) no se vende ni lleva stock; se venden sus variantes
+  parentProductId?: string | null;
+  hasVariants?: boolean;
+  variantOptions?: ProductVariantOption[] | null;
+  variantAttributes?: Record<string, string> | null;
+  variantCount?: number;
+  variantStock?: number;
 
   // Auditoría (opcional)
   createdAt?: Date;
@@ -100,15 +140,17 @@ export interface CreateProductDto {
   companyId: string;
   tags?: string[];
   additionalInfo?: ProductAdditionalInfo;
+  /** Si se envían, el producto se crea como padre con estas variantes */
+  variantOptions?: ProductVariantOption[];
+  variants?: ProductVariantInput[];
 }
 
 /**
- * DTO para actualizar un producto existente
- * Todos los campos son opcionales excepto el ID
+ * DTO para actualizar un producto existente (todos los campos opcionales).
+ * El id va en la URL: la API rechaza campos que no conoce (forbidNonWhitelisted).
+ * Las variantes se guardan aparte con PUT /products/:id/variants.
  */
-export interface UpdateProductDto extends Partial<CreateProductDto> {
-  id: string;
-}
+export type UpdateProductDto = Partial<Omit<CreateProductDto, 'variantOptions' | 'variants'>>;
 
 
 /**
@@ -265,6 +307,12 @@ export interface ProductQueryParams {
   lowStock?: boolean;
   outOfStock?: boolean;
   q?:string
+  /** Solo las variantes de este padre */
+  parentProductId?: string;
+  /** Vista de catálogo: oculta las variantes */
+  excludeVariants?: boolean;
+  /** Vista de venta/inventario: oculta los productos padre */
+  excludeVariantParents?: boolean;
 }
 
 export interface PaginatedProductsResponse {
@@ -290,4 +338,8 @@ export interface ProductSummary {
   price: number;
   status: 'active' | 'inactive' | 'discontinued' | string;
   stock: number;
+  hasVariants?: boolean;
+  parentProductId?: string | null;
+  variantCount?: number;
+  variantStock?: number;
 }

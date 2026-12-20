@@ -1,55 +1,116 @@
 // ticket-detail.component.ts
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { MessageService } from 'primeng/api';
-
+import { FormsModule } from '@angular/forms';
 import { TicketsService } from '../../../services/tickets/tickets.service';
-import { ITicket } from '../../../interfaces/tickets/ticket.interface';
-import { Ticket } from '../../../interfaces/tickets/ticket.model';
+import {
+  ITicket,
+  ITicketItem,
+  TICKET_STATUS_LABELS,
+  ticketPaymentMethodLabel
+} from '../../../interfaces/tickets/ticket.interface';
 import { TicketStatus } from '../../../interfaces/tickets/ticket-status.enum';
-
-import { LucideAngularModule, ArrowLeft, Printer, XCircle, FileText } from 'lucide-angular';
+import {
+  LucideAngularModule,
+  ArrowLeft,
+  Ban,
+  ChevronRight,
+  FileText,
+  Info,
+  Printer,
+  Receipt,
+  ShoppingCart,
+  TriangleAlert,
+  User
+} from 'lucide-angular';
 import { ButtonLibComponent } from '../../../shared/components/buttonlib/button-lib.component';
-import { TicketNumberPipe } from '../../../shared/pipes/ticket-number.pipe';
-import { TicketStatusPipe } from '../../../shared/pipes/ticket-status.pipe';
-import { TicketStatusClassPipe } from '../../../shared/pipes/ticket-status-class.pipe';
-import { TicketDisclaimerDirective } from '../../../shared/directives/ticket-disclaimer.directive';
+import { toLocalDate } from '../../../shared/utils/date.util';
+import { apiErrorMessage } from '../../../shared/utils/http-error.util';
+import { TICKET_STATUS_BADGE } from '../../../shared/utils/status-badges';
+
+type TicketAction = 'cancel' | 'convert';
+
+interface TimelineStep {
+  title: string;
+  date: Date | string | null;
+  state: 'done' | 'success' | 'danger' | 'pending';
+}
 
 @Component({
   selector: 'app-ticket-detail',
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     LucideAngularModule,
-    ButtonLibComponent,
-    TicketNumberPipe,
-    TicketStatusPipe,
-    TicketStatusClassPipe,
-    TicketDisclaimerDirective
+    ButtonLibComponent
   ],
   templateUrl: './ticket-detail.component.html',
-  styleUrl: './ticket-detail.component.scss',
-  providers: [MessageService]
+  styleUrl: './ticket-detail.component.scss'
 })
 export class TicketDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private ticketsService = inject(TicketsService);
-  private messageService = inject(MessageService);
 
-  ticket: Ticket | null = null;
-  loading = true;
-  error: string | null = null;
-
-  // Icons
   readonly ArrowLeftIcon = ArrowLeft;
+  readonly TicketIcon = Receipt;
   readonly PrinterIcon = Printer;
-  readonly XCircleIcon = XCircle;
-  readonly FileTextIcon = FileText;
+  readonly CancelIcon = Ban;
+  readonly BoletaIcon = FileText;
+  readonly AlertIcon = TriangleAlert;
+  readonly InfoIcon = Info;
+  readonly ChevronIcon = ChevronRight;
+  readonly CustomerIcon = User;
+  readonly SaleIcon = ShoppingCart;
 
-  // Enum reference for template
-  readonly TicketStatus = TicketStatus;
+  readonly statusBadge = TICKET_STATUS_BADGE;
+
+  readonly ticket = signal<ITicket | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+
+  /** Diálogo de confirmación (reemplaza confirm/prompt del navegador) */
+  readonly pendingAction = signal<TicketAction | null>(null);
+  readonly busy = signal(false);
+  readonly actionError = signal<string | null>(null);
+  reason = '';
+
+  readonly canCancel = computed(() => {
+    const t = this.ticket();
+    return !!t && t.status === TicketStatus.ISSUED && !t.convertedToInvoiceId;
+  });
+
+  readonly canConvert = computed(() => {
+    const t = this.ticket();
+    return !!t && t.status === TicketStatus.ISSUED && !t.convertedToInvoiceId;
+  });
+
+  /** Neto (subtotal - descuentos) */
+  readonly net = computed(() => {
+    const t = this.ticket();
+    return t ? (Number(t.subtotal) || 0) - (Number(t.discountTotal) || 0) : 0;
+  });
+
+  readonly unitCount = computed(() =>
+    (this.ticket()?.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
+  );
+
+  readonly timeline = computed<TimelineStep[]>(() => {
+    const t = this.ticket();
+    if (!t) return [];
+    const steps: TimelineStep[] = [
+      { title: 'Creado', date: t.createdAt, state: 'done' },
+      { title: 'Emitido', date: t.issuedAt, state: t.issuedAt ? 'done' : 'pending' },
+    ];
+    if (t.status === TicketStatus.CANCELLED || t.cancelledAt) {
+      steps.push({ title: 'Anulado', date: t.cancelledAt, state: 'danger' });
+    } else {
+      steps.push({ title: 'Convertido en boleta', date: t.convertedAt, state: t.convertedToInvoiceId ? 'success' : 'pending' });
+    }
+    return steps;
+  });
 
   ngOnInit(): void {
     this.route.params.subscribe(params => {
@@ -61,23 +122,17 @@ export class TicketDetailComponent implements OnInit {
   }
 
   loadTicket(id: string): void {
-    this.loading = true;
-    this.error = null;
+    this.loading.set(true);
+    this.error.set(null);
 
     this.ticketsService.getTicketById(id).subscribe({
       next: (response) => {
-        this.ticket = new Ticket(response.data);
-        this.loading = false;
+        this.ticket.set(response.data);
+        this.loading.set(false);
       },
       error: (error) => {
-        console.error('Error loading ticket:', error);
-        this.error = 'Error al cargar el ticket';
-        this.loading = false;
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Error',
-          detail: 'No se pudo cargar el ticket'
-        });
+        this.error.set(apiErrorMessage(error, 'No se pudo cargar el ticket'));
+        this.loading.set(false);
       }
     });
   }
@@ -87,114 +142,103 @@ export class TicketDetailComponent implements OnInit {
   }
 
   printTicket(): void {
-    if (!this.ticket) return;
-    this.router.navigate(['/tickets', this.ticket.id, 'print']);
+    const t = this.ticket();
+    if (t) this.router.navigate(['/tickets', t.id, 'print']);
   }
 
-  cancelTicket(): void {
-    if (!this.ticket || !this.ticket.canCancel()) return;
+  openCustomer(): void {
+    const id = this.ticket()?.customerId;
+    if (id) this.router.navigate(['/customers', id]);
+  }
 
-    const confirmed = confirm(
-      `¿Está seguro de cancelar el ticket ${this.ticket.ticketNumber}?\n\nEsta acción no se puede deshacer.`
-    );
+  openBoleta(): void {
+    const id = this.ticket()?.convertedToInvoiceId;
+    if (id) this.router.navigate(['/invoices', id]);
+  }
 
-    if (confirmed) {
-      const reason = prompt('Ingrese el motivo de cancelación (opcional):');
+  openSale(): void {
+    const id = this.ticket()?.posSaleId;
+    if (id) this.router.navigate(['/pos/sales', id]);
+  }
 
-      this.ticketsService.cancelTicket(this.ticket.id, reason || undefined).subscribe({
-        next: (response) => {
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Éxito',
-            detail: 'Ticket cancelado exitosamente'
-          });
-          this.loadTicket(this.ticket!.id);
+  // ===== ACCIONES =====
+
+  ask(action: TicketAction): void {
+    this.reason = '';
+    this.actionError.set(null);
+    this.pendingAction.set(action);
+  }
+
+  closeDialog(): void {
+    if (!this.busy()) this.pendingAction.set(null);
+  }
+
+  confirmAction(): void {
+    const t = this.ticket();
+    const action = this.pendingAction();
+    if (!t || !action || this.busy()) return;
+
+    this.busy.set(true);
+    if (action === 'cancel') {
+      this.ticketsService.cancelTicket(t.id, this.reason.trim() || undefined).subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.pendingAction.set(null);
+          this.loadTicket(t.id);
         },
-        error: (error) => {
-          console.error('Error cancelling ticket:', error);
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: error.error?.message || 'Error al cancelar el ticket'
-          });
-        }
+        error: (error) => this.failAction(error, 'Error al anular el ticket'),
+      });
+    } else {
+      this.ticketsService.convertToBoleta(t.id).subscribe({
+        next: (response) => {
+          this.busy.set(false);
+          this.pendingAction.set(null);
+          const invoiceId = response.data?.invoice?.id;
+          if (invoiceId) {
+            this.router.navigate(['/invoices', invoiceId]);
+          } else {
+            this.loadTicket(t.id);
+          }
+        },
+        error: (error) => this.failAction(error, 'Error al convertir el ticket en boleta'),
       });
     }
   }
 
-  convertToBoleta(): void {
-    if (!this.ticket || !this.ticket.canConvert()) return;
-
-    const confirmed = confirm(
-      '⚠️ ADVERTENCIA\n\n' +
-      'La conversión de Ticket a Boleta es IRREVERSIBLE.\n\n' +
-      '- Se generará un DTE válido tributariamente\n' +
-      '- El ticket no podrá modificarse\n' +
-      '- El ticket no podrá cancelarse (deberá cancelar la boleta)\n\n' +
-      '¿Está seguro de continuar?'
-    );
-
-    if (confirmed) {
-      this.ticketsService.convertToBoleta(this.ticket.id).subscribe({
-        next: (response) => {
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Éxito',
-            detail: 'Ticket convertido a boleta exitosamente'
-          });
-
-          // Navegar a la boleta generada
-          const invoiceId = response.data.invoice.id;
-          this.router.navigate(['/invoices', invoiceId]);
-        },
-        error: (error) => {
-          console.error('Error converting ticket:', error);
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: error.error?.message || 'Error al convertir el ticket'
-          });
-        }
-      });
-    }
+  private failAction(error: unknown, fallback: string): void {
+    this.busy.set(false);
+    this.pendingAction.set(null);
+    this.actionError.set(apiErrorMessage(error, fallback));
   }
 
-  formatDate(date: Date | string | null): string {
-    if (!date) return 'N/A';
-    const d = new Date(date);
-    return d.toLocaleDateString('es-CL', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+  // ===== UTILIDADES =====
+
+  getStatusLabel(status: string): string {
+    return TICKET_STATUS_LABELS[status] || status;
+  }
+
+  paymentMethodLabel(method: string | null | undefined): string {
+    return ticketPaymentMethodLabel(method);
+  }
+
+  itemDiscount(item: ITicketItem): string {
+    if (Number(item.discountPercentage) > 0) return `${Number(item.discountPercentage)}%`;
+    if (Number(item.discountAmount) > 0) return '-' + this.formatCurrency(item.discountAmount);
+    return '—';
+  }
+
+  formatDateTime(date: Date | string | null | undefined): string {
+    if (!date) return '—';
+    return toLocalDate(date).toLocaleString('es-CL', {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
     });
   }
 
-  formatCurrency(amount: number): string {
+  formatCurrency(amount: number | string | null | undefined): string {
     return new Intl.NumberFormat('es-CL', {
       style: 'currency',
       currency: 'CLP',
       minimumFractionDigits: 0
-    }).format(amount);
-  }
-
-  formatPaymentMethod(method: string): string {
-    const methods: Record<string, string> = {
-      'cash': 'Efectivo',
-      'transfer': 'Transferencia',
-      'credit_card': 'Tarjeta de Crédito',
-      'debit_card': 'Tarjeta de Débito'
-    };
-    return methods[method] || method;
-  }
-
-  getStatusBadgeClass(status: TicketStatus): string {
-    const classes: Record<TicketStatus, string> = {
-      [TicketStatus.DRAFT]: 'badge-warning',
-      [TicketStatus.ISSUED]: 'badge-success',
-      [TicketStatus.CANCELLED]: 'badge-danger'
-    };
-    return classes[status] || 'badge-secondary';
+    }).format(Number(amount) || 0);
   }
 }

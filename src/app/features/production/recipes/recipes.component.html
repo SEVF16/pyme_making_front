@@ -155,9 +155,6 @@
                       <lucide-angular [img]="FactoryIcon" size="16"></lucide-angular>
                     </button>
                   }
-                  <button type="button" class="icon-btn" pTooltip="Editar" tooltipPosition="top" (click)="edit(r, $event)" aria-label="Editar">
-                    <lucide-angular [img]="EditIcon" size="16"></lucide-angular>
-                  </button>
                   <button type="button" class="icon-btn" [pTooltip]="r.isActive ? 'Desactivar' : 'Activar'" tooltipPosition="top"
                           (click)="toggle(r, $event)" [disabled]="busyId() === r.id" [attr.aria-label]="r.isActive ? 'Desactivar' : 'Activar'">
                     <lucide-angular [img]="r.isActive ? PowerOffIcon : PowerIcon" size="16"></lucide-angular>
@@ -185,3 +182,10 @@
     </div>
   </div>
 }
+
+<!-- Formulario de creación (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Nueva receta" (onHide)="closeForm()">
+  <ng-template #content>
+    <app-recipe-form (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-recipe-form>
+  </ng-template>
+</app-sidebar-view>

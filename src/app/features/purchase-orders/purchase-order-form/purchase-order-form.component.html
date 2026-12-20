@@ -1,14 +1,4 @@
 <div class="purchase-order-form-container">
-  <div class="form-header">
-    <app-button-lib
-      [configuration]="backButtonConfig"
-      (buttonClick)="goBack()"
-    />
-    <h1 class="form-title">
-      {{ isEditMode() ? 'Editar Orden de Compra' : 'Nueva Orden de Compra' }}
-    </h1>
-  </div>
-
   @if (loading() && isEditMode()) {
     <div class="loading-container">
       <div class="spinner"></div>
@@ -214,16 +204,14 @@
       </div>
 
       <!-- Acciones -->
-      <div class="form-actions">
+      <div class="sidebar-form-actions">
         <app-button-lib
           [configuration]="backButtonConfig"
           (buttonClick)="goBack()"
-          type="button"
         />
         <app-button-lib
           [configuration]="saveButtonConfig"
-          type="submit"
-          
+          (buttonClick)="onSubmit()"
         />
       </div>
     </form>

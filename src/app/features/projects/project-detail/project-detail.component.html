@@ -195,7 +195,7 @@
                 />
                 <app-button-lib
                   [configuration]="saveTaskButtonConfig"
-                  type="submit"
+                  (buttonClick)="submitTask()"
                 />
               </div>
             </form>
@@ -296,7 +296,7 @@
                 />
                 <app-button-lib
                   [configuration]="saveTimeButtonConfig"
-                  type="submit"
+                  (buttonClick)="submitTime()"
                 />
               </div>
             </form>
@@ -427,3 +427,12 @@
     </div>
   }
 </div>
+
+<!-- Formulario de edición (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Editar proyecto" (onHide)="closeForm()">
+  <ng-template #content>
+    @if (project(); as record) {
+      <app-project-form [recordId]="record.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-project-form>
+    }
+  </ng-template>
+</app-sidebar-view>

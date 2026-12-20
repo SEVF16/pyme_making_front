@@ -1,0 +1,211 @@
+<p-toast></p-toast>
+
+<button type="button" class="back-link" (click)="back()">
+  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> Volver a proveedores
+</button>
+
+@if (loading() && !supplier()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
+      </div>
+    </div>
+  </div>
+} @else if (error()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar el proveedor</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions d-flex gap-2 justify-content-center">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="back()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Reintentar', variant: 'primary' }" (buttonClick)="load()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (supplier()) {
+  @if (supplier(); as s) {
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="page-header-icon"><lucide-angular [img]="SupplierIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title">{{ s.displayName }}</h1>
+          <span class="badge with-dot" [ngClass]="s.status === 'active' ? 'success' : (s.status === 'blocked' ? 'danger' : 'neutral')">
+            {{ statusLabels[s.status] || s.status }}
+          </span>
+          <span class="badge neutral">{{ typeLabels[s.businessType] || s.businessType }}</span>
+        </div>
+        <p class="page-subtitle pd-subtitle">
+          @if (s.supplierCode) { <span class="code-chip">{{ s.supplierCode }}</span> }
+          <span>RUT {{ s.rut }}</span>
+          @if (s.category) { <span class="pd-dot">·</span><span>{{ s.category }}</span> }
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      <app-button-lib [configuration]="{ text: 'Nueva orden de compra', icon: PlusIcon, variant: 'secondary' }" (buttonClick)="newOrder()"></app-button-lib>
+      <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'primary' }" (buttonClick)="edit()"></app-button-lib>
+    </div>
+  </header>
+
+  @if (s.status === 'blocked') {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Proveedor bloqueado: revisa su situación antes de emitir nuevas órdenes de compra.</span>
+    </div>
+  }
+
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Total comprado</span></div>
+      <span class="kpi-value">{{ formatCurrency(totalPurchased()) }}</span>
+      <span class="kpi-meta">{{ activeOrders().length }} {{ activeOrders().length === 1 ? 'orden' : 'órdenes' }} de compra (sin anuladas)</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Órdenes abiertas</span></div>
+      <span class="kpi-value">{{ openOrders() }}</span>
+      <span class="kpi-meta">Pendientes de recibir o aprobar</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Condición de pago</span></div>
+      <span class="kpi-value" [class.pd-kpi-muted]="!paymentTermsLabel()">{{ paymentTermsLabel() || 'Sin definir' }}</span>
+      <span class="kpi-meta">{{ s.paymentTerms?.description || 'Plazo para pagar sus facturas' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Tiempo de entrega</span></div>
+      <span class="kpi-value" [class.pd-kpi-muted]="!s.deliveryLeadTimeDays">
+        {{ s.deliveryLeadTimeDays ? s.deliveryLeadTimeDays + ' días' : 'Sin definir' }}
+      </span>
+      <span class="kpi-meta">
+        @if (s.minimumOrderAmount) { Pedido mínimo {{ formatCurrency(s.minimumOrderAmount) }} } @else { Sin pedido mínimo }
+      </span>
+    </article>
+  </section>
+
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Órdenes de compra</h2>
+            <p>Compras realizadas a este proveedor. Haz clic en una para ver su detalle.</p>
+          </div>
+        </div>
+        @if (ordersLoading()) {
+          <div class="surface-card-body"><span class="skeleton line" style="width: 100%"></span></div>
+        } @else if (orders().length) {
+          <div class="table-responsive">
+            <table class="table table-hover pd-table">
+              <thead>
+                <tr>
+                  <th>N° orden</th>
+                  <th>Fecha</th>
+                  <th>Estado</th>
+                  <th class="text-end">Total</th>
+                  <th class="pd-col-chevron"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (o of orders(); track o.id) {
+                  <tr class="row-link" (click)="openOrder(o)">
+                    <td><span class="cell-title font-mono">{{ o.orderNumber }}</span></td>
+                    <td>{{ formatDate(o.orderDate || o.createdAt) }}</td>
+                    <td><span class="badge with-dot" [ngClass]="poStatusBadge[o.status] || 'neutral'">{{ poStatusLabels[o.status] || o.status }}</span></td>
+                    <td class="text-end num">{{ formatCurrency(o.total) }}</td>
+                    <td class="pd-col-chevron"><lucide-angular [img]="ChevronIcon" size="16"></lucide-angular></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="surface-card-body">
+            <div class="pd-empty">
+              Aún no hay órdenes de compra para este proveedor.
+            </div>
+          </div>
+        }
+      </section>
+
+      @if (additionalEntries().length) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Información adicional</h2></div>
+          <div class="surface-card-body">
+            <dl class="pd-detail-list">
+              @for (entry of additionalEntries(); track entry[0]) {
+                <div><dt>{{ infoLabel(entry[0]) }}</dt><dd>{{ entry[1] }}</dd></div>
+              }
+            </dl>
+          </div>
+        </section>
+      }
+    </div>
+
+    <aside class="pd-aside">
+      <!-- Contacto -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Contacto</h3></div>
+        <div class="surface-card-body">
+          <ul class="sd-contact">
+            @if (s.email) {
+              <li><lucide-angular [img]="MailIcon" size="15"></lucide-angular><a [href]="'mailto:' + s.email">{{ s.email }}</a></li>
+            }
+            @if (s.phone) {
+              <li><lucide-angular [img]="PhoneIcon" size="15"></lucide-angular><a [href]="'tel:' + s.phone">{{ s.phone }}</a></li>
+            }
+            @if (s.website) {
+              <li><lucide-angular [img]="WebIcon" size="15"></lucide-angular><a [href]="s.website" target="_blank" rel="noopener">{{ s.website }}</a></li>
+            }
+            @if (addressLine()) {
+              <li><lucide-angular [img]="MapIcon" size="15"></lucide-angular><span>{{ addressLine() }}@if (s.postalCode) { · {{ s.postalCode }} }</span></li>
+            }
+          </ul>
+        </div>
+      </section>
+
+      <!-- Detalles -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Detalles</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div><dt>RUT</dt><dd class="font-mono">{{ s.rut }}</dd></div>
+            <div><dt>Código</dt><dd class="font-mono">{{ s.supplierCode || '—' }}</dd></div>
+            <div><dt>Tipo</dt><dd>{{ typeLabels[s.businessType] || s.businessType }}</dd></div>
+            <div><dt>Estado</dt><dd>{{ statusLabels[s.status] || s.status }}</dd></div>
+            @if (s.supplierRating) { <div><dt>Calificación</dt><dd>{{ s.supplierRating }} / 5</dd></div> }
+            @if (s.reliabilityScore) { <div><dt>Confiabilidad</dt><dd>{{ s.reliabilityScore }}%</dd></div> }
+            <div><dt>Creado</dt><dd>{{ formatDate(s.createdAt) }}</dd></div>
+            <div><dt>Actualizado</dt><dd>{{ formatDate(s.updatedAt) }}</dd></div>
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
+  }
+}
+
+<!-- ===================== EDICIÓN ===================== -->
+<app-sidebar-view [config]="editSidebar" title="Editar proveedor" (onHide)="closeEditor()">
+  <ng-template #content>
+    @if (editing(); as current) {
+      <app-supplier-form [supplier]="current" (supplierChange)="onSupplierChange($event)"></app-supplier-form>
+    }
+  </ng-template>
+  <ng-template #footer>
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving() }" (buttonClick)="closeEditor()"></app-button-lib>
+      <app-button-lib
+        [configuration]="{ text: 'Guardar cambios', icon: EditIcon, variant: 'primary', disabled: !formValid() || saving(), loading: saving() }"
+        (buttonClick)="save()">
+      </app-button-lib>
+    </div>
+  </ng-template>
+</app-sidebar-view>

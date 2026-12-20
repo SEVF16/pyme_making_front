@@ -47,3 +47,10 @@
     }
   }
 </div>
+
+<!-- Formulario de creación (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Nuevo proyecto" (onHide)="closeForm()">
+  <ng-template #content>
+    <app-project-form (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-project-form>
+  </ng-template>
+</app-sidebar-view>

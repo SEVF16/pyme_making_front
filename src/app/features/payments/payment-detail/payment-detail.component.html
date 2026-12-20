@@ -1,131 +1,256 @@
-<div class="payment-detail-container">
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando pago...</p>
-    </div>
-  }
+<button type="button" class="back-link" (click)="goBack()">
+  <lucide-angular [img]="ArrowLeftIcon" size="15"></lucide-angular> Volver a pagos
+</button>
 
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <app-button-lib
-        [configuration]="backButtonConfig"
-        (buttonClick)="goBack()"
-      />
-    </div>
-  }
-
-  @if (payment() && !loading()) {
-    <div class="payment-content">
-      <div class="payment-header">
-        <div class="header-left">
-          <app-button-lib
-            [configuration]="backButtonConfig"
-            (buttonClick)="goBack()"
-          />
-          <div class="header-info">
-            <h1 class="payment-number">{{ payment()!.paymentNumber }}</h1>
-            <span
-              class="status-badge"
-              [style.background-color]="getStatusColor(payment()!.status)"
-            >
-              {{ getStatusLabel(payment()!.status) }}
-            </span>
-          </div>
-        </div>
-        <div class="header-actions">
-          @if (payment()!.isPending) {
-            <app-button-lib
-              [configuration]="processButtonConfig"
-              (buttonClick)="processPayment()"
-            />
-          }
-          @if (payment()!.isPending) {
-            <app-button-lib
-              [configuration]="editButtonConfig"
-              (buttonClick)="editPayment()"
-            />
-          }
-          @if (payment()!.canBeCancelled) {
-            <app-button-lib
-              [configuration]="cancelButtonConfig"
-              (buttonClick)="cancelPayment()"
-            />
-          }
-          @if (payment()!.isPending || payment()!.status === 'FAILED') {
-            <app-button-lib
-              [configuration]="deleteButtonConfig"
-              (buttonClick)="deletePayment()"
-            />
-          }
-        </div>
+@if (loading() && !payment()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
       </div>
-
-      <div class="info-section">
-        <h2 class="section-title">Información General</h2>
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="info-label">Tipo:</span>
-            <span class="info-value">{{ getTypeLabel(payment()!.type) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Método:</span>
-            <span class="info-value">{{ getMethodLabel(payment()!.paymentMethod) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Fecha:</span>
-            <span class="info-value">{{ formatDate(payment()!.paymentDate) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Monto:</span>
-            <span class="info-value">{{ formatCurrency(payment()!.amount, payment()!.currency) }}</span>
-          </div>
-          @if (payment()!.transactionReference) {
-            <div class="info-item">
-              <span class="info-label">Referencia:</span>
-              <span class="info-value">{{ payment()!.transactionReference }}</span>
-            </div>
-          }
-          @if (payment()!.processedAt) {
-            <div class="info-item">
-              <span class="info-label">Procesado:</span>
-              <span class="info-value">{{ formatDate(payment()!.processedAt!) }}</span>
-            </div>
-          }
-        </div>
+    </div>
+  </div>
+} @else if (error() && !payment()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar el pago</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="goBack()"></app-button-lib>
       </div>
+    </div>
+  </div>
+} @else if (payment()) {
+  @if (payment(); as p) {
 
-      @if (payment()!.partnerData) {
-        <div class="info-section">
-          <h2 class="section-title">Datos del Cliente/Proveedor</h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Nombre:</span>
-              <span class="info-value">{{ payment()!.partnerData!.name }}</span>
-            </div>
-            @if (payment()!.partnerData!.rut) {
-              <div class="info-item">
-                <span class="info-label">RUT:</span>
-                <span class="info-value">{{ payment()!.partnerData!.rut }}</span>
-              </div>
-            }
-            @if (payment()!.partnerData!.email) {
-              <div class="info-item">
-                <span class="info-label">Email:</span>
-                <span class="info-value">{{ payment()!.partnerData!.email }}</span>
-              </div>
-            }
-          </div>
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="page-header-icon"><lucide-angular [img]="PaymentIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title font-mono">{{ p.paymentNumber }}</h1>
+          <span class="badge with-dot" [ngClass]="statusBadge[p.status] || 'neutral'">{{ getStatusLabel(p.status) }}</span>
+          <span class="badge neutral">{{ isInbound() ? '↓ Recibido' : '↑ Realizado' }}</span>
         </div>
+        <p class="page-subtitle pd-subtitle">
+          <span>{{ getMethodLabel(p.paymentMethod) }}</span>
+          <span class="pd-dot">·</span>
+          <span>{{ formatDate(p.paymentDate) }}</span>
+          @if (p.partnerData?.name) {
+            <span class="pd-dot">·</span>
+            <span>{{ p.partnerData?.name }}</span>
+          }
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      @if (can().delete) {
+        <app-button-lib [configuration]="{ text: 'Eliminar', icon: TrashIcon, variant: 'secondary' }" (buttonClick)="ask('delete')"></app-button-lib>
       }
-
-      @if (payment()!.notes) {
-        <div class="info-section">
-          <h2 class="section-title">Notas</h2>
-          <p class="note-text">{{ payment()!.notes }}</p>
-        </div>
+      @if (can().cancel) {
+        <app-button-lib [configuration]="{ text: 'Cancelar', icon: CancelIcon, variant: 'secondary' }" (buttonClick)="ask('cancel')"></app-button-lib>
+      }
+      @if (can().fail) {
+        <app-button-lib [configuration]="{ text: 'Marcar fallido', icon: AlertIcon, variant: 'secondary' }" (buttonClick)="ask('fail')"></app-button-lib>
+      }
+      @if (can().refund) {
+        <app-button-lib [configuration]="{ text: 'Reembolsar', icon: RefundIcon, variant: 'secondary' }" (buttonClick)="ask('refund')"></app-button-lib>
+      }
+      @if (can().edit) {
+        <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'secondary' }" (buttonClick)="editPayment()"></app-button-lib>
+      }
+      @if (can().process) {
+        <app-button-lib [configuration]="{ text: 'Confirmar pago', icon: ProcessIcon, variant: 'primary' }" (buttonClick)="ask('process')"></app-button-lib>
       }
     </div>
+  </header>
+
+  @if (actionError()) {
+    <div class="alert alert-danger pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>{{ actionError() }}</span>
+    </div>
   }
-</div>
+  @if (p.status === 'PENDING' || p.status === 'PROCESSING') {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Pago por confirmar: usa «Confirmar pago» cuando el dinero esté {{ isInbound() ? 'recibido' : 'transferido' }}.</span>
+    </div>
+  } @else if (p.status === 'FAILED') {
+    <div class="alert alert-danger pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>El pago falló. Puedes cancelarlo o eliminarlo y registrar uno nuevo.</span>
+    </div>
+  }
+
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Monto</span></div>
+      <span class="kpi-value" [class.pd-in]="isInbound()" [class.pd-out]="!isInbound()">{{ formatCurrency(p.amount) }}</span>
+      <span class="kpi-meta">{{ getTypeLabel(p.type) }} · {{ p.currency }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Medio de pago</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ getMethodLabel(p.paymentMethod) }}</span>
+      <span class="kpi-meta">{{ p.transactionReference ? 'Ref. ' + p.transactionReference : 'Sin referencia' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Fecha de pago</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ formatDate(p.paymentDate) }}</span>
+      <span class="kpi-meta">Registrado {{ formatDateTime(p.createdAt) }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Confirmación</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ p.processedAt ? formatDate(p.processedAt) : 'Pendiente' }}</span>
+      <span class="kpi-meta">{{ p.processedBy ? 'Por ' + p.processedBy : (p.cancelledAt ? 'Anulado ' + formatDate(p.cancelledAt) : 'Aún sin confirmar') }}</span>
+    </article>
+  </section>
+
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
+
+      <!-- Documento vinculado -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>{{ isInbound() ? 'Factura cobrada' : 'Orden de compra pagada' }}</h2>
+            <p>Documento al que se imputa este pago.</p>
+          </div>
+        </div>
+        <div class="surface-card-body">
+          @if (linkedDocument(); as doc) {
+            <button type="button" class="pd-record-link" (click)="openDocument()">
+              <span class="pd-record-link-icon">
+                <lucide-angular [img]="doc.kind === 'invoice' ? InvoiceIcon : PurchaseIcon" size="16"></lucide-angular>
+              </span>
+              <span class="min-w-0">
+                <span class="cell-title d-block font-mono">{{ doc.number || (doc.kind === 'invoice' ? 'Factura' : 'Orden de compra') }}</span>
+                <span class="cell-sub">{{ doc.detail || 'Abrir documento' }}</span>
+              </span>
+              <lucide-angular [img]="ChevronIcon" size="16"></lucide-angular>
+            </button>
+          } @else {
+            <div class="pd-empty">Este pago no está asociado a ningún documento.</div>
+          }
+        </div>
+      </section>
+
+      <!-- Detalle bancario / tarjeta -->
+      @if (p.bankDetails?.bankName || p.bankDetails?.accountNumber || p.cardDetails?.last4Digits) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Datos del medio de pago</h2></div>
+          <div class="surface-card-body">
+            <dl class="pd-detail-list">
+              @if (p.bankDetails?.bankName) { <div><dt>Banco</dt><dd>{{ p.bankDetails?.bankName }}</dd></div> }
+              @if (p.bankDetails?.accountNumber) { <div><dt>Cuenta</dt><dd class="font-mono">{{ p.bankDetails?.accountNumber }}</dd></div> }
+              @if (p.cardDetails?.cardType) { <div><dt>Tarjeta</dt><dd>{{ p.cardDetails?.cardType }}</dd></div> }
+              @if (p.cardDetails?.last4Digits) { <div><dt>Terminación</dt><dd class="font-mono">•••• {{ p.cardDetails?.last4Digits }}</dd></div> }
+              @if (p.cardDetails?.cardHolderName) { <div><dt>Titular</dt><dd>{{ p.cardDetails?.cardHolderName }}</dd></div> }
+            </dl>
+          </div>
+        </section>
+      }
+
+      <!-- Notas -->
+      @if (p.notes || p.internalNotes) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Notas</h2></div>
+          <div class="surface-card-body">
+            @if (p.notes) {
+              <span class="doc-note-label">Notas</span>
+              <p class="doc-note">{{ p.notes }}</p>
+            }
+            @if (p.internalNotes) {
+              <span class="doc-note-label">Notas internas e historial</span>
+              <p class="doc-note">{{ p.internalNotes }}</p>
+            }
+          </div>
+        </section>
+      }
+    </div>
+
+    <!-- ===================== COLUMNA LATERAL ===================== -->
+    <aside class="pd-aside">
+      <!-- Contraparte -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>{{ isInbound() ? 'Pagador' : 'Beneficiario' }}</h3></div>
+        <div class="surface-card-body">
+          @if (p.partnerData?.name) {
+            <dl class="pd-detail-list">
+              <div class="pd-span-2"><dt>Nombre</dt><dd>{{ p.partnerData?.name }}</dd></div>
+              @if (p.partnerData?.rut) { <div><dt>RUT</dt><dd>{{ p.partnerData?.rut }}</dd></div> }
+              @if (p.partnerData?.phone) { <div><dt>Teléfono</dt><dd>{{ p.partnerData?.phone }}</dd></div> }
+              @if (p.partnerData?.email) { <div class="pd-span-2"><dt>Email</dt><dd>{{ p.partnerData?.email }}</dd></div> }
+            </dl>
+          } @else {
+            <div class="pd-empty">Sin datos de la contraparte; revisa el documento vinculado.</div>
+          }
+        </div>
+      </section>
+
+      <!-- Detalles -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Detalles</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div><dt>Tipo</dt><dd>{{ getTypeLabel(p.type) }}</dd></div>
+            <div><dt>Estado</dt><dd>{{ getStatusLabel(p.status) }}</dd></div>
+            <div><dt>Moneda</dt><dd>{{ p.currency }}</dd></div>
+            @if (p.currency !== 'CLP') {
+              <div><dt>Tipo de cambio</dt><dd>{{ p.exchangeRate }}</dd></div>
+              <div class="pd-span-2"><dt>Monto en CLP</dt><dd>{{ formatCurrency(p.amountInBaseCurrency, 'CLP') }}</dd></div>
+            }
+            <div class="pd-span-2"><dt>Referencia</dt><dd class="font-mono">{{ p.transactionReference || '—' }}</dd></div>
+            <div><dt>Creado</dt><dd>{{ formatDateTime(p.createdAt) }}</dd></div>
+            <div><dt>Actualizado</dt><dd>{{ formatDateTime(p.updatedAt) }}</dd></div>
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
+  }
+}
+
+<!-- Confirmación de acciones -->
+@if (dialog(); as d) {
+  <div class="confirm-overlay" (click)="closeDialog()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon" [ngClass]="d.tone">
+        @switch (pendingAction()) {
+          @case ('process') { <lucide-angular [img]="ProcessIcon" size="20"></lucide-angular> }
+          @case ('cancel') { <lucide-angular [img]="CancelIcon" size="20"></lucide-angular> }
+          @case ('refund') { <lucide-angular [img]="RefundIcon" size="20"></lucide-angular> }
+          @case ('fail') { <lucide-angular [img]="AlertIcon" size="20"></lucide-angular> }
+          @default { <lucide-angular [img]="TrashIcon" size="20"></lucide-angular> }
+        }
+      </span>
+      <h3>{{ d.title }}</h3>
+      <p>{{ d.message }}</p>
+      @if (d.askReason) {
+        <div class="confirm-field">
+          <label class="form-label" for="payment-reason">Motivo (opcional)</label>
+          <textarea id="payment-reason" class="form-control" rows="3" maxlength="500" [(ngModel)]="reason" [disabled]="busy()"></textarea>
+        </div>
+      }
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary', disabled: busy() }" (buttonClick)="closeDialog()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: d.confirmText, variant: d.variant, loading: busy(), disabled: busy() }" (buttonClick)="confirmAction()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de edición -->
+<app-sidebar-view [config]="formSidebar" title="Editar pago" (onHide)="closeForm()">
+  <ng-template #content>
+    @if (payment(); as p) {
+      <app-payment-form [recordId]="p.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-payment-form>
+    }
+  </ng-template>
+</app-sidebar-view>

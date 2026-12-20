@@ -1,3 +1,4 @@
+<p-toast></p-toast>
 <div class="d-flex flex-column gap-4">
     <div class="row g-4">
     <div class="col">
@@ -49,8 +50,7 @@
         label="Categoría"
         placeholder="Selecciona una categoría"
         [options]="categories"
-        [control]="productForm.get('category')"
-        formControlName="category">
+        [control]="productForm.get('category')">
         </app-select-lib>
     </div>
     <div class="col">
@@ -73,12 +73,20 @@
 </div>
 <div class="row g-4">
     <div class="col">
+        @if (hasVariants) {
+            <div class="variant-stock-total">
+                <label>Stock producto</label>
+                <div class="variant-stock-value">{{ totalVariantStock() | number }} u.</div>
+                <span class="field-hint">Suma de las variantes: el stock se ingresa en cada una</span>
+            </div>
+        } @else {
         <app-input 
             [label]="'Stock producto'"
             [placeholder]="'Stock producto'"
             [control]="productForm.get('stock')"
             [minLength]="3">
         </app-input>
+        }
     </div>
     
     <div class="col">
@@ -117,6 +125,133 @@
         </app-input>
     </div>
 </div>
+<!-- ===================== VARIANTES ===================== -->
+@if (!isVariant) {
+<section class="surface-card variants-card">
+    <div class="surface-card-header">
+        <div class="variants-heading">
+            <lucide-angular [img]="VariantsIcon" size="18" class="text-primary"></lucide-angular>
+            <div>
+                <h2>Variantes</h2>
+                <p>Para productos con tallas, colores u otras opciones. Cada variante tiene su propio SKU, precio y stock.</p>
+            </div>
+        </div>
+        <div class="variants-toggle">
+            <span>{{ hasVariants ? 'Con variantes' : 'Sin variantes' }}</span>
+            <p-inputSwitch
+                [ngModel]="hasVariants"
+                (ngModelChange)="toggleVariants($event)"
+                [disabled]="variantsLocked"
+                [pTooltip]="variantsLocked ? 'El producto ya tiene variantes: quítalas una a una desde la lista' : ''"
+                tooltipPosition="left">
+            </p-inputSwitch>
+        </div>
+    </div>
+
+    @if (hasVariants) {
+    <div class="surface-card-body">
+        <!-- Atributos -->
+        <div class="variant-options">
+            <div class="variant-options-head">
+                <span class="variant-col-name">Atributo</span>
+                <span class="variant-col-values">Valores (separados por coma)</span>
+            </div>
+            @for (option of variantOptionRows; track $index; let i = $index) {
+                <div class="variant-option-row">
+                    <input pInputText class="variant-col-name" [(ngModel)]="option.name" (ngModelChange)="emitChange()" placeholder="Ej: Talla" maxlength="40" />
+                    <input pInputText class="variant-col-values" [(ngModel)]="option.valuesText" (ngModelChange)="emitChange()" placeholder="Ej: 38, 39, 40, 41" />
+                    <button type="button" class="icon-btn" pTooltip="Quitar atributo" tooltipPosition="top" (click)="removeOption(i)" aria-label="Quitar atributo">
+                        <lucide-angular [img]="TrashIcon" size="16"></lucide-angular>
+                    </button>
+                </div>
+            }
+            <div class="variant-options-actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addOption()" [disabled]="variantOptionRows.length >= 4">
+                    <lucide-angular [img]="PlusIcon" size="14"></lucide-angular> Agregar atributo
+                </button>
+                <button type="button" class="btn btn-sm btn-primary" (click)="generateVariants()" [disabled]="!combinationCount()">
+                    <lucide-angular [img]="GenerateIcon" size="14"></lucide-angular>
+                    Generar combinaciones @if (combinationCount()) { ({{ combinationCount() }}) }
+                </button>
+            </div>
+        </div>
+
+        @if (variantsError) {
+            <div class="alert alert-warning variants-alert">{{ variantsError }}</div>
+        }
+
+        <!-- Grilla -->
+        @if (loadingVariants) {
+            <div class="variants-empty">Cargando variantes…</div>
+        } @else if (variantRows.length) {
+            <div class="table-responsive variants-editor">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th class="col-variant">Variante</th>
+                            <th class="col-sku">SKU</th>
+                            <th class="col-money">Precio</th>
+                            <th class="col-money">Costo</th>
+                            <th class="col-qty">{{ variantsLocked ? 'Stock' : 'Stock inicial' }}</th>
+                            <th class="col-barcode">Cód. barras</th>
+                            <th class="col-actions"><span class="visually-hidden">Quitar</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (row of variantRows; track $index; let i = $index) {
+                            <tr>
+                                <td class="col-variant">
+                                    <span class="cell-title">{{ variantLabel(row) }}</span>
+                                    @if (!row.id) { <span class="badge info">Nueva</span> }
+                                </td>
+                                <td class="col-sku">
+                                    <input pInputText [(ngModel)]="row.sku" (ngModelChange)="emitChange()" [placeholder]="skuPlaceholder(row)" maxlength="50" />
+                                </td>
+                                <td class="col-money">
+                                    <p-inputNumber [(ngModel)]="row.price" (ngModelChange)="emitChange()" [min]="0" mode="decimal" locale="es-CL" [maxFractionDigits]="0" placeholder="Del producto" inputStyleClass="w-100"></p-inputNumber>
+                                </td>
+                                <td class="col-money">
+                                    <p-inputNumber [(ngModel)]="row.costPrice" (ngModelChange)="emitChange()" [min]="0" mode="decimal" locale="es-CL" [maxFractionDigits]="0" placeholder="Del producto" inputStyleClass="w-100"></p-inputNumber>
+                                </td>
+                                <td class="col-qty">
+                                    <p-inputNumber [(ngModel)]="row.stock" (ngModelChange)="emitChange()" [min]="0" locale="es-CL" [maxFractionDigits]="0" placeholder="0" inputStyleClass="w-100"></p-inputNumber>
+                                </td>
+                                <td class="col-barcode">
+                                    <input pInputText [(ngModel)]="row.barcode" (ngModelChange)="emitChange()" placeholder="Opcional" maxlength="50" />
+                                </td>
+                                <td class="col-actions">
+                                    <button type="button" class="icon-btn" [pTooltip]="row.id ? 'Descontinuar variante (conserva su historial)' : 'Quitar variante'" tooltipPosition="top" (click)="removeVariantRow(i)" aria-label="Quitar variante">
+                                        <lucide-angular [img]="TrashIcon" size="16"></lucide-angular>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="4">{{ variantRows.length }} variante(s)</td>
+                            <td class="text-end num">{{ totalVariantStock() | number }} u.</td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <span class="field-hint">
+                SKU, precio y costo vacíos se completan solos (SKU desde el del producto; precio y costo, los del producto).
+                @if (variantsLocked) { Cambiar el stock de una variante registra un ajuste en el kardex. }
+            </span>
+        } @else {
+            <div class="variants-empty">Define los atributos y pulsa <strong>Generar combinaciones</strong>.</div>
+        }
+    </div>
+    }
+</section>
+} @else {
+<div class="alert alert-info variants-alert">
+    Este producto es una <strong>variante</strong>. Sus atributos (talla, color, etc.) se editan desde el producto principal.
+</div>
+}
+
 <div class="row g-4">
 
 <p-fileUpload

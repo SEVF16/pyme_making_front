@@ -112,3 +112,26 @@ export interface IConvertToBoletaResult {
   ticket: ITicket;
   message: string;
 }
+
+/** Etiquetas de estado del ticket */
+export const TICKET_STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'Borrador',
+  ISSUED: 'Emitido',
+  CANCELLED: 'Anulado',
+};
+
+/** Medios de pago del POS (la API los envía en mayúsculas; se aceptan también en minúsculas) */
+export const TICKET_PAYMENT_METHOD_LABELS: Record<string, string> = {
+  CASH: 'Efectivo',
+  CARD: 'Tarjeta',
+  TRANSFER: 'Transferencia',
+  MULTIPLE: 'Pago mixto',
+  OTHER: 'Otro',
+  CREDIT_CARD: 'Tarjeta de crédito',
+  DEBIT_CARD: 'Tarjeta de débito',
+};
+
+export function ticketPaymentMethodLabel(method: string | null | undefined): string {
+  if (!method) return '—';
+  return TICKET_PAYMENT_METHOD_LABELS[method.toUpperCase()] || method;
+}

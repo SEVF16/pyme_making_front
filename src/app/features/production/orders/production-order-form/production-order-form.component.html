@@ -1,17 +1,3 @@
-<button type="button" class="back-link" (click)="cancel()">
-  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> Volver a órdenes
-</button>
-
-<header class="page-header">
-  <div class="page-header-main">
-    <span class="page-header-icon"><lucide-angular [img]="FactoryIcon" size="22"></lucide-angular></span>
-    <div>
-      <h1 class="page-title">Nueva orden de producción</h1>
-      <p class="page-subtitle">Elige la receta, la bodega y cuántos lotes fabricar. La orden se crea en borrador.</p>
-    </div>
-  </div>
-</header>
-
 @if (loading()) {
   <div class="surface-card"><div class="surface-card-body">
     @for (i of [1, 2, 3]; track i) {
@@ -37,7 +23,7 @@
       <p>Para crear una orden necesitas una receta activa con al menos un insumo.</p>
       <div class="empty-state-actions d-flex gap-2">
         <app-button-lib [configuration]="{ text: 'Ver recetas', variant: 'secondary' }" (buttonClick)="router.navigate(['/production/recipes'])"></app-button-lib>
-        <app-button-lib [configuration]="{ text: 'Crear receta', variant: 'primary' }" (buttonClick)="router.navigate(['/production/recipes/new'])"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Crear receta', variant: 'primary' }" (buttonClick)="router.navigate(['/production/recipes'], { queryParams: { new: '1' } })"></app-button-lib>
       </div>
     </div>
   </div>

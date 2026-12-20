@@ -1,0 +1,169 @@
+<p-toast></p-toast>
+
+<button type="button" class="back-link" (click)="back()">
+  <lucide-angular [img]="BackIcon" size="15"></lucide-angular> Volver a usuarios
+</button>
+
+@if (loading() && !user()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 50%"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
+      </div>
+    </div>
+  </div>
+} @else if (error()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar el usuario</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions d-flex gap-2 justify-content-center">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="back()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Reintentar', variant: 'primary' }" (buttonClick)="load()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (user()) {
+  @if (user(); as u) {
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="ud-avatar" aria-hidden="true">{{ initials() }}</span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title">{{ fullName() }}</h1>
+          <span class="badge with-dot" [ngClass]="statusBadge[u.status] || 'neutral'">{{ statusLabels[u.status] || u.status }}</span>
+          <span class="badge primary">{{ roleLabels[u.role] || u.role }}</span>
+          @if (isSelf()) { <span class="badge info">Tú</span> }
+        </div>
+        <p class="page-subtitle pd-subtitle"><span>{{ u.email }}</span></p>
+      </div>
+    </div>
+    @if (canManage()) {
+      <div class="page-actions">
+        <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'primary' }" (buttonClick)="edit()"></app-button-lib>
+      </div>
+    }
+  </header>
+
+  @if (u.status === 'pending') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="MailIcon" size="16"></lucide-angular>
+      <span>Invitación pendiente: el usuario aún no define su contraseña desde el correo de invitación.</span>
+    </div>
+  } @else if (u.status === 'suspended') {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>Usuario suspendido: no puede iniciar sesión.</span>
+    </div>
+  }
+
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Rol</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ roleLabels[u.role] || u.role }}</span>
+      <span class="kpi-meta">{{ roleDescription() }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Último acceso</span></div>
+      <span class="kpi-value pd-kpi-text-sm" [class.pd-kpi-muted]="!u.lastLoginAt">
+        {{ u.lastLoginAt ? relativeTime(u.lastLoginAt) : 'Nunca' }}
+      </span>
+      <span class="kpi-meta">{{ u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Aún no inicia sesión' }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Correo</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ u.emailVerified ? 'Verificado' : 'Sin verificar' }}</span>
+      <span class="kpi-meta">
+        <span class="badge" [ngClass]="u.emailVerified ? 'success' : 'warning'">
+          <lucide-angular [img]="u.emailVerified ? VerifiedIcon : AlertIcon" size="12"></lucide-angular>
+          {{ u.emailVerified ? 'Confirmado' : 'Pendiente de confirmar' }}
+        </span>
+      </span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Miembro desde</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ formatDate(u.createdAt) }}</span>
+      <span class="kpi-meta">{{ relativeTime(u.createdAt) }}</span>
+    </article>
+  </section>
+
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Permisos</h2>
+            <p>Acciones habilitadas además de las de su rol.</p>
+          </div>
+        </div>
+        <div class="surface-card-body">
+          @if ((u.permissions || []).length) {
+            <div class="pd-chips">
+              @for (permission of u.permissions; track permission) {
+                <span class="pd-chip"><lucide-angular [img]="KeyIcon" size="12"></lucide-angular> {{ permissionLabel(permission) }}</span>
+              }
+            </div>
+          } @else {
+            <div class="pd-empty">
+              Sin permisos adicionales: usa los permisos de su rol (<strong>{{ roleLabels[u.role] || u.role }}</strong>).
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <aside class="pd-aside">
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Contacto</h3></div>
+        <div class="surface-card-body">
+          <ul class="sd-contact">
+            <li><lucide-angular [img]="MailIcon" size="15"></lucide-angular><a [href]="'mailto:' + u.email">{{ u.email }}</a></li>
+            @if (u.phone) {
+              <li><lucide-angular [img]="PhoneIcon" size="15"></lucide-angular><a [href]="'tel:' + u.phone">{{ u.phone }}</a></li>
+            }
+          </ul>
+        </div>
+      </section>
+
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Detalles</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div><dt>Nombre</dt><dd>{{ u.firstName }}</dd></div>
+            <div><dt>Apellido</dt><dd>{{ u.lastName || '—' }}</dd></div>
+            <div><dt>Rol</dt><dd>{{ roleLabels[u.role] || u.role }}</dd></div>
+            <div><dt>Estado</dt><dd>{{ statusLabels[u.status] || u.status }}</dd></div>
+            <div><dt>Creado</dt><dd>{{ formatDate(u.createdAt) }}</dd></div>
+            <div><dt>Actualizado</dt><dd>{{ formatDate(u.updatedAt) }}</dd></div>
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
+  }
+}
+
+<!-- ===================== EDICIÓN ===================== -->
+<app-sidebar-view [config]="editSidebar" title="Editar usuario" (onHide)="closeEditor()">
+  <ng-template #content>
+    @if (editing(); as current) {
+      <app-user-form [user]="current" (userChange)="onUserChange($event)"></app-user-form>
+    }
+  </ng-template>
+  <ng-template #footer>
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving() }" (buttonClick)="closeEditor()"></app-button-lib>
+      <app-button-lib
+        [configuration]="{ text: 'Guardar cambios', icon: EditIcon, variant: 'primary', disabled: !formValid() || saving(), loading: saving() }"
+        (buttonClick)="save()">
+      </app-button-lib>
+    </div>
+  </ng-template>
+</app-sidebar-view>

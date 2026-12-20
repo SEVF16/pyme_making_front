@@ -1,0 +1,437 @@
+// =============================================
+// Fichas de detalle (producto, proveedor, usuario…)
+// Clases pd-* compartidas: cabecera, layout de dos columnas,
+// listas de detalle, chips, tablas y lista de barras.
+// =============================================
+
+.pd-subtitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.pd-dot { color: var(--app-text-subtle); }
+
+.pd-link {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--primary-600);
+  &:hover { text-decoration: underline; }
+}
+
+.pd-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.pd-unit {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+
+.pd-kpi-text {
+  font-size: 1.25rem;
+  color: var(--app-text-muted);
+}
+
+// ---------- Layout ----------
+.pd-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
+  align-items: start;
+
+  @media (max-width: 1180px) { grid-template-columns: 1fr; }
+}
+
+.pd-main,
+.pd-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pd-empty {
+  padding: 18px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--app-text-muted);
+  border: 1px dashed var(--app-border-strong);
+  border-radius: 10px;
+}
+
+.pd-description {
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.6;
+  color: var(--app-text);
+}
+
+.pd-section-label {
+  display: block;
+  margin: 16px 0 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--app-text-subtle);
+}
+
+// Dos tarjetas compactas lado a lado en la columna principal
+.pd-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+
+  > .surface-card { height: 100%; }
+
+  @media (max-width: 760px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.pd-span-2 { grid-column: 1 / -1; }
+
+// ---------- Listas de detalle ----------
+.pd-detail-list,
+.pd-attr-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+  margin: 0;
+
+  dt {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--app-text-subtle);
+    margin-bottom: 3px;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--app-text-strong);
+    overflow-wrap: anywhere;
+  }
+}
+
+.pd-attr-list { margin-top: 14px; }
+
+// ---------- Chips ----------
+.pd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-strong);
+  background: var(--app-card);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--app-text);
+  white-space: nowrap;
+}
+
+.pd-chip-btn {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover { border-color: var(--primary-300); background: var(--primary-50); }
+  &.active {
+    border-color: var(--primary-500);
+    background: var(--primary-50);
+    color: var(--primary-700);
+    font-weight: 600;
+  }
+}
+
+
+// ---------- Tablas ----------
+.pd-table {
+  .pd-col-chevron {
+    width: 36px;
+    text-align: right;
+    color: var(--app-text-subtle);
+  }
+
+  tr.row-link { cursor: pointer; }
+}
+
+.pd-mini-badge {
+  margin-left: 6px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 0.68rem;
+  gap: 3px;
+}
+
+.pd-in { color: var(--app-success-strong); font-weight: 600; }
+.pd-out { color: var(--app-danger-strong); font-weight: 600; }
+
+// ---------- Stock por bodega: lista de medidores alineados ----------
+.pd-meter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(140px, 220px) 1fr 90px;
+    gap: 12px;
+    align-items: center;
+
+    @media (max-width: 640px) {
+      grid-template-columns: 1fr auto;
+      .pd-meter-track { grid-column: 1 / -1; grid-row: 2; }
+    }
+  }
+}
+
+.pd-meter-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--app-text-strong);
+
+  span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  lucide-angular { color: var(--app-text-muted); flex-shrink: 0; }
+}
+
+.pd-meter-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--primary-50); // pista: paso claro del mismo tono
+
+  > span {
+    display: block;
+    height: 100%;
+    min-width: 4px;
+    border-radius: 999px;
+    background: var(--primary-500);
+    transition: width 0.4s ease;
+  }
+}
+
+.pd-meter-value {
+  text-align: right;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--app-text-strong);
+}
+
+// Indicador sin dato ("Sin definir")
+.pd-kpi-muted {
+  font-size: 1.25rem;
+  color: var(--app-text-muted);
+}
+
+// Lista de contacto con íconos (proveedor, usuario…)
+.sd-contact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  li {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    gap: 10px;
+    align-items: start;
+    font-size: 0.875rem;
+    color: var(--app-text-strong);
+    overflow-wrap: anywhere;
+  }
+
+  lucide-angular { color: var(--app-text-muted); margin-top: 2px; }
+  a { color: var(--primary-600); }
+}
+
+// Indicador con texto (no número)
+.pd-kpi-text-sm {
+  font-size: 1.25rem;
+}
+
+// Avatar con iniciales (ficha de usuario)
+.ud-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary-100);
+  color: var(--primary-700);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+// =============================================
+// Documentos (factura, cotización, pago, ticket)
+// =============================================
+
+// Desglose de totales: subtotal, descuento, IVA y total
+.doc-totals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.875rem;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--app-text);
+  }
+
+  strong { color: var(--app-text-strong); font-variant-numeric: tabular-nums; }
+  .doc-discount strong { color: var(--app-danger-strong); }
+
+  .doc-total {
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--app-border);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--app-text-strong);
+
+    strong { font-size: 1.125rem; }
+  }
+}
+
+// Líneas del documento
+.doc-items {
+  .doc-item-name { font-weight: 600; color: var(--app-text-strong); }
+  .doc-item-sub { display: block; font-size: 0.75rem; color: var(--app-text-muted); margin-top: 2px; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tfoot td { font-weight: 600; background: var(--app-hover); }
+}
+
+// Historial de estados (línea de tiempo vertical)
+.doc-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 14px 1fr;
+    gap: 10px;
+    padding-bottom: 14px;
+
+    &:last-child { padding-bottom: 0; }
+
+    // Conector entre hitos
+    &:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 6px;
+      top: 14px;
+      bottom: 0;
+      width: 2px;
+      background: var(--app-border);
+    }
+  }
+
+  .doc-timeline-dot {
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    border-radius: 50%;
+    border: 2px solid var(--app-border-strong);
+    background: var(--app-card);
+
+    &.done { border-color: var(--primary-500); background: var(--primary-500); }
+    &.success { border-color: var(--app-success); background: var(--app-success); }
+    &.danger { border-color: var(--app-danger); background: var(--app-danger); }
+  }
+
+  .doc-timeline-title { font-size: 0.8125rem; font-weight: 600; color: var(--app-text-strong); }
+  .doc-timeline-date { font-size: 0.75rem; color: var(--app-text-muted); }
+}
+
+// Nota de texto largo (términos, notas)
+.doc-note {
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.6;
+  color: var(--app-text);
+  font-size: 0.875rem;
+
+  & + .doc-note-label { margin-top: 16px; }
+}
+
+.doc-note-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--app-text-subtle);
+}
+
+// Enlace a otra ficha dentro de una tarjeta (cliente, factura convertida…)
+.pd-record-link {
+  display: grid;
+  grid-template-columns: 36px 1fr 16px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-card);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover { border-color: var(--primary-300); background: var(--primary-50); }
+  &:disabled { cursor: default; &:hover { border-color: var(--app-border); background: var(--app-card); } }
+  > lucide-angular:last-child { color: var(--app-text-subtle); }
+}
+
+.pd-record-link-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--primary-50);
+  color: var(--primary-600);
+}
+
+// Campo dentro de un diálogo de confirmación (motivo de rechazo/cancelación)
+.confirm-panel .confirm-field {
+  margin: -8px 0 20px;
+
+  textarea { resize: vertical; font-size: 0.875rem; }
+}

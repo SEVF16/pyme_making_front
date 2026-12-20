@@ -1,10 +1,4 @@
 <div class="payment-form-container">
-  <div class="form-header">
-    <h1 class="form-title">
-      {{ isEditMode ? 'Editar Pago' : 'Nuevo Pago' }}
-    </h1>
-  </div>
-
   @if (error()) {
     <div class="alert alert-error">
       <span>{{ error() }}</span>
@@ -66,17 +60,29 @@
     <div class="form-section">
       <h2 class="section-title">Referencias</h2>
       <div class="form-grid">
-        <app-input
-          label="ID de Factura (INBOUND)"
-          [control]="paymentForm.controls['invoiceId']"
-          placeholder="UUID de factura"
-        />
-
-        <app-input
-          label="ID de Orden de Compra (OUTBOUND)"
-          [control]="paymentForm.controls['purchaseOrderId']"
-          placeholder="UUID de orden"
-        />
+        @if (isInbound) {
+          <div class="full-width">
+            <app-select-lib
+              label="Factura que se cobra"
+              [options]="invoiceOptions()"
+              [control]="paymentForm.controls['invoiceId']"
+              [filter]="true"
+              [showClear]="true"
+              placeholder="Busca por número o cliente"
+            />
+          </div>
+        } @else {
+          <div class="full-width">
+            <app-select-lib
+              label="Orden de compra que se paga"
+              [options]="purchaseOrderOptions()"
+              [control]="paymentForm.controls['purchaseOrderId']"
+              [filter]="true"
+              [showClear]="true"
+              placeholder="Busca por número de orden"
+            />
+          </div>
+        }
       </div>
     </div>
 
@@ -93,7 +99,7 @@
       </div>
     </div>
 
-    <div class="form-actions">
+    <div class="sidebar-form-actions">
       <app-button-lib
         [configuration]="cancelButtonConfig"
         (buttonClick)="cancel()"

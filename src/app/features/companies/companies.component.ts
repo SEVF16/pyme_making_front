@@ -255,14 +255,6 @@ export class CompaniesComponent implements OnInit {
           command: (rowData, rowIndex) => this.viewCompany(rowData)
         },
         {
-          label: 'Editar',
-          icon: 'edit',
-          severity: 'primary',
-          tooltip: 'Editar empresa',
-          command: (rowData, rowIndex) => this.editCompany(rowData),
-          visible: (rowData) => rowData.status !== 'Suspendido'
-        },
-        {
           label: 'Eliminar',
           icon: 'delete',
           severity: 'danger',
@@ -349,12 +341,6 @@ export class CompaniesComponent implements OnInit {
     console.log('Ver empresa:', company);
     // Implementar navegación o modal
     // this.router.navigate(['/companies', company.id]);
-  }
-
-  editCompany(company: any): void {
-    console.log('Editar empresa:', company);
-    // Implementar navegación o modal
-    // this.router.navigate(['/companies', company.id, 'edit']);
   }
 
   deleteCompany(company: any): void {

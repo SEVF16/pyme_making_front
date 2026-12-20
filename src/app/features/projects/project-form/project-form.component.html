@@ -1,12 +1,4 @@
 <div class="project-form-container">
-  <div class="form-header">
-    <app-button-lib
-      [configuration]="backButtonConfig"
-      (buttonClick)="goBack()"
-    />
-    <h1 class="form-title">Nuevo Proyecto</h1>
-  </div>
-
   @if (error()) {
     <div class="alert alert-error">
       <span>{{ error() }}</span>
@@ -167,15 +159,14 @@
     </div>
 
     <!-- Acciones -->
-    <div class="form-actions">
+    <div class="sidebar-form-actions">
       <app-button-lib
         [configuration]="backButtonConfig"
         (buttonClick)="goBack()"
-        type="button"
       />
       <app-button-lib
         [configuration]="saveButtonConfig"
-        type="submit"
+        (buttonClick)="onSubmit()"
       />
     </div>
   </form>

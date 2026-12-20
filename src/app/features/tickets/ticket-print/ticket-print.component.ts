@@ -4,11 +4,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 
 import { TicketsService } from '../../../services/tickets/tickets.service';
-import { ITicket } from '../../../interfaces/tickets/ticket.interface';
+import { ITicket, ticketPaymentMethodLabel } from '../../../interfaces/tickets/ticket.interface';
 import { Ticket } from '../../../interfaces/tickets/ticket.model';
 
 import { TicketNumberPipe } from '../../../shared/pipes/ticket-number.pipe';
 import { TicketDisclaimerDirective } from '../../../shared/directives/ticket-disclaimer.directive';
+import { toLocalDate } from '../../../shared/utils/date.util';
 
 @Component({
   selector: 'app-ticket-print',
@@ -80,7 +81,7 @@ export class TicketPrintComponent implements OnInit, AfterViewInit {
 
   formatDate(date: Date | string | null): string {
     if (!date) return 'N/A';
-    const d = new Date(date);
+    const d = toLocalDate(date);
     return d.toLocaleDateString('es-CL', {
       day: '2-digit',
       month: '2-digit',
@@ -99,13 +100,7 @@ export class TicketPrintComponent implements OnInit, AfterViewInit {
   }
 
   formatPaymentMethod(method: string): string {
-    const methods: Record<string, string> = {
-      'cash': 'Efectivo',
-      'transfer': 'Transferencia',
-      'credit_card': 'Tarjeta de Crédito',
-      'debit_card': 'Tarjeta de Débito'
-    };
-    return methods[method] || method;
+    return ticketPaymentMethodLabel(method);
   }
 
   getTenantInfo(): { name: string; rut: string; address: string } {

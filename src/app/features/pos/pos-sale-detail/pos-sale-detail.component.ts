@@ -13,6 +13,7 @@ import {
 import { ButtonLibComponent } from '../../../shared/components/buttonlib/button-lib.component';
 import { ButtonConfig } from '../../../shared/components/buttonlib/interfaces/button.interface';
 import { ArrowLeft, XCircle, RefreshCw, LucideAngularModule } from 'lucide-angular';
+import { toLocalDate } from '../../../shared/utils/date.util';
 
 @Component({
   selector: 'app-pos-sale-detail',
@@ -207,7 +208,7 @@ export class POSSaleDetailComponent implements OnInit, OnDestroy {
 
   formatDate(date: Date | string | null): string {
     if (!date) return '-';
-    const d = new Date(date);
+    const d = toLocalDate(date);
     return d.toLocaleDateString('es-CL', {
       year: 'numeric',
       month: 'long',

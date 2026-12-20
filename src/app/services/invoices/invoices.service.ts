@@ -101,13 +101,17 @@ export class InvoicesService extends BaseApiService {
   getInvoices(params: InvoiceQueryDto): Observable<ApiPaginatedResponse<InvoiceResponseDto>> {
     this.ensureTenantId();
 
-    const queryParams: any = { ...params };
-
-    // Asegurar valores por defecto
-    if (!queryParams.limit) queryParams.limit = 10;
-    if (!queryParams.page) queryParams.page = 1;
-    if (!queryParams.sortBy) queryParams.sortBy = 'createdAt';
-    if (!queryParams.sortOrder) queryParams.sortOrder = 'DESC';
+    // La API pagina con limit/offset/sortField/sortDirection y rechaza parámetros
+    // desconocidos (forbidNonWhitelisted): page/sortBy/sortOrder se traducen aquí.
+    const { page, sortBy, sortOrder, ...filters } = params;
+    const limit = params.limit || 10;
+    const queryParams: any = {
+      ...filters,
+      limit,
+      offset: ((page || 1) - 1) * limit,
+      sortField: sortBy || 'createdAt',
+      sortDirection: sortOrder || 'DESC',
+    };
 
     return this.get<ApiPaginatedResponse<InvoiceResponseDto>>('invoices', queryParams);
   }

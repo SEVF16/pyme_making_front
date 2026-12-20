@@ -1,10 +1,4 @@
 <div class="invoice-form-container">
-  <div class="form-header">
-    <h1 class="form-title">
-      {{ isEditMode ? 'Editar Factura' : 'Nueva Factura' }}
-    </h1>
-  </div>
-
   @if (error()) {
     <div class="alert alert-error">
       <span>{{ error() }}</span>
@@ -57,6 +51,17 @@
     <div class="form-section" formGroupName="customerData">
       <h2 class="section-title">Datos del Cliente</h2>
       <div class="form-grid">
+        <div class="full-width">
+          <app-select-lib
+            label="Cliente registrado"
+            [options]="customerOptions()"
+            [control]="invoiceForm.get('customerId')"
+            [filter]="true"
+            [showClear]="true"
+            placeholder="Busca un cliente (obligatorio en facturas; opcional en boletas)"
+          />
+        </div>
+
         <app-input
           label="Nombre / Razón Social"
           [control]="invoiceForm.get('customerData.name')"
@@ -226,7 +231,7 @@
     </div>
 
     <!-- Form Actions -->
-    <div class="form-actions">
+    <div class="sidebar-form-actions">
       <app-button-lib
         [configuration]="cancelButtonConfig"
         (buttonClick)="cancel()"

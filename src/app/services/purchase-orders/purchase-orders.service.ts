@@ -71,7 +71,31 @@ export class PurchaseOrdersService extends BaseApiService {
   }
 
   getPurchaseOrderById(id: string): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    return this.get<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}`);
+    return this.get<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}`).pipe(
+      map(response => ({ ...response, data: this.withStatusFlags(response.data) }))
+    );
+  }
+
+  /**
+   * La API no envía las banderas de estado que usa la vista (isPendingApproval,
+   * canBeReceived…): se derivan del estado con las mismas reglas de la entidad.
+   */
+  private withStatusFlags(order: PurchaseOrderResponseDto): PurchaseOrderResponseDto {
+    if (!order) return order;
+    const status = order.status;
+    return {
+      ...order,
+      isDraft: status === 'DRAFT',
+      isPendingApproval: status === 'PENDING_APPROVAL',
+      isApproved: status === 'APPROVED',
+      isSentToSupplier: status === 'SENT_TO_SUPPLIER',
+      isCancelled: status === 'CANCELLED',
+      canBeEdited: status === 'DRAFT',
+      canBeApproved: status === 'PENDING_APPROVAL',
+      canBeSent: status === 'APPROVED',
+      canBeReceived: status === 'SENT_TO_SUPPLIER' || status === 'PARTIALLY_RECEIVED',
+      canBeCancelled: !['RECEIVED', 'PARTIALLY_RECEIVED', 'CANCELLED'].includes(status),
+    };
   }
 
   updatePurchaseOrder(id: string, purchaseOrder: UpdatePurchaseOrderDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {

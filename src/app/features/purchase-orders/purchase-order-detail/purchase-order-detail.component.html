@@ -38,7 +38,7 @@
           </div>
         </div>
         <div class="header-actions">
-          @if (purchaseOrder()!.isDraft) {
+          @if ((purchaseOrder()!.status === 'DRAFT')) {
             <app-button-lib
               [configuration]="submitButtonConfig"
               (buttonClick)="submitForApproval()"
@@ -74,7 +74,7 @@
               (buttonClick)="cancelPurchaseOrder()"
             />
           }
-          @if (purchaseOrder()!.isDraft) {
+          @if ((purchaseOrder()!.status === 'DRAFT')) {
             <app-button-lib
               [configuration]="deleteButtonConfig"
               (buttonClick)="deletePurchaseOrder()"
@@ -101,7 +101,7 @@
           </div>
           <div class="info-item">
             <span class="info-label">IVA:</span>
-            <span class="info-value">{{ formatCurrency(purchaseOrder()!.tax, purchaseOrder()!.currency) }}</span>
+            <span class="info-value">{{ formatCurrency(purchaseOrder()!.taxTotal, purchaseOrder()!.currency) }}</span>
           </div>
           <div class="info-item">
             <span class="info-label">Total:</span>
@@ -160,7 +160,7 @@
       }
 
       <!-- Progreso de Recepción -->
-      @if (!purchaseOrder()!.isDraft && !purchaseOrder()!.isPendingApproval) {
+      @if (!(purchaseOrder()!.status === 'DRAFT') && !purchaseOrder()!.isPendingApproval) {
         <div class="info-section">
           <h2 class="section-title">Progreso de Recepción</h2>
           <div class="receipt-progress">
@@ -199,9 +199,9 @@
                 <th>Descripción</th>
                 <th>Cantidad</th>
                 <th>Precio Unit.</th>
-                <th>IVA %</th>
+                <th>Descuento</th>
                 <th>Total</th>
-                @if (!purchaseOrder()!.isDraft) {
+                @if (!(purchaseOrder()!.status === 'DRAFT')) {
                   <th>Recibido</th>
                   <th>Progreso</th>
                 }
@@ -210,13 +210,13 @@
             <tbody>
               @for (item of purchaseOrder()!.items; track item.id) {
                 <tr>
-                  <td class="item-name">{{ item.name }}</td>
-                  <td class="item-description">{{ item.description || '-' }}</td>
+                  <td class="item-name">{{ item.description }}</td>
+                  <td class="item-description">{{ item.sku || item.notes || '-' }}</td>
                   <td class="text-center">{{ item.quantity }}</td>
                   <td class="text-right">{{ formatCurrency(item.unitPrice, purchaseOrder()!.currency) }}</td>
-                  <td class="text-center">{{ item.taxPercentage }}%</td>
-                  <td class="text-right">{{ formatCurrency(item.totalPrice, purchaseOrder()!.currency) }}</td>
-                  @if (!purchaseOrder()!.isDraft) {
+                  <td class="text-right">{{ item.discount ? formatCurrency(item.discount, purchaseOrder()!.currency) : '-' }}</td>
+                  <td class="text-right">{{ formatCurrency(item.lineTotal, purchaseOrder()!.currency) }}</td>
+                  @if (!(purchaseOrder()!.status === 'DRAFT')) {
                     <td class="text-center">
                       <span [style.color]="getItemReceiptColor(item)" style="font-weight: 600;">
                         {{ item.receivedQuantity }} / {{ item.quantity }}
@@ -298,3 +298,12 @@
     </div>
   }
 </div>
+
+<!-- Formulario de edición (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Editar orden de compra" (onHide)="closeForm()">
+  <ng-template #content>
+    @if (purchaseOrder(); as record) {
+      <app-purchase-order-form [recordId]="record.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-purchase-order-form>
+    }
+  </ng-template>
+</app-sidebar-view>

@@ -182,24 +182,13 @@ export interface PaymentStatsDto {
   totalPayments: number;
   totalInbound: number;
   totalOutbound: number;
-  totalAmount: number;
-  inboundAmount: number;
-  outboundAmount: number;
-  paymentsByStatus: {
-    PENDING: number;
-    PROCESSING: number;
-    COMPLETED: number;
-    FAILED: number;
-    CANCELLED: number;
-    REFUNDED: number;
-  };
-  paymentsByType: {
-    INBOUND: number;
-    OUTBOUND: number;
-  };
-  completedPaymentsAmount: number;
-  pendingPaymentsAmount: number;
-  averagePaymentAmount: number;
+  totalPending: number;
+  totalCompleted: number;
+  totalFailed: number;
+  totalRefunded: number;
+  /** Montos solo de pagos completados */
+  totalAmountInbound: number;
+  totalAmountOutbound: number;
 }
 
 export interface PaymentsByMethodDto {

@@ -2,7 +2,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
 import { MessageService } from 'primeng/api';
@@ -12,7 +12,6 @@ import {
   Plus,
   Search,
   Eye,
-  Pencil,
   Power,
   PowerOff,
   RefreshCw,
@@ -31,13 +30,18 @@ import {
 } from '../../../interfaces/production.interfaces';
 import { ButtonLibComponent } from '../../../shared/components/buttonlib/button-lib.component';
 import { apiErrorMessage } from '../../../shared/utils/http-error.util';
+import { SidebarViewComponent } from '../../../shared/components/sidebar-view/sidebar-view.component';
+import { SidebarConfig } from '../../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
+import { RecipeFormComponent } from './recipe-form/recipe-form.component';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
 @Component({
   selector: 'app-recipes',
   standalone: true,
-  imports: [CommonModule, FormsModule, ToastModule, TooltipModule, LucideAngularModule, ButtonLibComponent],
+  imports: [
+    SidebarViewComponent,
+    RecipeFormComponent,CommonModule, FormsModule, ToastModule, TooltipModule, LucideAngularModule, ButtonLibComponent],
   providers: [MessageService],
   templateUrl: './recipes.component.html',
   styleUrl: './recipes.component.scss'
@@ -45,13 +49,13 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 export class RecipesComponent implements OnInit {
   private readonly productionService = inject(ProductionService);
   private readonly router = inject(Router);
+  private readonly sidebarRoute = inject(ActivatedRoute);
   private readonly messages = inject(MessageService);
 
   readonly RecipeIcon = ClipboardList;
   readonly PlusIcon = Plus;
   readonly SearchIcon = Search;
   readonly EyeIcon = Eye;
-  readonly EditIcon = Pencil;
   readonly PowerIcon = Power;
   readonly PowerOffIcon = PowerOff;
   readonly RefreshIcon = RefreshCw;
@@ -97,6 +101,12 @@ export class RecipesComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // Accesos directos: ?new=1 abre el formulario de creación
+    if (this.sidebarRoute.snapshot.queryParamMap.get('new') === '1') {
+      setTimeout(() => this.create());
+      this.router.navigate([], { relativeTo: this.sidebarRoute, queryParams: {}, replaceUrl: true });
+    }
+
     this.load();
   }
 
@@ -117,22 +127,30 @@ export class RecipesComponent implements OnInit {
 
   // ===== Navegación =====
 
+  /** Panel lateral de creación */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
   create(): void {
-    this.router.navigate(['/production/recipes/new']);
+    this.formSidebar.visible = true;
+  }
+
+  closeForm(): void {
+    this.formSidebar.visible = false;
+  }
+
+  /** Registro creado: se abre su ficha */
+  onFormSaved(id: string): void {
+    this.closeForm();
+    this.router.navigate(['/production/recipes', id]);
   }
 
   view(recipe: RecipeResponseDto): void {
     this.router.navigate(['/production/recipes', recipe.id]);
   }
 
-  edit(recipe: RecipeResponseDto, event?: Event): void {
-    event?.stopPropagation();
-    this.router.navigate(['/production/recipes', recipe.id, 'edit']);
-  }
-
   newOrder(recipe: RecipeResponseDto, event?: Event): void {
     event?.stopPropagation();
-    this.router.navigate(['/production/orders/new'], { queryParams: { recipeId: recipe.id } });
+    this.router.navigate(['/production/orders'], { queryParams: { new: '1', recipeId: recipe.id } });
   }
 
   // ===== Activar / desactivar =====

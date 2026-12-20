@@ -36,3 +36,10 @@
     </div>
   }
 </div>
+
+<!-- Formulario de creación (panel lateral) -->
+<app-sidebar-view [config]="formSidebar" title="Nueva orden de compra" (onHide)="closeForm()">
+  <ng-template #content>
+    <app-purchase-order-form (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-purchase-order-form>
+  </ng-template>
+</app-sidebar-view>

@@ -4,8 +4,8 @@ import { BaseApiService } from '../base-api.service';
 import { HttpClient } from '@angular/common/http';
 import { HeadersService } from '../headers.service';
 import { isPlatformBrowser } from '@angular/common';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { BehaviorSubject, Observable, of } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import { 
   Product, 
   CreateProductDto, 
@@ -14,7 +14,8 @@ import {
   ProductQueryParams, 
   PaginatedProductsResponse,
   StockMovementResponseDto,
-  ProductSummary
+  ProductSummary,
+  SyncProductVariantsDto
 } from '../../interfaces/product.interfaces';
 import { ApiPaginatedResponse, ApiResponse } from '../../interfaces/api-response.interfaces';
 
@@ -88,8 +89,9 @@ export class ProductsService extends BaseApiService {
   updateProduct(id: string, dto: UpdateProductDto): Observable<ApiResponse<Product>> {
     this.ensureTenantId();
   
-    const { id: _, ...updateData } = dto;
-    
+    // La API rechaza `id` en el cuerpo (forbidNonWhitelisted)
+    const { id: _, ...updateData } = dto as UpdateProductDto & { id?: string };
+
     return this.put<ApiResponse<Product>>(`products/${id}`, updateData).pipe(
       map(response => response)
     );
@@ -173,13 +175,55 @@ export class ProductsService extends BaseApiService {
     return this.delete<void>(`products/${id}`);
   }
 
+  // ===== VARIANTES =====
+
+  /** Variantes de un producto padre (sin las descontinuadas) */
+  getProductVariants(parentId: string): Observable<Product[]> {
+    this.ensureTenantId();
+    return this.getData<Product[]>(`products/${parentId}/variants`).pipe(
+      map(list => (list || []).map(v => this.normalizeNumbers(v)))
+    );
+  }
+
+  /**
+   * Guarda la edición del formulario de producto:
+   * PUT del producto (sin variantes: la API rechaza campos extra) y, si tiene
+   * variantes, PUT /products/:id/variants con la lista completa.
+   */
+  updateProductWithVariants(id: string, dto: CreateProductDto): Observable<Product> {
+    const { variantOptions, variants, ...productData } = dto;
+    return this.updateProduct(id, productData).pipe(
+      switchMap(response => variants
+        ? this.syncProductVariants(id, { variantOptions, variants }).pipe(map(() => response.data))
+        : of(response.data))
+    );
+  }
+
+  /** Crea, actualiza y descontinúa variantes en una sola llamada */
+  syncProductVariants(parentId: string, dto: SyncProductVariantsDto): Observable<Product[]> {
+    this.ensureTenantId();
+    return this.putData<Product[]>(`products/${parentId}/variants`, dto).pipe(
+      map(list => list || [])
+    );
+  }
+
+  /** Los decimales llegan como string desde la API */
+  private normalizeNumbers<T extends Partial<Product>>(p: T): T {
+    return {
+      ...p,
+      price: Number(p.price) || 0,
+      costPrice: p.costPrice !== undefined && p.costPrice !== null ? Number(p.costPrice) : undefined,
+      stock: Number(p.stock) || 0,
+    };
+  }
+
   /**
    * Búsqueda rápida de productos por nombre, SKU, descripción o código de barras
    * (GET /products/search/summary?q=). Devuelve directamente el arreglo.
    */
   searchProductsSummary(query: string): Observable<ProductSummary[]> {
     this.ensureTenantId();
-    return this.getData<ProductSummary[]>('products/search/summary', { q: query }).pipe(
+    return this.getData<ProductSummary[]>('products/search/summary', { q: query, excludeVariantParents: true }).pipe(
       map(list => list || [])
     );
   }
@@ -196,6 +240,7 @@ export class ProductsService extends BaseApiService {
       sortField: 'name',
       sortDirection: 'ASC',
       status: 'active',
+      excludeVariantParents: true, // Se vende la variante (talla, color), no el padre
       search: search?.trim() || undefined,
     }).pipe(
       map(page => (page?.result || []).map(p => ({
@@ -217,6 +262,7 @@ export class ProductsService extends BaseApiService {
       offset: 0,
       sortField: 'name',
       sortDirection: 'ASC',
+      excludeVariantParents: true,
     }).pipe(map(page => page?.result || []));
   }
 
