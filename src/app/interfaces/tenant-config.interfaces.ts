@@ -72,8 +72,6 @@ export interface TaxConfigResponseDto {
   ivaRate: number;
   ivaEnabled: boolean;
   calculationMode: TaxCalculationMode;
-  siiEnabled: boolean;
-  siiEnvironment?: string | null;
   enabledInvoiceTypes: InvoiceType[];
 }
 
@@ -138,8 +136,6 @@ export interface CreateTenantConfigDto {
   ivaRate?: number;
   ivaEnabled?: boolean;
   taxCalculationMode?: TaxCalculationMode;
-  siiEnabled?: boolean;
-  siiEnvironment?: string;
   enabledInvoiceTypes?: InvoiceType[];
 
   // Sales Configuration
@@ -181,8 +177,6 @@ export interface UpdateTenantConfigDto {
   ivaRate?: number;
   ivaEnabled?: boolean;
   taxCalculationMode?: TaxCalculationMode;
-  siiEnabled?: boolean;
-  siiEnvironment?: string;
   enabledInvoiceTypes?: InvoiceType[];
 
   // Sales Configuration
@@ -428,13 +422,6 @@ export function canSellWithNegativeStock(config: TenantConfigResponseDto): boole
  */
 export function isStockControlEnabled(config: TenantConfigResponseDto): boolean {
   return config.inventory.stockControlEnabled;
-}
-
-/**
- * Valida si el SII está habilitado
- */
-export function isSiiEnabled(config: TenantConfigResponseDto): boolean {
-  return config.tax.siiEnabled;
 }
 
 /**

@@ -1,438 +1,489 @@
-<div class="project-detail-container">
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando proyecto...</p>
+<button type="button" class="back-link" (click)="goBack()">
+  <lucide-angular [img]="ArrowLeftIcon" size="15"></lucide-angular> Volver a proyectos
+</button>
+
+@if (loading() && !project()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
+      </div>
+    </div>
+  </div>
+} @else if (error() && !project()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar el proyecto</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="goBack()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (project()) {
+  @if (project(); as p) {
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="page-header-icon"><lucide-angular [img]="ProjectIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title">{{ p.name }}</h1>
+          <span class="badge with-dot" [ngClass]="statusBadge[p.status] || 'neutral'">{{ getStatusLabel(p.status) }}</span>
+          <span class="badge neutral">{{ getBillingTypeLabel(p.billingType) }}</span>
+        </div>
+        <p class="page-subtitle pd-subtitle">
+          <span>{{ customerName() }}</span>
+          @if (p.product?.name) {
+            <span class="pd-dot">·</span>
+            <span>{{ p.product?.name }}</span>
+          }
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      @if (p.invoiceId) {
+        <app-button-lib [configuration]="{ text: 'Ver factura', icon: InvoiceIcon, variant: 'secondary' }" (buttonClick)="openInvoice()"></app-button-lib>
+      }
+      @if (canPerformAction('cancel')) {
+        <app-button-lib [configuration]="{ text: 'Cancelar proyecto', icon: CancelIcon, variant: 'secondary' }" (buttonClick)="ask('cancel')"></app-button-lib>
+      }
+      @if (canPerformAction('edit')) {
+        <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'secondary' }" (buttonClick)="editProject()"></app-button-lib>
+      }
+      @if (canPerformAction('start')) {
+        <app-button-lib [configuration]="{ text: p.status === 'on_hold' ? 'Reanudar' : 'Iniciar proyecto', icon: StartIcon, variant: 'primary' }" (buttonClick)="ask('start')"></app-button-lib>
+      }
+      @if (canPerformAction('complete')) {
+        <app-button-lib [configuration]="{ text: 'Completar proyecto', icon: CompleteIcon, variant: 'primary' }" (buttonClick)="ask('complete')"></app-button-lib>
+      }
+    </div>
+  </header>
+
+  @if (actionError()) {
+    <div class="alert alert-danger pd-alert" role="alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>{{ actionError() }}</span>
+    </div>
+  }
+  @if (p.status === 'cancelled') {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="CancelIcon" size="16"></lucide-angular>
+      <span>Proyecto cancelado.@if (cancellationReason()) { Motivo: {{ cancellationReason() }} }</span>
+    </div>
+  }
+  @if (lateDays() > 0) {
+    <div class="alert alert-danger pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>El proyecto está atrasado {{ lateDays() }} {{ lateDays() === 1 ? 'día' : 'días' }} (la fecha límite era el {{ formatDate(p.dueDate) }}).</span>
+    </div>
+  }
+  @if (hoursOver() && p.status !== 'cancelled') {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="ClockIcon" size="16"></lucide-angular>
+      <span>Se han trabajado {{ hours(actualHours()) }} h sobre {{ hours(estimatedHours()) }} h estimadas ({{ hoursPercent() }}%). Revisa si el alcance cambió o si conviene cobrar horas adicionales.</span>
+    </div>
+  }
+  @if (hasCost() && margin() < 0 && p.status !== 'cancelled') {
+    <div class="alert alert-danger pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>El costo acumulado ({{ formatCurrency(cost()) }}) supera el precio vendido: el proyecto va con pérdida de {{ formatCurrency(-margin()) }}.</span>
+    </div>
+  }
+  @if (p.status === 'pending') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="StartIcon" size="16"></lucide-angular>
+      <span>Proyecto por iniciar: puedes editarlo y preparar las tareas. Al iniciarlo podrás registrar horas.</span>
+    </div>
+  } @else if (p.status === 'on_hold') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="ClockIcon" size="16"></lucide-angular>
+      <span>Proyecto en pausa. Reanúdalo para seguir avanzando.</span>
     </div>
   }
 
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <app-button-lib
-        [configuration]="backButtonConfig"
-        (buttonClick)="goBack()"
-      />
-    </div>
-  }
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Precio vendido</span></div>
+      <span class="kpi-value">{{ formatCurrency(p.soldPrice) }}</span>
+      <span class="kpi-meta">{{ getBillingTypeLabel(p.billingType) }}</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Horas trabajadas</span></div>
+      <span class="kpi-value">{{ hours(actualHours()) }}<small class="text-muted"> {{ estimatedHours() > 0 ? '/ ' + hours(estimatedHours()) + ' h' : 'h' }}</small></span>
+      <span class="kpi-meta" [class.pd-out]="hoursOver()">
+        @if (estimatedHours() > 0) { {{ hoursPercent() }}% de lo estimado }
+        @else { Sin horas estimadas }
+      </span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Margen</span></div>
+      <span class="kpi-value" [class.pd-out]="hasCost() && margin() < 0">{{ hasCost() ? formatCurrency(margin()) : '—' }}</span>
+      <span class="kpi-meta">
+        @if (hasCost()) { Costo {{ formatCurrency(cost()) }} · {{ marginPercent() | number:'1.0-0' }}% }
+        @else { Aún sin costo registrado }
+      </span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Tareas</span></div>
+      <span class="kpi-value">{{ taskProgress().done }}<small class="text-muted"> / {{ taskProgress().total }}</small></span>
+      <span class="kpi-meta">
+        @if (taskProgress().total === 0) { Sin tareas creadas }
+        @else { {{ taskProgress().percentage }}% completado }
+      </span>
+    </article>
+  </section>
 
-  @if (project() && !loading()) {
-    <div class="project-content">
-      <div class="project-header">
-        <div class="header-left">
-          <app-button-lib
-            [configuration]="backButtonConfig"
-            (buttonClick)="goBack()"
-          />
-          <div class="header-info">
-            <h1 class="project-name">{{ project()!.name }}</h1>
-            <span
-              class="status-badge"
-              [style.background-color]="getStatusColor(project()!.status)"
-            >
-              {{ getStatusLabel(project()!.status) }}
-            </span>
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
+
+      <!-- Tareas -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Tareas</h2>
+            <p>Trabajo a realizar, responsables y avance de horas.</p>
           </div>
-        </div>
-        <div class="header-actions">
-          @if (canPerformAction('start')) {
-            <app-button-lib
-              [configuration]="startButtonConfig"
-              (buttonClick)="startProject()"
-            />
-          }
-          @if (canPerformAction('complete')) {
-            <app-button-lib
-              [configuration]="completeButtonConfig"
-              (buttonClick)="completeProject()"
-            />
-          }
-          @if (canPerformAction('edit')) {
-            <app-button-lib
-              [configuration]="{ variant: 'outline', size: 'md', icon: EditIcon, text: 'Editar', iconPosition: 'left' }"
-              (buttonClick)="editProject()"
-            />
-          }
-          @if (canPerformAction('cancel')) {
-            <app-button-lib
-              [configuration]="cancelButtonConfig"
-              (buttonClick)="cancelProject()"
-            />
+          @if (canPerformAction('addTask')) {
+            <app-button-lib [configuration]="{ text: 'Nueva tarea', icon: PlusIcon, variant: 'secondary', size: 'sm' }" (buttonClick)="openTaskForm()"></app-button-lib>
           }
         </div>
-      </div>
-
-      <!-- Tabs -->
-      <div class="tabs">
-        <button class="tab-btn" [class.active]="activeTab() === 'info'" (click)="setTab('info')">
-          Información
-        </button>
-        <button class="tab-btn" [class.active]="activeTab() === 'tasks'" (click)="setTab('tasks')">
-          <lucide-angular [img]="ListTodoIcon" [size]="16" />
-          Tareas ({{ tasks().length }})
-        </button>
-        <button class="tab-btn" [class.active]="activeTab() === 'time'" (click)="setTab('time')">
-          <lucide-angular [img]="ClockIcon" [size]="16" />
-          Horas ({{ timeEntries().length }})
-        </button>
-        <button class="tab-btn" [class.active]="activeTab() === 'summary'" (click)="setTab('summary')">
-          <lucide-angular [img]="BarChart3Icon" [size]="16" />
-          Resumen
-        </button>
-      </div>
-
-      <!-- Tab: Información -->
-      @if (activeTab() === 'info') {
-        <div class="tab-content">
-          <div class="info-section">
-            <h2 class="section-title">Información General</h2>
-            <div class="info-grid">
-              <div class="info-item">
-                <span class="info-label">Cliente ID:</span>
-                <span class="info-value">{{ project()!.customerId }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Servicio:</span>
-                <span class="info-value">{{ project()!.product?.name || project()!.productId }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Tipo de Facturación:</span>
-                <span class="info-value">{{ getBillingTypeLabel(project()!.billingType) }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Precio Vendido:</span>
-                <span class="info-value">{{ formatCurrency(project()!.soldPrice) }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Horas Estimadas:</span>
-                <span class="info-value">{{ project()!.estimatedHours != null ? project()!.estimatedHours + ' h' : '-' }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Horas Reales:</span>
-                <span class="info-value">{{ project()!.actualHours || 0 }} h</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Costo Real:</span>
-                <span class="info-value">{{ formatCurrency(project()!.actualCost) }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Fecha de Inicio:</span>
-                <span class="info-value">{{ formatDate(project()!.startDate) }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Fecha Límite:</span>
-                <span class="info-value">{{ formatDate(project()!.dueDate) }}</span>
-              </div>
-              <div class="info-item">
-                <span class="info-label">Fecha de Completado:</span>
-                <span class="info-value">{{ formatDate(project()!.completedDate) }}</span>
-              </div>
-              @if (project()!.contactPerson) {
-                <div class="info-item">
-                  <span class="info-label">Contacto:</span>
-                  <span class="info-value">{{ project()!.contactPerson }}</span>
-                </div>
-              }
-              @if (project()!.contactEmail) {
-                <div class="info-item">
-                  <span class="info-label">Email de Contacto:</span>
-                  <span class="info-value">{{ project()!.contactEmail }}</span>
-                </div>
-              }
-            </div>
-            @if (project()!.description) {
-              <div class="description-block">
-                <span class="info-label">Descripción:</span>
-                <p class="note-text">{{ project()!.description }}</p>
-              </div>
-            }
-          </div>
-        </div>
-      }
-
-      <!-- Tab: Tareas -->
-      @if (activeTab() === 'tasks') {
-        <div class="tab-content">
-          <div class="tab-section-header">
-            <h2 class="section-title">Tareas del Proyecto</h2>
-            @if (canPerformAction('addTask')) {
-              <app-button-lib
-                [configuration]="addTaskButtonConfig"
-                (buttonClick)="toggleTaskForm()"
-              />
-            }
-          </div>
-
-          @if (showTaskForm()) {
-            <form [formGroup]="taskForm" (ngSubmit)="submitTask()" class="inline-form">
-              <div class="form-grid">
-                <div class="form-field span-2">
-                  <label class="form-label">Nombre <span class="required">*</span></label>
-                  <app-input type="text" [control]="taskForm.get('name')" placeholder="Nombre de la tarea" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">Prioridad</label>
-                  <app-select-lib [options]="priorityOptions()" formControlName="priority" placeholder="Seleccione prioridad" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">Horas Estimadas</label>
-                  <app-input type="number" [control]="taskForm.get('estimatedHours')" placeholder="0" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">Fecha Límite</label>
-                  <app-input type="date" [control]="taskForm.get('dueDate')" placeholder="Seleccione una fecha" />
-                </div>
-                <div class="form-field span-2">
-                  <label class="form-label">Descripción</label>
-                  <app-input type="text" [control]="taskForm.get('description')" placeholder="Descripción de la tarea" />
-                </div>
-              </div>
-              <div class="inline-form-actions">
-                <app-button-lib
-                  [configuration]="{ variant: 'outline', size: 'md', text: 'Cancelar' }"
-                  (buttonClick)="toggleTaskForm()"
-                  type="button"
-                />
-                <app-button-lib
-                  [configuration]="saveTaskButtonConfig"
-                  (buttonClick)="submitTask()"
-                />
-              </div>
-            </form>
-          }
-
-          @if (tasks().length === 0) {
-            <p class="empty-text">No hay tareas registradas para este proyecto.</p>
-          } @else {
-            <div class="task-list">
-              @for (task of tasks(); track task.id) {
-                <div class="task-card">
-                  <div class="task-main">
-                    <div class="task-title-row">
-                      <span class="task-name">{{ task.name }}</span>
-                      <span class="status-badge small" [style.background-color]="getTaskStatusColor(task.status)">
-                        {{ getTaskStatusLabel(task.status) }}
-                      </span>
-                      <span class="priority-badge" [style.color]="getTaskPriorityColor(task.priority)">
-                        {{ getTaskPriorityLabel(task.priority) }}
-                      </span>
-                    </div>
-                    @if (task.description) {
-                      <p class="task-description">{{ task.description }}</p>
-                    }
-                    <div class="task-meta">
-                      @if (task.estimatedHours != null) {
-                        <span>Est.: {{ task.estimatedHours }} h</span>
-                      }
-                      <span>Real: {{ task.actualHours || 0 }} h</span>
-                      @if (task.dueDate) {
-                        <span>Vence: {{ formatDate(task.dueDate) }}</span>
-                      }
-                    </div>
-                  </div>
-                  <div class="task-actions">
-                    @if (canStartTask(task)) {
-                      <app-button-lib
-                        [configuration]="{ variant: 'outline', size: 'sm', text: 'Iniciar', icon: PlayCircleIcon, iconPosition: 'left' }"
-                        (buttonClick)="startTask(task)"
-                      />
-                    }
-                    @if (canCompleteTask(task)) {
-                      <app-button-lib
-                        [configuration]="{ variant: 'primary', size: 'sm', text: 'Completar', icon: CheckCircleIcon, iconPosition: 'left' }"
-                        (buttonClick)="completeTask(task)"
-                      />
-                    }
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </div>
-      }
-
-      <!-- Tab: Horas -->
-      @if (activeTab() === 'time') {
-        <div class="tab-content">
-          <div class="tab-section-header">
-            <h2 class="section-title">Registro de Horas</h2>
-            @if (canPerformAction('addTime')) {
-              <app-button-lib
-                [configuration]="addTimeButtonConfig"
-                (buttonClick)="toggleTimeForm()"
-              />
-            }
-          </div>
-
-          @if (showTimeForm()) {
-            <form [formGroup]="timeForm" (ngSubmit)="submitTime()" class="inline-form">
-              <div class="form-grid">
-                <div class="form-field">
-                  <label class="form-label">Tarea (opcional)</label>
-                  <app-select-lib [options]="taskOptions()" formControlName="taskId" placeholder="Sin tarea asociada" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">Horas <span class="required">*</span></label>
-                  <app-input type="number" [control]="timeForm.get('hours')" placeholder="1" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">Fecha de Trabajo <span class="required">*</span></label>
-                  <app-input type="date" [control]="timeForm.get('workDate')" placeholder="Seleccione una fecha" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label">Tarifa por Hora</label>
-                  <app-input type="number" [control]="timeForm.get('hourlyRate')" placeholder="0" />
-                </div>
-                <div class="form-field span-2">
-                  <label class="form-label">Descripción</label>
-                  <app-input type="text" [control]="timeForm.get('description')" placeholder="Descripción del trabajo realizado" />
-                </div>
-              </div>
-              <div class="inline-form-actions">
-                <app-button-lib
-                  [configuration]="{ variant: 'outline', size: 'md', text: 'Cancelar' }"
-                  (buttonClick)="toggleTimeForm()"
-                  type="button"
-                />
-                <app-button-lib
-                  [configuration]="saveTimeButtonConfig"
-                  (buttonClick)="submitTime()"
-                />
-              </div>
-            </form>
-          }
-
-          @if (timeEntries().length === 0) {
-            <p class="empty-text">No hay horas registradas para este proyecto.</p>
-          } @else {
-            <div class="items-table">
-              <table>
-                <thead>
+        @if (tasks().length) {
+          <div class="table-responsive">
+            <table class="table pd-table">
+              <thead>
+                <tr>
+                  <th>Tarea</th>
+                  <th>Responsable</th>
+                  <th>Prioridad</th>
+                  <th>Estado</th>
+                  <th>Horas</th>
+                  <th>Vence</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of tasks(); track t.id) {
                   <tr>
-                    <th>Fecha</th>
-                    <th>Horas</th>
-                    <th>Descripción</th>
-                    <th>Tarifa</th>
-                    <th>Costo Total</th>
-                    <th>Facturable</th>
+                    <td>
+                      <span class="cell-title">{{ t.name }}</span>
+                      @if (t.description) { <span class="cell-sub d-block text-truncate" style="max-width: 280px">{{ t.description }}</span> }
+                    </td>
+                    <td>
+                      @if (t.assignedToUserId) {
+                        <span class="person-cell">
+                          <span class="mini-avatar">{{ initials(userName(t.assignedToUserId)) }}</span>
+                          <span>{{ userName(t.assignedToUserId) }}</span>
+                        </span>
+                      } @else {
+                        <span class="text-muted">Sin asignar</span>
+                      }
+                    </td>
+                    <td><span class="badge" [ngClass]="priorityBadge[t.priority] || 'neutral'">{{ priorityLabels[t.priority] || t.priority }}</span></td>
+                    <td><span class="badge with-dot" [ngClass]="taskStatusBadge[t.status] || 'neutral'">{{ taskStatusLabels[t.status] || t.status }}</span></td>
+                    <td>
+                      <div class="cell-meter" [class.done]="t.status === 'done'" [class.over]="taskHoursPercent(t) > 100" [class.empty]="!(+t.actualHours > 0)">
+                        <span class="cell-meter-track"><span class="cell-meter-fill" [style.width.%]="taskHoursPercent(t) > 100 ? 100 : taskHoursPercent(t)"></span></span>
+                        <span class="cell-meter-label">{{ hours(t.actualHours) }}{{ t.estimatedHours ? '/' + hours(t.estimatedHours) : '' }} h</span>
+                      </div>
+                    </td>
+                    <td [class.pd-out]="isTaskLate(t)">{{ t.dueDate ? formatShortDate(t.dueDate) : '—' }}</td>
+                    <td class="num">
+                      @if (canStartTask(t)) {
+                        <button type="button" class="btn-link-sm" (click)="ask('startTask', t)">Iniciar</button>
+                      }
+                      @if (canCompleteTask(t)) {
+                        <button type="button" class="btn-link-sm" (click)="ask('completeTask', t)">Completar</button>
+                      }
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  @for (entry of timeEntries(); track entry.id) {
-                    <tr>
-                      <td>{{ formatDate(entry.workDate) }}</td>
-                      <td class="text-center">{{ entry.hours }}</td>
-                      <td>{{ entry.description || '-' }}</td>
-                      <td class="text-right">{{ entry.hourlyRate != null ? formatCurrency(entry.hourlyRate) : '-' }}</td>
-                      <td class="text-right">{{ entry.totalCost != null ? formatCurrency(entry.totalCost) : '-' }}</td>
-                      <td class="text-center">{{ entry.isBillable ? 'Sí' : 'No' }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="surface-card-body">
+            <div class="pd-empty">
+              Este proyecto aún no tiene tareas.
+              @if (canPerformAction('addTask')) { Crea la primera para repartir el trabajo. }
             </div>
+          </div>
+        }
+      </section>
+
+      <!-- Horas registradas -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Horas registradas</h2>
+            <p>
+              @if (timeEntries().length) { {{ timeEntries().length }} {{ timeEntries().length === 1 ? 'registro' : 'registros' }} · {{ hours(billableHours()) }} h facturables }
+              @else { Tiempo trabajado y su costo. }
+            </p>
+          </div>
+          @if (canPerformAction('addTime')) {
+            <app-button-lib [configuration]="{ text: 'Registrar horas', icon: ClockIcon, variant: 'secondary', size: 'sm' }" (buttonClick)="openTimeForm()"></app-button-lib>
           }
         </div>
-      }
-
-      <!-- Tab: Resumen / Rentabilidad -->
-      @if (activeTab() === 'summary') {
-        <div class="tab-content">
-          <div class="summary-grid">
-            @if (summary()) {
-              <div class="summary-card">
-                <h2 class="section-title">Resumen de Horas y Costo</h2>
-                <div class="info-grid">
-                  <div class="info-item">
-                    <span class="info-label">Total de Horas:</span>
-                    <span class="info-value">{{ summary()!.totalHours }} h</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="info-label">Costo Total:</span>
-                    <span class="info-value">{{ formatCurrency(summary()!.totalCost) }}</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="info-label">Margen de Ganancia:</span>
-                    <span class="info-value">{{ formatCurrency(summary()!.profitMargin) }}</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="info-label">Margen %:</span>
-                    <span class="info-value">{{ summary()!.profitMarginPercentage | number: '1.1-1' }}%</span>
-                  </div>
-                </div>
-
-                @if (summary()!.hoursByTask.length > 0) {
-                  <div class="hours-by-task">
-                    <h3 class="subsection-title">Horas por Tarea</h3>
-                    <ul class="hours-list">
-                      @for (item of summary()!.hoursByTask; track item.task) {
-                        <li>
-                          <span>{{ item.task }}</span>
-                          <span>{{ item.hours }} h</span>
-                        </li>
-                      }
-                    </ul>
-                  </div>
+        @if (timeEntries().length) {
+          <div class="table-responsive">
+            <table class="table pd-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tarea</th>
+                  <th>Detalle</th>
+                  <th>Responsable</th>
+                  <th class="num">Horas</th>
+                  <th class="num">Costo</th>
+                  <th>Tipo</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (e of timeEntries(); track e.id) {
+                  <tr>
+                    <td>{{ formatShortDate(e.workDate) }}</td>
+                    <td>{{ taskTitle(e.taskId) }}</td>
+                    <td><span class="d-block text-truncate" style="max-width: 240px">{{ e.description || '—' }}</span></td>
+                    <td>{{ userName(e.userId) }}</td>
+                    <td class="num">{{ hours(e.hours) }} h</td>
+                    <td class="num">{{ e.totalCost ? formatCurrency(e.totalCost) : '—' }}</td>
+                    <td><span class="badge" [ngClass]="e.isBillable ? 'success' : 'neutral'">{{ e.isBillable ? 'Facturable' : 'Interna' }}</span></td>
+                  </tr>
                 }
-              </div>
-            }
-
-            @if (profitability()) {
-              <div class="summary-card">
-                <h2 class="section-title">Análisis de Rentabilidad</h2>
-                <div class="info-grid">
-                  <div class="info-item">
-                    <span class="info-label">Precio Vendido:</span>
-                    <span class="info-value">{{ formatCurrency(profitability()!.soldPrice) }}</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="info-label">Costo Real:</span>
-                    <span class="info-value">{{ formatCurrency(profitability()!.actualCost) }}</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="info-label">Horas Reales:</span>
-                    <span class="info-value">{{ profitability()!.actualHours }} h</span>
-                  </div>
-                  <div class="info-item">
-                    <span class="info-label">Margen de Ganancia:</span>
-                    <span class="info-value" [style.color]="getProfitabilityColor(profitability()!.isProfitable)">
-                      {{ formatCurrency(profitability()!.profitMargin) }}
-                    </span>
-                  </div>
-                  <div class="info-item">
-                    <span class="info-label">Margen %:</span>
-                    <span class="info-value" [style.color]="getProfitabilityColor(profitability()!.isProfitable)">
-                      {{ profitability()!.profitMarginPercentage | number: '1.1-1' }}%
-                    </span>
-                  </div>
-                  <div class="info-item">
-                    <span class="info-label">¿Es Rentable?</span>
-                    <span
-                      class="status-badge small"
-                      [style.background-color]="getProfitabilityColor(profitability()!.isProfitable)"
-                    >
-                      {{ profitability()!.isProfitable ? 'Sí' : 'No' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            }
-
-            @if (!summary() && !profitability()) {
-              <p class="empty-text">No hay datos de resumen disponibles todavía.</p>
-            }
+              </tbody>
+            </table>
           </div>
-        </div>
+        } @else {
+          <div class="surface-card-body">
+            <div class="pd-empty">
+              Aún no hay horas registradas.
+              @if (p.status === 'pending') { Inicia el proyecto para empezar a registrar tiempo. }
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- Descripción -->
+      @if (p.description) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Descripción</h2></div>
+          <div class="surface-card-body">
+            <p class="doc-note">{{ p.description }}</p>
+          </div>
+        </section>
       }
     </div>
-  }
-</div>
 
-<!-- Formulario de edición (panel lateral) -->
-<app-sidebar-view [config]="formSidebar" title="Editar proyecto" (onHide)="closeForm()">
+    <!-- ===================== COLUMNA LATERAL ===================== -->
+    <aside class="pd-aside">
+      <!-- Cliente -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Cliente</h3></div>
+        <div class="surface-card-body">
+          <button type="button" class="pd-record-link" (click)="openCustomer()" [disabled]="!p.customerId">
+            <span class="pd-record-link-icon"><lucide-angular [img]="CustomerIcon" size="16"></lucide-angular></span>
+            <span class="min-w-0">
+              <span class="cell-title d-block text-truncate">{{ customerName() }}</span>
+              <span class="cell-sub">{{ customer()?.rut || 'Sin RUT' }}</span>
+            </span>
+            @if (p.customerId) { <lucide-angular [img]="ChevronIcon" size="16"></lucide-angular> }
+          </button>
+          @if (p.contactPerson || p.contactEmail) {
+            <dl class="pd-detail-list mt-3">
+              @if (p.contactPerson) { <div class="pd-span-2"><dt>Contacto</dt><dd>{{ p.contactPerson }}</dd></div> }
+              @if (p.contactEmail) { <div class="pd-span-2"><dt>Email de contacto</dt><dd>{{ p.contactEmail }}</dd></div> }
+            </dl>
+          }
+        </div>
+      </section>
+
+      <!-- Rentabilidad -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Rentabilidad</h3></div>
+        <div class="surface-card-body">
+          <ul class="doc-totals">
+            <li><span>Precio vendido</span><strong>{{ formatCurrency(p.soldPrice) }}</strong></li>
+            <li><span>Costo acumulado</span><strong>{{ formatCurrency(cost()) }}</strong></li>
+            <li class="doc-total">
+              <span>Margen</span>
+              <strong [class.pd-out]="hasCost() && margin() < 0">{{ formatCurrency(margin()) }}@if (hasCost()) { · {{ marginPercent() | number:'1.0-0' }}% }</strong>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Fechas -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Fechas</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div><dt>Inicio</dt><dd>{{ formatDate(p.startDate) }}</dd></div>
+            <div>
+              <dt>Fecha límite</dt>
+              <dd [class.pd-out]="lateDays() > 0">{{ formatDate(p.dueDate) }}</dd>
+            </div>
+            @if (p.completedDate) {
+              <div class="pd-span-2"><dt>Completado</dt><dd>{{ formatDate(p.completedDate) }}</dd></div>
+            }
+            <div class="pd-span-2"><dt>Creado</dt><dd>{{ formatDate(p.createdAt) }}</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- Servicio -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Servicio</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div class="pd-span-2"><dt>Producto o servicio</dt><dd>{{ p.product?.name || '—' }}</dd></div>
+            @if (p.product?.sku) {
+              <div class="pd-span-2"><dt>SKU</dt><dd class="font-mono">{{ p.product?.sku }}</dd></div>
+            }
+            <div class="pd-span-2"><dt>Modalidad de cobro</dt><dd>{{ getBillingTypeLabel(p.billingType) }}</dd></div>
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
+  }
+}
+
+<!-- Confirmación de acciones -->
+@if (dialog(); as d) {
+  <div class="confirm-overlay" (click)="closeDialog()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon" [ngClass]="d.tone">
+        @switch (pendingAction()?.kind) {
+          @case ('cancel') { <lucide-angular [img]="CancelIcon" size="20"></lucide-angular> }
+          @case ('complete') { <lucide-angular [img]="CompleteIcon" size="20"></lucide-angular> }
+          @case ('completeTask') { <lucide-angular [img]="TaskDoneIcon" size="20"></lucide-angular> }
+          @default { <lucide-angular [img]="StartIcon" size="20"></lucide-angular> }
+        }
+      </span>
+      <h3>{{ d.title }}</h3>
+      <p>
+        @if (pendingAction()?.task; as t) { «{{ t.name }}» — }
+        {{ d.message }}
+      </p>
+      @if (d.askReason) {
+        <div class="confirm-field">
+          <label class="form-label" for="pr-cancel-reason">Motivo (opcional)</label>
+          <textarea id="pr-cancel-reason" class="form-control" rows="3" maxlength="300" [(ngModel)]="reason" [disabled]="busy()"></textarea>
+        </div>
+      }
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary', disabled: busy() }" (buttonClick)="closeDialog()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: d.confirmText, variant: d.variant, loading: busy(), disabled: busy() }" (buttonClick)="confirmAction()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Edición del proyecto -->
+<app-sidebar-view [config]="editSidebar" title="Editar proyecto" (onHide)="closeEditor()">
   <ng-template #content>
     @if (project(); as record) {
-      <app-project-form [recordId]="record.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-project-form>
+      <app-project-form [recordId]="record.id" (saved)="onFormSaved($event)" (cancelled)="closeEditor()"></app-project-form>
     }
+  </ng-template>
+</app-sidebar-view>
+
+<!-- Nueva tarea -->
+<app-sidebar-view [config]="taskSidebar" title="Nueva tarea" (onHide)="closeTaskForm()">
+  <ng-template #content>
+    @if (formError()) {
+      <div class="alert alert-danger pd-alert" role="alert">
+        <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+        <span>{{ formError() }}</span>
+      </div>
+    }
+    <div class="row g-4">
+      <div class="col-12">
+        <app-input [label]="'Nombre de la tarea'" [placeholder]="'Ej: Levantamiento de requisitos'" [control]="taskForm.get('name')"></app-input>
+      </div>
+    </div>
+    <div class="row g-4 mt-0">
+      <div class="col">
+        <app-select-lib [label]="'Responsable'" [placeholder]="'Sin asignar'" [options]="assigneeOptions()" [control]="taskForm.get('assignedToUserId')" [filter]="true" [showClear]="true"></app-select-lib>
+      </div>
+      <div class="col">
+        <app-select-lib [label]="'Prioridad'" [options]="priorityOptions" [control]="taskForm.get('priority')"></app-select-lib>
+      </div>
+    </div>
+    <div class="row g-4 mt-0">
+      <div class="col">
+        <app-input [label]="'Horas estimadas'" [type]="'number'" [placeholder]="'0'" [control]="taskForm.get('estimatedHours')"></app-input>
+      </div>
+      <div class="col">
+        <app-input [label]="'Fecha límite'" [type]="'date'" [control]="taskForm.get('dueDate')"></app-input>
+      </div>
+    </div>
+    <div class="row g-4 mt-0">
+      <div class="col-12">
+        <label class="form-label" for="pr-task-desc">Descripción</label>
+        <textarea id="pr-task-desc" class="form-control" rows="3" [formControl]="$any(taskForm.get('description'))" placeholder="Opcional"></textarea>
+      </div>
+    </div>
+  </ng-template>
+  <ng-template #footer>
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: savingTask() }" (buttonClick)="closeTaskForm()"></app-button-lib>
+      <app-button-lib [configuration]="{ text: 'Crear tarea', icon: PlusIcon, variant: 'primary', disabled: savingTask(), loading: savingTask() }" (buttonClick)="submitTask()"></app-button-lib>
+    </div>
+  </ng-template>
+</app-sidebar-view>
+
+<!-- Registrar horas -->
+<app-sidebar-view [config]="timeSidebar" title="Registrar horas" (onHide)="closeTimeForm()">
+  <ng-template #content>
+    @if (formError()) {
+      <div class="alert alert-danger pd-alert" role="alert">
+        <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+        <span>{{ formError() }}</span>
+      </div>
+    }
+    <div class="row g-4">
+      <div class="col-12">
+        <app-select-lib [label]="'Tarea (opcional)'" [placeholder]="'Horas generales del proyecto'" [options]="taskOptions()" [control]="timeForm.get('taskId')" [filter]="true" [showClear]="true"></app-select-lib>
+      </div>
+    </div>
+    <div class="row g-4 mt-0">
+      <div class="col">
+        <app-input [label]="'Horas trabajadas'" [type]="'number'" [placeholder]="'1'" [control]="timeForm.get('hours')"></app-input>
+      </div>
+      <div class="col">
+        <app-input [label]="'Fecha de trabajo'" [type]="'date'" [control]="timeForm.get('workDate')"></app-input>
+      </div>
+    </div>
+    <div class="row g-4 mt-0">
+      <div class="col">
+        <app-input [label]="'Tarifa por hora (CLP)'" [type]="'number'" [placeholder]="'Opcional'" [control]="timeForm.get('hourlyRate')"></app-input>
+      </div>
+      <div class="col d-flex align-items-end pb-2">
+        <label class="d-flex align-items-center gap-2 mb-0">
+          <p-inputSwitch [formControl]="$any(timeForm.get('isBillable'))"></p-inputSwitch>
+          <span>Horas facturables</span>
+        </label>
+      </div>
+    </div>
+    <div class="row g-4 mt-0">
+      <div class="col-12">
+        <label class="form-label" for="pr-time-desc">Qué se hizo</label>
+        <textarea id="pr-time-desc" class="form-control" rows="3" [formControl]="$any(timeForm.get('description'))" placeholder="Opcional"></textarea>
+      </div>
+    </div>
+  </ng-template>
+  <ng-template #footer>
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: savingTime() }" (buttonClick)="closeTimeForm()"></app-button-lib>
+      <app-button-lib [configuration]="{ text: 'Registrar horas', icon: ClockIcon, variant: 'primary', disabled: savingTime(), loading: savingTime() }" (buttonClick)="submitTime()"></app-button-lib>
+    </div>
   </ng-template>
 </app-sidebar-view>

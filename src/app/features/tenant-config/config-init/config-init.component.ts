@@ -3,8 +3,8 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TenantConfigService } from '../../../services/tenant-config/tenant-config.service';
 import { ButtonLibComponent } from '../../../shared/components/buttonlib/button-lib.component';
-import { ButtonConfig } from '../../../shared/components/buttonlib/interfaces/button.interface';
-import { CheckCircle, Settings, LucideAngularModule } from 'lucide-angular';
+import { apiErrorMessage } from '../../../shared/utils/http-error.util';
+import { Boxes, CircleCheck, Globe, Percent, Settings, ShoppingCart, TriangleAlert, LucideAngularModule } from 'lucide-angular';
 
 @Component({
   selector: 'app-config-init',
@@ -18,19 +18,20 @@ import { CheckCircle, Settings, LucideAngularModule } from 'lucide-angular';
   styleUrl: './config-init.component.scss'
 })
 export class ConfigInitComponent {
-  readonly CheckCircleIcon = CheckCircle;
   readonly SettingsIcon = Settings;
+  readonly CheckIcon = CircleCheck;
+  readonly AlertIcon = TriangleAlert;
+
+  /** Lo que crea la configuración por defecto (coincide con la del backend) */
+  readonly defaults = [
+    { icon: Percent, title: 'Impuestos', text: 'IVA 19% con precios que ya lo incluyen.' },
+    { icon: ShoppingCart, title: 'Ventas', text: 'Efectivo, transferencia y tarjetas. Plazos de contado, 30 y 60 días.' },
+    { icon: Boxes, title: 'Inventario', text: 'Control de stock activo y redondeo de precios a .990.' },
+    { icon: Globe, title: 'General', text: 'Pesos chilenos (CLP), zona horaria de Santiago y fechas DD/MM/AAAA.' },
+  ];
 
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
-
-  initButtonConfig: ButtonConfig = {
-    variant: 'primary',
-    size: 'lg',
-    icon: this.CheckCircleIcon,
-    text: 'Inicializar Configuración',
-    iconPosition: 'left'
-  };
 
   constructor(
     private configService: TenantConfigService,
@@ -38,6 +39,8 @@ export class ConfigInitComponent {
   ) {}
 
   initializeConfig(): void {
+    if (this.loading()) return;
+
     this.loading.set(true);
     this.error.set(null);
 
@@ -49,12 +52,10 @@ export class ConfigInitComponent {
       error: (error) => {
         this.loading.set(false);
         if (error.status === 409) {
-          this.error.set('Ya existe una configuración para este tenant');
-          setTimeout(() => {
-            this.router.navigate(['/config']);
-          }, 2000);
+          // Ya existe: se lleva al usuario a la pantalla de configuración
+          this.router.navigate(['/config']);
         } else {
-          this.error.set('Error al inicializar la configuración');
+          this.error.set(apiErrorMessage(error, 'No se pudo crear la configuración'));
         }
       }
     });

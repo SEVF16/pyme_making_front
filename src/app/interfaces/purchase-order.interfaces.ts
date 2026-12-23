@@ -58,60 +58,55 @@ export interface PurchaseOrderResponseDto {
   status: PurchaseOrderStatus;
   currency: string;
   exchangeRate?: number;
-  orderDate?: Date;
+
+  // Fechas del flujo (las envía la API tal cual)
+  orderDate?: Date | string;
+  expectedDeliveryDate?: Date | string;
+  approvedDate?: Date | string | null;
+  sentDate?: Date | string | null;
+  receivedDate?: Date | string | null;
+
+  // Totales
   subtotal: number;
   discountTotal: number;
   /** IVA de la orden (la API no lo calcula por ítem) */
   taxTotal: number;
   shippingCost: number;
   total: number;
-  expectedDeliveryDate?: Date;
-  actualDeliveryDate?: Date;
-  notes?: string;
 
-  // Campos de aprobación
-  approvedBy?: string;
-  approvedAt?: Date;
-  approvalNotes?: string;
+  // Condiciones
+  paymentTerms?: string | null;
+  shippingMethod?: string | null;
+  referenceDocument?: string | null;
+  notes?: string | null;
+  internalNotes?: string | null;
+  /** Id del usuario que aprobó */
+  approvedBy?: string | null;
 
-  // Campos de envío
-  sentToSupplierAt?: Date;
-  sentBy?: string;
-
-  // Campos de recepción
-  receiptPercentage: number;
-  firstReceivedAt?: Date;
-  fullyReceivedAt?: Date;
-
-  // Campos de cancelación
-  cancelledBy?: string;
-  cancelledAt?: Date;
-  cancellationReason?: string;
-
-  // Snapshot de datos del proveedor
+  /** Snapshot de los datos del proveedor al crear la orden */
   supplierData?: SupplierDataSnapshot;
 
-  // Relaciones
   items: PurchaseOrderItemResponseDto[];
+  itemCount: number;
+  /** 0-100 (el listado y la ficha lo calculan sobre los ítems) */
+  receiptPercentage: number;
 
-  // Metadata
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 
-  // Campos calculados (helpers). isDraft no lo envía la API: usar status === 'DRAFT'
+  // Banderas: la API envía algunas y el servicio deriva el resto del estado
   isDraft?: boolean;
-  isPendingApproval: boolean;
-  isApproved: boolean;
-  isSentToSupplier: boolean;
-  isPartiallyReceived: boolean;
-  isFullyReceived: boolean;
-  isCancelled: boolean;
-  canBeEdited: boolean;
-  canBeApproved: boolean;
-  canBeSent: boolean;
-  canBeReceived: boolean;
-  canBeCancelled: boolean;
+  isPendingApproval?: boolean;
+  isApproved?: boolean;
+  isSentToSupplier?: boolean;
+  isPartiallyReceived?: boolean;
+  isFullyReceived?: boolean;
+  isCancelled?: boolean;
+  canBeEdited?: boolean;
+  canBeApproved?: boolean;
+  canBeSent?: boolean;
+  canBeReceived?: boolean;
+  canBeCancelled?: boolean;
 }
 
 // ==================== CREATE DTOs ====================
@@ -158,31 +153,16 @@ export type UpdatePurchaseOrderItemDto = Partial<CreatePurchaseOrderItemDto>;
 
 // ==================== ACTION DTOs ====================
 
-export interface SubmitForApprovalDto {
-  submittedBy: string;
-  notes?: string;
-}
-
+/** Aprobar: la API solo guarda quién aprueba (no admite notas) */
 export interface ApprovePurchaseOrderDto {
-  approvedBy: string;
-  approvalNotes?: string;
+  approvedBy?: string;
 }
 
-export interface SendToSupplierDto {
-  sentBy: string;
-  notes?: string;
-}
-
+/** Recibir un ítem: la cantidad se suma a lo ya recibido y entra al inventario */
 export interface ReceiveItemDto {
   itemId: string;
-  receivedQuantity: number;
-  receivedBy: string;
+  quantity: number;
   notes?: string;
-}
-
-export interface CancelPurchaseOrderDto {
-  cancelledBy: string;
-  reason: string;
 }
 
 // ==================== QUERY DTOs ====================
@@ -207,19 +187,13 @@ export interface PurchaseOrderQueryDto {
 export interface PurchaseOrderStatsDto {
   totalOrders: number;
   totalAmount: number;
-  byStatus: {
-    status: PurchaseOrderStatus;
-    count: number;
-    totalAmount: number;
-  }[];
-  byType: {
-    type: PurchaseOrderType;
-    count: number;
-    totalAmount: number;
-  }[];
-  averageOrderValue: number;
-  pendingApprovalCount: number;
-  pendingReceiptCount: number;
+  /** Órdenes esperando aprobación */
+  pendingApproval: number;
+  /** Enviadas al proveedor o parcialmente recibidas */
+  pendingReceipt: number;
+  received: number;
+  cancelled: number;
+  averageOrderAmount: number;
 }
 
 // ==================== API RESPONSE WRAPPER ====================

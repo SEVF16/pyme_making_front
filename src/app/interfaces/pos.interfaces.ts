@@ -9,7 +9,6 @@
 export enum POSSaleStatus {
   OPEN = 'OPEN',
   AWAITING_INVOICE = 'AWAITING_INVOICE',
-  AWAITING_SII_CONFIRMATION = 'AWAITING_SII_CONFIRMATION',
   COMPLETED = 'COMPLETED',
   CANCELLED = 'CANCELLED',
   REFUNDED = 'REFUNDED'
@@ -299,7 +298,6 @@ export interface POSSessionQueryDto {
 export const POS_SALE_STATUS_LABELS: Record<POSSaleStatus, string> = {
   [POSSaleStatus.OPEN]: 'Abierta',
   [POSSaleStatus.AWAITING_INVOICE]: 'Pendiente de documento',
-  [POSSaleStatus.AWAITING_SII_CONFIRMATION]: 'Esperando SII',
   [POSSaleStatus.COMPLETED]: 'Completada',
   [POSSaleStatus.CANCELLED]: 'Cancelada',
   [POSSaleStatus.REFUNDED]: 'Reembolsada'
@@ -308,7 +306,6 @@ export const POS_SALE_STATUS_LABELS: Record<POSSaleStatus, string> = {
 export const POS_SALE_STATUS_COLORS: Record<POSSaleStatus, string> = {
   [POSSaleStatus.OPEN]: '#3b82f6',
   [POSSaleStatus.AWAITING_INVOICE]: '#f59e0b',
-  [POSSaleStatus.AWAITING_SII_CONFIRMATION]: '#f59e0b',
   [POSSaleStatus.COMPLETED]: '#10b981',
   [POSSaleStatus.CANCELLED]: '#6b7280',
   [POSSaleStatus.REFUNDED]: '#ef4444'

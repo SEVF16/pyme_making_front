@@ -23,23 +23,13 @@ import {
 import { DataChangeEvent } from '../../../shared/interfaces/data-change-event.interface';
 import { apiErrorMessage } from '../../../shared/utils/http-error.util';
 import { toLocalDate } from '../../../shared/utils/date.util';
+import { PURCHASE_ORDER_STATUS_BADGE } from '../../../shared/utils/status-badges';
 
 const PAYMENT_TERM_LABELS: Record<string, string> = {
   NET: 'Neto',
   END_OF_MONTH: 'Fin de mes',
   IMMEDIATE: 'Contado',
   ADVANCE: 'Anticipado',
-};
-
-/** Badge por estado de la orden de compra */
-const PO_STATUS_BADGE: Record<string, string> = {
-  DRAFT: 'neutral',
-  PENDING_APPROVAL: 'warning',
-  APPROVED: 'info',
-  SENT_TO_SUPPLIER: 'primary',
-  PARTIALLY_RECEIVED: 'warning',
-  RECEIVED: 'success',
-  CANCELLED: 'neutral',
 };
 
 /**
@@ -76,7 +66,7 @@ export class SupplierDetailComponent implements OnInit {
   readonly statusLabels = SUPPLIER_STATUS_LABELS as Record<string, string>;
   readonly typeLabels = SUPPLIER_BUSINESS_TYPE_LABELS as Record<string, string>;
   readonly poStatusLabels = PURCHASE_ORDER_STATUS_LABELS as Record<string, string>;
-  readonly poStatusBadge = PO_STATUS_BADGE;
+  readonly poStatusBadge = PURCHASE_ORDER_STATUS_BADGE;
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -97,6 +87,18 @@ export class SupplierDetailComponent implements OnInit {
   readonly openOrders = computed(() =>
     this.orders().filter(o => !['RECEIVED', 'CANCELLED'].includes(o.status)).length
   );
+  /** Orden más reciente (sin canceladas) */
+  readonly lastOrder = computed(() => {
+    const dated = this.activeOrders()
+      .map(o => ({ order: o, date: toLocalDate((o.orderDate || o.createdAt) as any) }))
+      .filter(x => !isNaN(x.date.getTime()))
+      .sort((a, b) => b.date.getTime() - a.date.getTime());
+    return dated.length ? dated[0] : null;
+  });
+
+  /** Órdenes en camino cuya entrega ya debió llegar */
+  readonly lateOrders = computed(() => this.orders().filter(o => this.isLate(o)).length);
+
   readonly paymentTermsLabel = computed(() => {
     const terms = this.supplier()?.paymentTerms;
     if (!terms) return null;
@@ -160,7 +162,8 @@ export class SupplierDetailComponent implements OnInit {
   }
 
   newOrder(): void {
-    this.router.navigate(['/purchase-orders'], { queryParams: { new: '1' } });
+    const id = this.supplier()?.id;
+    this.router.navigate(['/purchase-orders'], { queryParams: { new: '1', ...(id ? { supplierId: id } : {}) } });
   }
 
   // ===== Edición =====
@@ -201,6 +204,38 @@ export class SupplierDetailComponent implements OnInit {
         this.messageService.add({ severity: 'error', summary: 'No se pudo guardar', detail: apiErrorMessage(err, 'Error al guardar el proveedor') });
       },
     });
+  }
+
+  // ===== Órdenes =====
+
+  isLate(order: PurchaseOrderResponseDto): boolean {
+    if (!['SENT_TO_SUPPLIER', 'PARTIALLY_RECEIVED'].includes(order.status) || !order.expectedDeliveryDate) return false;
+    const due = toLocalDate(order.expectedDeliveryDate as any);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return due.getTime() < today.getTime();
+  }
+
+  receiptPercent(order: PurchaseOrderResponseDto): number {
+    return Math.min(100, Math.max(0, Math.round(Number(order.receiptPercentage) || 0)));
+  }
+
+  showReceipt(order: PurchaseOrderResponseDto): boolean {
+    return ['SENT_TO_SUPPLIER', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status);
+  }
+
+  /** Días desde una fecha hasta hoy */
+  daysAgo(date: Date | string): number {
+    const d = toLocalDate(date as any);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((today.getTime() - d.getTime()) / 86400000));
+  }
+
+  /** Cinco posiciones para dibujar la calificación */
+  stars(rating: number | null | undefined): boolean[] {
+    const filled = Math.round(Math.min(5, Math.max(0, Number(rating) || 0)));
+    return [1, 2, 3, 4, 5].map(i => i <= filled);
   }
 
   // ===== Formato =====

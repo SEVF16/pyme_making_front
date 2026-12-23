@@ -10,11 +10,8 @@ import {
   PurchaseOrderResponseDto,
   CreatePurchaseOrderDto,
   UpdatePurchaseOrderDto,
-  SubmitForApprovalDto,
   ApprovePurchaseOrderDto,
-  SendToSupplierDto,
   ReceiveItemDto,
-  CancelPurchaseOrderDto,
   PurchaseOrderQueryDto,
   PurchaseOrderStatsDto,
   ApiResponse,
@@ -66,7 +63,10 @@ export class PurchaseOrdersService extends BaseApiService {
     const limit = Number(query?.limit) || 10;
 
     return this.get<any>(this.endpoint, this.buildQueryParams(query)).pipe(
-      map(response => toPagedResult<PurchaseOrderResponseDto>(response, page, limit) as PaginatedResponse<PurchaseOrderResponseDto>)
+      map(response => {
+        const paged = toPagedResult<PurchaseOrderResponseDto>(response, page, limit) as PaginatedResponse<PurchaseOrderResponseDto>;
+        return { ...paged, data: (paged.data || []).map(order => this.withStatusFlags(order)) };
+      })
     );
   }
 
@@ -109,27 +109,32 @@ export class PurchaseOrdersService extends BaseApiService {
   // ==================== FLUJO DE APROBACIÓN ====================
 
   /** DRAFT → PENDING_APPROVAL */
-  submitForApproval(id: string, dto: SubmitForApprovalDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/submit`, dto);
+  submitForApproval(id: string): Observable<ApiResponse<PurchaseOrderResponseDto>> {
+    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/submit`, {}).pipe(this.withFlags());
   }
 
   /** PENDING_APPROVAL → APPROVED */
-  approvePurchaseOrder(id: string, dto: ApprovePurchaseOrderDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/approve`, dto);
+  approvePurchaseOrder(id: string, dto: ApprovePurchaseOrderDto = {}): Observable<ApiResponse<PurchaseOrderResponseDto>> {
+    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/approve`, dto).pipe(this.withFlags());
   }
 
   /** APPROVED → SENT_TO_SUPPLIER */
-  sendToSupplier(id: string, dto: SendToSupplierDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/send`, dto);
+  sendToSupplier(id: string): Observable<ApiResponse<PurchaseOrderResponseDto>> {
+    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/send`, {}).pipe(this.withFlags());
   }
 
   /** SENT_TO_SUPPLIER → PARTIALLY_RECEIVED → RECEIVED (POST en el backend) */
   receiveItems(id: string, dto: ReceiveItemDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    return this.post<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/receive`, dto);
+    return this.post<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/receive`, dto).pipe(this.withFlags());
   }
 
-  cancelPurchaseOrder(id: string, dto: CancelPurchaseOrderDto): Observable<ApiResponse<PurchaseOrderResponseDto>> {
-    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/cancel`, dto);
+  /** Cancela la orden (no se puede si ya tiene recepciones) */
+  cancelPurchaseOrder(id: string): Observable<ApiResponse<PurchaseOrderResponseDto>> {
+    return this.patch<ApiResponse<PurchaseOrderResponseDto>>(`${this.endpoint}/${id}/cancel`, {}).pipe(this.withFlags());
+  }
+
+  private withFlags() {
+    return map((response: ApiResponse<PurchaseOrderResponseDto>) => ({ ...response, data: this.withStatusFlags(response.data) }));
   }
 
   // ==================== CONSULTAS ====================

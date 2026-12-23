@@ -95,6 +95,6 @@
 <!-- Formulario de creación (panel lateral) -->
 <app-sidebar-view [config]="formSidebar" title="Nuevo pago" (onHide)="closeForm()">
   <ng-template #content>
-    <app-payment-form [presetInvoiceId]="presetInvoiceId" [presetAmount]="presetAmount" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-payment-form>
+    <app-payment-form [presetInvoiceId]="presetInvoiceId" [presetPurchaseOrderId]="presetPurchaseOrderId" [presetAmount]="presetAmount" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-payment-form>
   </ng-template>
 </app-sidebar-view>

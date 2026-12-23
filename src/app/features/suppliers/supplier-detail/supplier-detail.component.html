@@ -71,20 +71,26 @@
     <article class="kpi-card">
       <div class="kpi-top"><span class="kpi-label">Órdenes abiertas</span></div>
       <span class="kpi-value">{{ openOrders() }}</span>
-      <span class="kpi-meta">Pendientes de recibir o aprobar</span>
+      <span class="kpi-meta" [class.pd-out]="lateOrders() > 0">
+        {{ lateOrders() > 0 ? lateOrders() + (lateOrders() === 1 ? ' con entrega atrasada' : ' con entrega atrasada') : 'Por aprobar, enviar o recibir' }}
+      </span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Última compra</span></div>
+      @if (lastOrder(); as last) {
+        <span class="kpi-value pd-kpi-text-sm">{{ formatDate(last.order.orderDate || last.order.createdAt) }}</span>
+        <span class="kpi-meta">{{ last.order.orderNumber }} · hace {{ daysAgo(last.order.orderDate || last.order.createdAt) }} días</span>
+      } @else {
+        <span class="kpi-value pd-kpi-muted pd-kpi-text-sm">Sin compras</span>
+        <span class="kpi-meta">Aún no le has pedido nada</span>
+      }
     </article>
     <article class="kpi-card">
       <div class="kpi-top"><span class="kpi-label">Condición de pago</span></div>
-      <span class="kpi-value" [class.pd-kpi-muted]="!paymentTermsLabel()">{{ paymentTermsLabel() || 'Sin definir' }}</span>
-      <span class="kpi-meta">{{ s.paymentTerms?.description || 'Plazo para pagar sus facturas' }}</span>
-    </article>
-    <article class="kpi-card">
-      <div class="kpi-top"><span class="kpi-label">Tiempo de entrega</span></div>
-      <span class="kpi-value" [class.pd-kpi-muted]="!s.deliveryLeadTimeDays">
-        {{ s.deliveryLeadTimeDays ? s.deliveryLeadTimeDays + ' días' : 'Sin definir' }}
-      </span>
+      <span class="kpi-value pd-kpi-text-sm" [class.pd-kpi-muted]="!paymentTermsLabel()">{{ paymentTermsLabel() || 'Sin definir' }}</span>
       <span class="kpi-meta">
-        @if (s.minimumOrderAmount) { Pedido mínimo {{ formatCurrency(s.minimumOrderAmount) }} } @else { Sin pedido mínimo }
+        {{ s.deliveryLeadTimeDays ? 'Entrega en ' + s.deliveryLeadTimeDays + ' días' : 'Entrega sin definir' }}
+        @if (s.minimumOrderAmount) { · mínimo {{ formatCurrency(s.minimumOrderAmount) }} }
       </span>
     </article>
   </section>
@@ -108,6 +114,8 @@
                 <tr>
                   <th>N° orden</th>
                   <th>Fecha</th>
+                  <th>Entrega estimada</th>
+                  <th>Recepción</th>
                   <th>Estado</th>
                   <th class="text-end">Total</th>
                   <th class="pd-col-chevron"></th>
@@ -118,6 +126,18 @@
                   <tr class="row-link" (click)="openOrder(o)">
                     <td><span class="cell-title font-mono">{{ o.orderNumber }}</span></td>
                     <td>{{ formatDate(o.orderDate || o.createdAt) }}</td>
+                    <td>
+                      {{ o.expectedDeliveryDate ? formatDate(o.expectedDeliveryDate) : '—' }}
+                      @if (isLate(o)) { <span class="cell-sub d-block pd-out">Atrasada</span> }
+                    </td>
+                    <td>
+                      @if (showReceipt(o)) {
+                        <div class="cell-meter" [class.done]="receiptPercent(o) === 100" [class.empty]="receiptPercent(o) === 0">
+                          <span class="cell-meter-track"><span class="cell-meter-fill" [style.width.%]="receiptPercent(o)"></span></span>
+                          <span class="cell-meter-label">{{ receiptPercent(o) }}%</span>
+                        </div>
+                      } @else { <span class="cell-sub">—</span> }
+                    </td>
                     <td><span class="badge with-dot" [ngClass]="poStatusBadge[o.status] || 'neutral'">{{ poStatusLabels[o.status] || o.status }}</span></td>
                     <td class="text-end num">{{ formatCurrency(o.total) }}</td>
                     <td class="pd-col-chevron"><lucide-angular [img]="ChevronIcon" size="16"></lucide-angular></td>
@@ -180,7 +200,17 @@
             <div><dt>Código</dt><dd class="font-mono">{{ s.supplierCode || '—' }}</dd></div>
             <div><dt>Tipo</dt><dd>{{ typeLabels[s.businessType] || s.businessType }}</dd></div>
             <div><dt>Estado</dt><dd>{{ statusLabels[s.status] || s.status }}</dd></div>
-            @if (s.supplierRating) { <div><dt>Calificación</dt><dd>{{ s.supplierRating }} / 5</dd></div> }
+            @if (s.supplierRating) {
+              <div>
+                <dt>Calificación</dt>
+                <dd>
+                  <span class="stars" [attr.aria-label]="s.supplierRating + ' de 5'">
+                    @for (on of stars(s.supplierRating); track $index) { <span [class.on]="on">★</span> }
+                    <span class="stars-value">{{ s.supplierRating }}</span>
+                  </span>
+                </dd>
+              </div>
+            }
             @if (s.reliabilityScore) { <div><dt>Confiabilidad</dt><dd>{{ s.reliabilityScore }}%</dd></div> }
             <div><dt>Creado</dt><dd>{{ formatDate(s.createdAt) }}</dd></div>
             <div><dt>Actualizado</dt><dd>{{ formatDate(s.updatedAt) }}</dd></div>

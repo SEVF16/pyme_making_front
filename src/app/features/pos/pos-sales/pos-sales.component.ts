@@ -40,7 +40,6 @@ const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP',
 const STATUS_BADGE: Record<POSSaleStatus, string> = {
   [POSSaleStatus.OPEN]: 'info',
   [POSSaleStatus.AWAITING_INVOICE]: 'warning',
-  [POSSaleStatus.AWAITING_SII_CONFIRMATION]: 'warning',
   [POSSaleStatus.COMPLETED]: 'success',
   [POSSaleStatus.CANCELLED]: 'neutral',
   [POSSaleStatus.REFUNDED]: 'danger',

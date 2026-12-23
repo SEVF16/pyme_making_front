@@ -62,6 +62,8 @@ export interface ICreateSupplierDto {
   minimumOrderAmount?: number;
   deliveryLeadTimeDays?: number;
   additionalInfo?: Record<string, any>;
+  /** Solo al editar: activo, inactivo o bloqueado */
+  status?: SupplierStatus;
 }
 
 /**

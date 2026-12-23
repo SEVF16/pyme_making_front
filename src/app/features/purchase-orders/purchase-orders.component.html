@@ -1,45 +1,97 @@
-<div class="purchase-orders-container">
-  <div class="header">
-    <div class="header-content">
-      <h1 class="title">Órdenes de Compra</h1>
-      <p class="subtitle">Gestiona las órdenes de compra a proveedores</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="OrderIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Órdenes de compra</h1>
+      <p class="page-subtitle">Pedidos a proveedores: apruébalos, envíalos y registra lo que va llegando.</p>
     </div>
-    <app-button-lib
-      [configuration]="newPurchaseOrderButtonConfig"
-      (buttonClick)="createNewPurchaseOrder()"
-    />
   </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nueva orden', icon: PlusIcon, variant: 'primary' }" (buttonClick)="createNewPurchaseOrder()"></app-button-lib>
+  </div>
+</header>
 
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando órdenes de compra...</p>
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Comprado</span></div>
+    <span class="kpi-value">{{ formatCurrency(stats()?.totalAmount ?? 0) }}</span>
+    <span class="kpi-meta">{{ stats()?.totalOrders ?? 0 }} órdenes · promedio {{ formatCurrency(stats()?.averageOrderAmount ?? 0) }}</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Por aprobar</span></div>
+    <span class="kpi-value">{{ stats()?.pendingApproval ?? 0 }}</span>
+    <span class="kpi-meta">Esperando una aprobación</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Por recibir</span></div>
+    <span class="kpi-value">{{ stats()?.pendingReceipt ?? 0 }}</span>
+    <span class="kpi-meta" [class.pd-out]="lateCount() > 0">
+      {{ lateCount() > 0 ? lateCount() + ' con entrega atrasada' : 'Enviadas o con recepción parcial' }}
+    </span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Recibidas</span></div>
+    <span class="kpi-value">{{ stats()?.received ?? 0 }}</span>
+    <span class="kpi-meta">{{ stats()?.cancelled ?? 0 }} canceladas</span>
+  </article>
+</section>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of statusFilters; track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="setStatus(f.value)">{{ f.label }}</button>
+      }
     </div>
-  }
+  </div>
+  <div class="toolbar-group">
+    <button type="button" class="icon-btn" title="Actualizar" (click)="refresh()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
+</div>
 
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <button (click)="loadPurchaseOrders()">Reintentar</button>
+@if (error()) {
+  <div class="alert alert-danger pd-alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
+  </div>
+}
+
+<div class="surface-card">
+  @if (loading() && !orders().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
     </div>
-  }
-
-  @if (!loading() && !error()) {
-    <div class="table-container">
-      <app-custom-data-table
-        [columns]="tableColumns()"
-        [data]="purchaseOrders()"
-
-        (onPageChange)="onPageChange($event)"
-        dataKey="id"
-      />
-    </div>
+  } @else {
+    <app-custom-data-table
+      [data]="orders()"
+      [columns]="tableColumns()"
+      [config]="tableConfig()"
+    />
   }
 </div>
+
+<!-- Confirmación de eliminación -->
+@if (toDelete(); as o) {
+  <div class="confirm-overlay" (click)="toDelete.set(null)">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon danger"><lucide-angular [img]="TrashIcon" size="20"></lucide-angular></span>
+      <h3>¿Eliminar la orden {{ o.orderNumber }}?</h3>
+      <p>Es un borrador: se elimina junto con sus ítems. Esta acción no se puede deshacer.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: deleting() }" (buttonClick)="toDelete.set(null)"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Eliminar', variant: 'danger', loading: deleting(), disabled: deleting() }" (buttonClick)="confirmDelete()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
 
 <!-- Formulario de creación (panel lateral) -->
 <app-sidebar-view [config]="formSidebar" title="Nueva orden de compra" (onHide)="closeForm()">
   <ng-template #content>
-    <app-purchase-order-form (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-purchase-order-form>
+    <app-purchase-order-form [presetSupplierId]="presetSupplierId" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-purchase-order-form>
   </ng-template>
 </app-sidebar-view>

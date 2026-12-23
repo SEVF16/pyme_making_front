@@ -85,6 +85,7 @@ export interface ProjectResponseDto {
   contactPerson: string | null;
   contactEmail: string | null;
   invoiceId: string | null;
+  metadata?: Record<string, any> | null;
   tasks?: TaskResponseDto[];
   timeEntries?: TimeEntryResponseDto[];
   createdAt: Date | string;

@@ -8,7 +8,9 @@ import { DataChangeEvent } from '../../../shared/interfaces/data-change-event.in
 import {
   ICreateSupplierDto,
   ISupplier,
+  PaymentTermType,
   SUPPLIER_BUSINESS_TYPE_LABELS,
+  SUPPLIER_STATUS_LABELS,
 } from '../../../interfaces/suppliers/suppliers.interfaces';
 import { debounceTime } from 'rxjs';
 
@@ -39,10 +41,33 @@ export class SupplierFormComponent implements OnInit, OnChanges {
   supplierForm!: FormGroup;
   businessTypeOptions: Option[] = Object.entries(SUPPLIER_BUSINESS_TYPE_LABELS).map(([value, label]) => ({ value, label }));
 
+  /** Regiones de Chile; el valor guardado es el nombre completo */
   regions: Option[] = [
-    { value: 'metropolitana', label: 'Región Metropolitana' },
-    { value: 'valparaiso', label: 'Valparaíso' }
+    'Región de Arica y Parinacota', 'Región de Tarapacá', 'Región de Antofagasta', 'Región de Atacama',
+    'Región de Coquimbo', 'Región de Valparaíso', 'Región Metropolitana', "Región de O'Higgins",
+    'Región del Maule', 'Región de Ñuble', 'Región del Biobío', 'Región de La Araucanía',
+    'Región de Los Ríos', 'Región de Los Lagos', 'Región de Aysén', 'Región de Magallanes',
+  ].map(name => ({ value: name, label: name }));
+
+  paymentTermOptions: Option[] = [
+    { value: 'IMMEDIATE', label: 'Contado' },
+    { value: 'NET', label: 'Neto (a N días)' },
+    { value: 'END_OF_MONTH', label: 'Fin de mes (más N días)' },
+    { value: 'ADVANCE', label: 'Anticipado' },
   ];
+
+  statusOptions: Option[] = Object.entries(SUPPLIER_STATUS_LABELS).map(([value, label]) => ({ value, label }));
+
+  /** Al editar se puede cambiar el estado del proveedor */
+  get isEditing(): boolean {
+    return !!this.supplier();
+  }
+
+  /** Los días solo aplican a plazos distintos de contado y anticipado */
+  get paymentDaysApply(): boolean {
+    const type = this.supplierForm?.get('paymentTermType')?.value;
+    return type === 'NET' || type === 'END_OF_MONTH';
+  }
 
   ngOnInit(): void {
     this.initializeForm();
@@ -70,13 +95,20 @@ export class SupplierFormComponent implements OnInit, OnChanges {
       businessType: ['', Validators.required],
       supplierCode: [''],
       website: ['', Validators.pattern(/^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/)],
+      // Condiciones comerciales
+      paymentTermType: [''],
+      paymentTermDays: [30, [Validators.min(0), Validators.max(365)]],
+      supplierRating: [null, [Validators.min(0), Validators.max(5)]],
+      minimumOrderAmount: [null, [Validators.min(0)]],
+      deliveryLeadTimeDays: [null, [Validators.min(1), Validators.max(365)]],
+      status: ['active'],
       companyId: [this.getStoredTenantId()],
     });
   }
 
   private applySupplier(supplier: ISupplier | null): void {
     if (!supplier) {
-      this.supplierForm.reset({ companyId: this.getStoredTenantId() });
+      this.supplierForm.reset({ companyId: this.getStoredTenantId(), paymentTermDays: 30, status: 'active' });
       this.supplierForm.get('rut')?.enable();
       return;
     }
@@ -94,6 +126,12 @@ export class SupplierFormComponent implements OnInit, OnChanges {
       businessType: supplier.businessType,
       supplierCode: supplier.supplierCode,
       website: supplier.website || '',
+      paymentTermType: supplier.paymentTerms?.type || '',
+      paymentTermDays: supplier.paymentTerms?.days ?? 30,
+      supplierRating: supplier.supplierRating != null ? Number(supplier.supplierRating) : null,
+      minimumOrderAmount: supplier.minimumOrderAmount != null ? Number(supplier.minimumOrderAmount) : null,
+      deliveryLeadTimeDays: supplier.deliveryLeadTimeDays ?? null,
+      status: supplier.status || 'active',
     });
 
     // El RUT no se puede modificar una vez creado el proveedor
@@ -133,6 +171,26 @@ export class SupplierFormComponent implements OnInit, OnChanges {
       companyId: formValue.companyId,
       website: (formValue.website || '').trim() || undefined,
       supplierCode: (formValue.supplierCode || '').trim() || undefined,
+      paymentTerms: this.buildPaymentTerms(formValue),
+      supplierRating: this.toNumber(formValue.supplierRating),
+      minimumOrderAmount: this.toNumber(formValue.minimumOrderAmount),
+      deliveryLeadTimeDays: this.toNumber(formValue.deliveryLeadTimeDays),
+      // El estado solo se envía al editar un proveedor existente
+      status: this.isEditing ? formValue.status : undefined,
     };
+  }
+
+  /** Plazo de pago: contado y anticipado van con 0 días; neto y fin de mes con los días indicados */
+  private buildPaymentTerms(formValue: any): ICreateSupplierDto['paymentTerms'] {
+    const type = formValue.paymentTermType as PaymentTermType | '';
+    if (!type) return undefined;
+    const days = type === 'NET' || type === 'END_OF_MONTH' ? Number(formValue.paymentTermDays) || 0 : 0;
+    return { type, days };
+  }
+
+  private toNumber(value: unknown): number | undefined {
+    if (value === null || value === undefined || value === '') return undefined;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : undefined;
   }
 }

@@ -46,7 +46,9 @@ export class PaymentFormComponent implements OnInit {
   @Input() recordId: string | null = null;
   /** Factura preseleccionada al registrar un cobro desde su ficha */
   @Input() presetInvoiceId: string | null = null;
-  /** Monto sugerido (saldo pendiente de la factura) */
+  /** Orden de compra preseleccionada al registrar un pago a proveedor desde su ficha */
+  @Input() presetPurchaseOrderId: string | null = null;
+  /** Monto sugerido (saldo pendiente del documento) */
   @Input() presetAmount: number | null = null;
   /** Se guardó: entrega el id del pago */
   @Output() saved = new EventEmitter<string>();
@@ -97,6 +99,12 @@ export class PaymentFormComponent implements OnInit {
       this.paymentForm.patchValue({
         type: 'INBOUND',
         invoiceId: this.presetInvoiceId,
+        amount: Number(this.presetAmount) > 0 ? Number(this.presetAmount) : 0,
+      });
+    } else if (!this.recordId && this.presetPurchaseOrderId) {
+      this.paymentForm.patchValue({
+        type: 'OUTBOUND',
+        purchaseOrderId: this.presetPurchaseOrderId,
         amount: Number(this.presetAmount) > 0 ? Number(this.presetAmount) : 0,
       });
     }

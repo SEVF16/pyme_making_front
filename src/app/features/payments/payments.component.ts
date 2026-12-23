@@ -70,8 +70,9 @@ export class PaymentsComponent implements OnInit {
   readonly toDelete = signal<PaymentResponseDto | null>(null);
   readonly deleting = signal(false);
 
-  /** Cobro preparado desde la ficha de una factura (?invoiceId=&amount=) */
+  /** Pago preparado desde la ficha de una factura u orden de compra (?invoiceId= / ?purchaseOrderId= y &amount=) */
   presetInvoiceId: string | null = null;
+  presetPurchaseOrderId: string | null = null;
   presetAmount: number | null = null;
 
   readonly tableColumns = signal<TableColumn[]>([
@@ -176,6 +177,7 @@ export class PaymentsComponent implements OnInit {
     const query = this.route.snapshot.queryParamMap;
     if (query.get('new') === '1') {
       this.presetInvoiceId = query.get('invoiceId');
+      this.presetPurchaseOrderId = query.get('purchaseOrderId');
       const amount = Number(query.get('amount'));
       this.presetAmount = amount > 0 ? amount : null;
       this.createPayment();
@@ -252,6 +254,7 @@ export class PaymentsComponent implements OnInit {
   closeForm(): void {
     this.formSidebar.visible = false;
     this.presetInvoiceId = null;
+    this.presetPurchaseOrderId = null;
     this.presetAmount = null;
   }
 

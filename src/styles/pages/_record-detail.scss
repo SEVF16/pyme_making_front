@@ -435,3 +435,119 @@
 
   textarea { resize: vertical; font-size: 0.875rem; }
 }
+
+// Medidor de avance dentro de celdas de tabla (por ejemplo, % de recepción de una orden)
+.cell-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 120px;
+
+  .cell-meter-track {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--primary-100);
+    overflow: hidden;
+  }
+
+  .cell-meter-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary-500);
+  }
+
+  .cell-meter-label {
+    min-width: 36px;
+    text-align: right;
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--app-text);
+  }
+
+  &.done {
+    .cell-meter-track { background: var(--app-success-soft); }
+    .cell-meter-fill { background: var(--app-success); }
+  }
+
+  &.empty .cell-meter-label { color: var(--app-text-subtle); font-weight: 500; }
+
+  // Se pasó de lo previsto (por ejemplo, más horas que las estimadas)
+  &.over {
+    .cell-meter-track { background: var(--app-danger-soft); }
+    .cell-meter-fill { background: var(--app-danger); }
+    .cell-meter-label { color: var(--app-danger-strong); }
+  }
+
+  // El HTML de las celdas se inyecta con innerHTML y Angular elimina los `style` en línea:
+  // el ancho se define con clases pct-0 … pct-100
+  @for $i from 0 through 100 {
+    .pct-#{$i} { width: #{$i}#{'%'}; }
+  }
+}
+
+// Botón de texto pequeño para acciones dentro de tablas (por ejemplo "Recibir")
+.btn-link-sm {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--primary-600);
+  cursor: pointer;
+
+  &:hover { background: var(--primary-50); }
+  &:focus-visible { outline: 2px solid var(--primary-400); outline-offset: 1px; }
+}
+
+// Calificación con estrellas (1–5)
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
+  letter-spacing: 1px;
+  color: var(--app-border-strong);
+
+  .on { color: var(--app-warning); }
+  .stars-value {
+    margin-left: 6px;
+    letter-spacing: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--app-text);
+  }
+}
+
+// Avatar pequeño con iniciales (responsables de tareas, listas)
+.mini-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary-100);
+  color: var(--primary-700);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.person-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+  }
+}

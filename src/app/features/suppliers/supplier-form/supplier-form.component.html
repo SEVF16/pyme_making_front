@@ -110,3 +110,66 @@
     </app-input>
   </div>
 </div>
+
+<h6 class="mt-4 mb-3 text-uppercase small text-muted">Condiciones comerciales</h6>
+
+<div class="row g-4">
+  <div class="col">
+    <app-select-lib
+      [label]="'Plazo de pago'"
+      [placeholder]="'Sin definir'"
+      [options]="paymentTermOptions"
+      [showClear]="true"
+      [control]="supplierForm.get('paymentTermType')">
+    </app-select-lib>
+  </div>
+  <div class="col">
+    @if (paymentDaysApply) {
+      <app-input
+        [label]="'Días de plazo'"
+        [placeholder]="'30'"
+        type="number"
+        [control]="supplierForm.get('paymentTermDays')">
+      </app-input>
+    }
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-input
+      [label]="'Tiempo de entrega (días, mínimo 1)'"
+      [placeholder]="'7'"
+      type="number"
+      [control]="supplierForm.get('deliveryLeadTimeDays')">
+    </app-input>
+  </div>
+  <div class="col">
+    <app-input
+      [label]="'Pedido mínimo ($)'"
+      [placeholder]="'200000'"
+      type="number"
+      [control]="supplierForm.get('minimumOrderAmount')">
+    </app-input>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col">
+    <app-input
+      [label]="'Calificación (0 a 5)'"
+      [placeholder]="'4.5'"
+      type="number"
+      [control]="supplierForm.get('supplierRating')">
+    </app-input>
+  </div>
+  <div class="col">
+    @if (isEditing) {
+      <app-select-lib
+        [label]="'Estado'"
+        [options]="statusOptions"
+        [control]="supplierForm.get('status')">
+      </app-select-lib>
+    }
+  </div>
+</div>

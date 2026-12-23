@@ -1,309 +1,398 @@
-<div class="purchase-order-detail-container">
-  @if (loading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando orden de compra...</p>
+<button type="button" class="back-link" (click)="goBack()">
+  <lucide-angular [img]="ArrowLeftIcon" size="15"></lucide-angular> Volver a órdenes de compra
+</button>
+
+@if (loading() && !purchaseOrder()) {
+  <div class="page-header">
+    <div class="page-header-main">
+      <span class="skeleton" style="width: 44px; height: 44px; border-radius: 12px"></span>
+      <div style="width: 320px">
+        <span class="skeleton title mb-2" style="width: 100%"></span>
+        <span class="skeleton line" style="width: 55%"></span>
+      </div>
+    </div>
+  </div>
+} @else if (error() && !purchaseOrder()) {
+  <div class="surface-card">
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="AlertIcon" size="24"></lucide-angular></span>
+      <h3>No se pudo mostrar la orden</h3>
+      <p>{{ error() }}</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary' }" (buttonClick)="goBack()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+} @else if (purchaseOrder()) {
+  @if (purchaseOrder(); as po) {
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="page-header">
+    <div class="page-header-main min-w-0">
+      <span class="page-header-icon"><lucide-angular [img]="OrderIcon" size="22"></lucide-angular></span>
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="page-title font-mono">{{ po.orderNumber }}</h1>
+          <span class="badge with-dot" [ngClass]="statusBadge[po.status] || 'neutral'">{{ getStatusLabel(po.status) }}</span>
+          @if (po.type !== 'STANDARD') {
+            <span class="badge" [ngClass]="po.type === 'URGENT' ? 'danger' : 'neutral'">{{ getTypeLabel(po.type) }}</span>
+          }
+        </div>
+        <p class="page-subtitle pd-subtitle">
+          <span>{{ po.supplierData?.name || 'Proveedor sin nombre' }}</span>
+          <span class="pd-dot">·</span>
+          <span>Pedida el {{ formatDate(po.orderDate || po.createdAt) }}</span>
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      @if (po.status === 'DRAFT') {
+        <app-button-lib [configuration]="{ text: 'Eliminar', icon: TrashIcon, variant: 'secondary' }" (buttonClick)="ask('delete')"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Editar', icon: EditIcon, variant: 'secondary' }" (buttonClick)="editPurchaseOrder()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Enviar a aprobación', icon: SendIcon, variant: 'primary' }" (buttonClick)="ask('submit')"></app-button-lib>
+      }
+      @if (po.status === 'PENDING_APPROVAL') {
+        <app-button-lib [configuration]="{ text: 'Cancelar orden', icon: CancelIcon, variant: 'secondary' }" (buttonClick)="ask('cancel')"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Aprobar', icon: ApproveIcon, variant: 'primary' }" (buttonClick)="ask('approve')"></app-button-lib>
+      }
+      @if (po.status === 'APPROVED') {
+        <app-button-lib [configuration]="{ text: 'Cancelar orden', icon: CancelIcon, variant: 'secondary' }" (buttonClick)="ask('cancel')"></app-button-lib>
+      }
+      @if (po.status === 'SENT_TO_SUPPLIER') {
+        <app-button-lib [configuration]="{ text: 'Cancelar orden', icon: CancelIcon, variant: 'secondary' }" (buttonClick)="ask('cancel')"></app-button-lib>
+      }
+      @if (canRegisterPayment()) {
+        <app-button-lib [configuration]="{ text: 'Registrar pago', icon: PaymentIcon, variant: 'secondary' }" (buttonClick)="registerPayment()"></app-button-lib>
+      }
+      @if (po.status === 'APPROVED') {
+        <app-button-lib [configuration]="{ text: 'Marcar como enviada', icon: TruckIcon, variant: 'primary' }" (buttonClick)="ask('send')"></app-button-lib>
+      }
+      @if (po.status === 'SENT_TO_SUPPLIER' || po.status === 'PARTIALLY_RECEIVED') {
+        <app-button-lib [configuration]="{ text: 'Recibir todo lo pendiente', icon: ReceiveIcon, variant: 'primary' }" (buttonClick)="ask('receiveAll')"></app-button-lib>
+      }
+    </div>
+  </header>
+
+  @if (actionError()) {
+    <div class="alert alert-danger pd-alert" role="alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>{{ actionError() }}</span>
+    </div>
+  }
+  @if (lateDays() > 0) {
+    <div class="alert alert-warning pd-alert">
+      <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+      <span>La entrega está atrasada {{ lateDays() }} {{ lateDays() === 1 ? 'día' : 'días' }} (estaba prevista para el {{ formatDate(po.expectedDeliveryDate) }}).</span>
+    </div>
+  } @else if (po.status === 'DRAFT') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="OrderIcon" size="16"></lucide-angular>
+      <span>Borrador: puedes editarla o eliminarla. Envíala a aprobación cuando esté lista.</span>
+    </div>
+  } @else if (po.status === 'PENDING_APPROVAL') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="ApproveIcon" size="16"></lucide-angular>
+      <span>Esperando aprobación. Una vez aprobada podrás enviarla al proveedor.</span>
+    </div>
+  } @else if (po.status === 'APPROVED') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="TruckIcon" size="16"></lucide-angular>
+      <span>Aprobada: márcala como enviada cuando la hayas despachado al proveedor.</span>
+    </div>
+  } @else if (po.status === 'SENT_TO_SUPPLIER' || po.status === 'PARTIALLY_RECEIVED') {
+    <div class="alert alert-info pd-alert">
+      <lucide-angular [img]="ReceiveIcon" size="16"></lucide-angular>
+      <span>Faltan {{ pendingUnits() }} {{ pendingUnits() === 1 ? 'unidad' : 'unidades' }} por recibir. Registra cada llegada desde la tabla de ítems.</span>
     </div>
   }
 
-  @if (error()) {
-    <div class="alert alert-error">
-      <span>{{ error() }}</span>
-      <app-button-lib
-        [configuration]="backButtonConfig"
-        (buttonClick)="goBack()"
-      />
-    </div>
-  }
+  <!-- ===================== INDICADORES ===================== -->
+  <section class="kpi-grid mb-4">
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Total</span></div>
+      <span class="kpi-value">{{ formatCurrency(po.total) }}</span>
+      <span class="kpi-meta">{{ po.items.length }} {{ po.items.length === 1 ? 'ítem' : 'ítems' }} · {{ orderedUnits() }} unidades</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Recepción</span></div>
+      <span class="kpi-value">{{ receiptPercent() }}%</span>
+      <span class="kpi-meta">{{ receivedUnits() }} de {{ orderedUnits() }} unidades recibidas</span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Entrega estimada</span></div>
+      <span class="kpi-value pd-kpi-text-sm">{{ formatDate(po.expectedDeliveryDate) }}</span>
+      <span class="kpi-meta" [class.pd-out]="lateDays() > 0">
+        @if (po.status === 'RECEIVED') { Recibida completa }
+        @else if (po.status === 'CANCELLED') { Orden cancelada }
+        @else if (daysToDelivery() === null) { Sin fecha comprometida }
+        @else if (lateDays() > 0) { Atrasada {{ lateDays() }} {{ lateDays() === 1 ? 'día' : 'días' }} }
+        @else if (daysToDelivery() === 0) { Llega hoy }
+        @else if ((daysToDelivery() ?? 0) > 0) { En {{ daysToDelivery() }} {{ daysToDelivery() === 1 ? 'día' : 'días' }} }
+        @else { Fecha ya pasada }
+      </span>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Saldo por pagar</span></div>
+      <span class="kpi-value">{{ formatCurrency(balance()) }}</span>
+      <span class="kpi-meta">Pagado {{ formatCurrency(paidAmount()) }}</span>
+    </article>
+  </section>
 
-  @if (purchaseOrder() && !loading()) {
-    <div class="purchase-order-content">
-      <div class="purchase-order-header">
-        <div class="header-left">
-          <app-button-lib
-            [configuration]="backButtonConfig"
-            (buttonClick)="goBack()"
-          />
-          <div class="header-info">
-            <h1 class="order-number">{{ purchaseOrder()!.orderNumber }}</h1>
-            <span
-              class="status-badge"
-              [style.background-color]="getStatusColor(purchaseOrder()!.status)"
-            >
-              {{ getStatusLabel(purchaseOrder()!.status) }}
-            </span>
-            <span class="type-badge">
-              {{ getTypeLabel(purchaseOrder()!.type) }}
-            </span>
-          </div>
-        </div>
-        <div class="header-actions">
-          @if ((purchaseOrder()!.status === 'DRAFT')) {
-            <app-button-lib
-              [configuration]="submitButtonConfig"
-              (buttonClick)="submitForApproval()"
-            />
-          }
-          @if (purchaseOrder()!.isPendingApproval) {
-            <app-button-lib
-              [configuration]="approveButtonConfig"
-              (buttonClick)="approvePurchaseOrder()"
-            />
-          }
-          @if (purchaseOrder()!.isApproved) {
-            <app-button-lib
-              [configuration]="sendButtonConfig"
-              (buttonClick)="sendToSupplier()"
-            />
-          }
-          @if (purchaseOrder()!.canBeReceived) {
-            <app-button-lib
-              [configuration]="receiveButtonConfig"
-              (buttonClick)="receiveItems()"
-            />
-          }
-          @if (purchaseOrder()!.canBeEdited) {
-            <app-button-lib
-              [configuration]="editButtonConfig"
-              (buttonClick)="editPurchaseOrder()"
-            />
-          }
-          @if (purchaseOrder()!.canBeCancelled) {
-            <app-button-lib
-              [configuration]="cancelButtonConfig"
-              (buttonClick)="cancelPurchaseOrder()"
-            />
-          }
-          @if ((purchaseOrder()!.status === 'DRAFT')) {
-            <app-button-lib
-              [configuration]="deleteButtonConfig"
-              (buttonClick)="deletePurchaseOrder()"
-            />
-          }
-        </div>
-      </div>
-
-      <!-- Información General -->
-      <div class="info-section">
-        <h2 class="section-title">Información General</h2>
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="info-label">Tipo:</span>
-            <span class="info-value">{{ getTypeLabel(purchaseOrder()!.type) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Moneda:</span>
-            <span class="info-value">{{ purchaseOrder()!.currency }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Subtotal:</span>
-            <span class="info-value">{{ formatCurrency(purchaseOrder()!.subtotal, purchaseOrder()!.currency) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">IVA:</span>
-            <span class="info-value">{{ formatCurrency(purchaseOrder()!.taxTotal, purchaseOrder()!.currency) }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Total:</span>
-            <span class="info-value total-amount">{{ formatCurrency(purchaseOrder()!.total, purchaseOrder()!.currency) }}</span>
-          </div>
-          @if (purchaseOrder()!.expectedDeliveryDate) {
-            <div class="info-item">
-              <span class="info-label">Fecha Esperada de Entrega:</span>
-              <span class="info-value">{{ formatDate(purchaseOrder()!.expectedDeliveryDate!) }}</span>
-            </div>
-          }
-          @if (purchaseOrder()!.actualDeliveryDate) {
-            <div class="info-item">
-              <span class="info-label">Fecha Real de Entrega:</span>
-              <span class="info-value">{{ formatDate(purchaseOrder()!.actualDeliveryDate!) }}</span>
-            </div>
-          }
-        </div>
-      </div>
-
-      <!-- Datos del Proveedor -->
-      @if (purchaseOrder()!.supplierData) {
-        <div class="info-section">
-          <h2 class="section-title">Datos del Proveedor</h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Nombre:</span>
-              <span class="info-value">{{ purchaseOrder()!.supplierData!.name }}</span>
-            </div>
-            @if (purchaseOrder()!.supplierData!.rut) {
-              <div class="info-item">
-                <span class="info-label">RUT:</span>
-                <span class="info-value">{{ purchaseOrder()!.supplierData!.rut }}</span>
-              </div>
-            }
-            @if (purchaseOrder()!.supplierData!.email) {
-              <div class="info-item">
-                <span class="info-label">Email:</span>
-                <span class="info-value">{{ purchaseOrder()!.supplierData!.email }}</span>
-              </div>
-            }
-            @if (purchaseOrder()!.supplierData!.phone) {
-              <div class="info-item">
-                <span class="info-label">Teléfono:</span>
-                <span class="info-value">{{ purchaseOrder()!.supplierData!.phone }}</span>
-              </div>
-            }
-            @if (purchaseOrder()!.supplierData!.address) {
-              <div class="info-item span-2">
-                <span class="info-label">Dirección:</span>
-                <span class="info-value">{{ purchaseOrder()!.supplierData!.address }}</span>
-              </div>
-            }
-          </div>
-        </div>
-      }
-
-      <!-- Progreso de Recepción -->
-      @if (!(purchaseOrder()!.status === 'DRAFT') && !purchaseOrder()!.isPendingApproval) {
-        <div class="info-section">
-          <h2 class="section-title">Progreso de Recepción</h2>
-          <div class="receipt-progress">
-            <div class="progress-bar-container">
-              <div
-                class="progress-bar"
-                [style.width.%]="purchaseOrder()!.receiptPercentage"
-                [style.background-color]="purchaseOrder()!.isFullyReceived ? '#10b981' : '#3b82f6'"
-              ></div>
-            </div>
-            <span class="progress-label">{{ purchaseOrder()!.receiptPercentage }}% Recibido</span>
-          </div>
-          @if (purchaseOrder()!.firstReceivedAt) {
-            <div class="info-item">
-              <span class="info-label">Primera Recepción:</span>
-              <span class="info-value">{{ formatDate(purchaseOrder()!.firstReceivedAt!) }}</span>
-            </div>
-          }
-          @if (purchaseOrder()!.fullyReceivedAt) {
-            <div class="info-item">
-              <span class="info-label">Recepción Completa:</span>
-              <span class="info-value">{{ formatDate(purchaseOrder()!.fullyReceivedAt!) }}</span>
-            </div>
-          }
-        </div>
-      }
+  <!-- ===================== CUERPO ===================== -->
+  <div class="pd-layout">
+    <div class="pd-main min-w-0">
 
       <!-- Ítems -->
-      <div class="info-section">
-        <h2 class="section-title">Ítems de la Orden</h2>
-        <div class="items-table">
-          <table>
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Ítems</h2>
+            <p>Productos pedidos y cuánto ha llegado de cada uno.</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table pd-table doc-items">
             <thead>
               <tr>
-                <th>Producto/Servicio</th>
-                <th>Descripción</th>
-                <th>Cantidad</th>
-                <th>Precio Unit.</th>
-                <th>Descuento</th>
-                <th>Total</th>
-                @if (!(purchaseOrder()!.status === 'DRAFT')) {
-                  <th>Recibido</th>
-                  <th>Progreso</th>
-                }
+                <th>Producto</th>
+                <th class="num">Cantidad</th>
+                <th>Recibido</th>
+                <th class="num">Precio unit.</th>
+                <th class="num">Descuento</th>
+                <th class="num">Total</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              @for (item of purchaseOrder()!.items; track item.id) {
+              @for (item of po.items; track item.id) {
                 <tr>
-                  <td class="item-name">{{ item.description }}</td>
-                  <td class="item-description">{{ item.sku || item.notes || '-' }}</td>
-                  <td class="text-center">{{ item.quantity }}</td>
-                  <td class="text-right">{{ formatCurrency(item.unitPrice, purchaseOrder()!.currency) }}</td>
-                  <td class="text-right">{{ item.discount ? formatCurrency(item.discount, purchaseOrder()!.currency) : '-' }}</td>
-                  <td class="text-right">{{ formatCurrency(item.lineTotal, purchaseOrder()!.currency) }}</td>
-                  @if (!(purchaseOrder()!.status === 'DRAFT')) {
-                    <td class="text-center">
-                      <span [style.color]="getItemReceiptColor(item)" style="font-weight: 600;">
-                        {{ item.receivedQuantity }} / {{ item.quantity }}
+                  <td>
+                    <span class="doc-item-name">{{ item.description }}</span>
+                    @if (item.sku || item.notes) {
+                      <span class="doc-item-sub">
+                        @if (item.sku) { <span class="font-mono">{{ item.sku }}</span> }
+                        @if (item.sku && item.notes) { · }
+                        {{ item.notes }}
                       </span>
-                    </td>
-                    <td>
-                      <div class="item-progress">
-                        <div class="item-progress-bar-container">
-                          <div
-                            class="item-progress-bar"
-                            [style.width.%]="getItemReceiptPercentage(item)"
-                            [style.background-color]="getItemReceiptColor(item)"
-                          ></div>
-                        </div>
-                        <span class="item-progress-label">{{ getItemReceiptPercentage(item) }}%</span>
-                      </div>
-                    </td>
-                  }
+                    }
+                  </td>
+                  <td class="num">{{ item.quantity }} {{ item.unit }}</td>
+                  <td>
+                    <div class="cell-meter" [class.done]="item.isFullyReceived" [class.empty]="itemPercent(item) === 0">
+                      <span class="cell-meter-track"><span class="cell-meter-fill" [style.width.%]="itemPercent(item)"></span></span>
+                      <span class="cell-meter-label">{{ item.receivedQuantity }}/{{ item.quantity }}</span>
+                    </div>
+                  </td>
+                  <td class="num">{{ formatCurrency(item.unitPrice) }}</td>
+                  <td class="num">{{ item.discount > 0 ? '-' + formatCurrency(item.discount) : '—' }}</td>
+                  <td class="num"><strong>{{ formatCurrency(item.lineTotal) }}</strong></td>
+                  <td class="num">
+                    @if ((po.status === 'SENT_TO_SUPPLIER' || po.status === 'PARTIALLY_RECEIVED') && item.pendingQuantity > 0) {
+                      <button type="button" class="btn-link-sm" (click)="openReceive(item)">Recibir</button>
+                    }
+                  </td>
                 </tr>
+              } @empty {
+                <tr><td colspan="7"><div class="pd-empty">La orden no tiene ítems.</div></td></tr>
               }
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      <!-- Información de Aprobación -->
-      @if (purchaseOrder()!.approvedBy) {
-        <div class="info-section">
-          <h2 class="section-title">Información de Aprobación</h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Aprobado Por:</span>
-              <span class="info-value">{{ purchaseOrder()!.approvedBy }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Fecha de Aprobación:</span>
-              <span class="info-value">{{ formatDate(purchaseOrder()!.approvedAt!) }}</span>
-            </div>
-            @if (purchaseOrder()!.approvalNotes) {
-              <div class="info-item span-2">
-                <span class="info-label">Notas de Aprobación:</span>
-                <span class="info-value">{{ purchaseOrder()!.approvalNotes }}</span>
-              </div>
-            }
+      <!-- Pagos -->
+      <section class="surface-card">
+        <div class="surface-card-header">
+          <div>
+            <h2>Pagos al proveedor</h2>
+            <p>Pagos registrados contra esta orden.</p>
           </div>
+          @if (canRegisterPayment()) {
+            <app-button-lib [configuration]="{ text: 'Registrar pago', icon: PaymentIcon, variant: 'secondary', size: 'sm' }" (buttonClick)="registerPayment()"></app-button-lib>
+          }
         </div>
-      }
-
-      <!-- Información de Cancelación -->
-      @if (purchaseOrder()!.isCancelled) {
-        <div class="info-section alert-section">
-          <h2 class="section-title">Información de Cancelación</h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Cancelado Por:</span>
-              <span class="info-value">{{ purchaseOrder()!.cancelledBy }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Fecha de Cancelación:</span>
-              <span class="info-value">{{ formatDate(purchaseOrder()!.cancelledAt!) }}</span>
-            </div>
-            @if (purchaseOrder()!.cancellationReason) {
-              <div class="info-item span-2">
-                <span class="info-label">Razón:</span>
-                <span class="info-value">{{ purchaseOrder()!.cancellationReason }}</span>
-              </div>
-            }
+        @if (payments().length) {
+          <div class="table-responsive">
+            <table class="table table-hover pd-table">
+              <thead>
+                <tr>
+                  <th>N° pago</th>
+                  <th>Fecha</th>
+                  <th>Medio</th>
+                  <th>Estado</th>
+                  <th class="text-end">Monto</th>
+                  <th class="pd-col-chevron"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of payments(); track p.id) {
+                  <tr class="row-link" (click)="openPayment(p)">
+                    <td><span class="cell-title font-mono">{{ p.paymentNumber }}</span></td>
+                    <td>{{ formatDate(p.paymentDate) }}</td>
+                    <td>{{ paymentMethodLabels[p.paymentMethod] || p.paymentMethod }}</td>
+                    <td><span class="badge with-dot" [ngClass]="paymentStatusBadge[p.status] || 'neutral'">{{ paymentStatusLabels[p.status] || p.status }}</span></td>
+                    <td class="text-end num">{{ formatCurrency(p.amount, p.currency) }}</td>
+                    <td class="pd-col-chevron"><lucide-angular [img]="ChevronIcon" size="16"></lucide-angular></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
-        </div>
-      }
+        } @else {
+          <div class="surface-card-body"><div class="pd-empty">Aún no hay pagos registrados.</div></div>
+        }
+      </section>
 
       <!-- Notas -->
-      @if (purchaseOrder()!.notes) {
-        <div class="info-section">
-          <h2 class="section-title">Notas</h2>
-          <p class="note-text">{{ purchaseOrder()!.notes }}</p>
-        </div>
+      @if (po.notes || po.internalNotes) {
+        <section class="surface-card">
+          <div class="surface-card-header"><h2>Notas</h2></div>
+          <div class="surface-card-body">
+            @if (po.notes) {
+              <span class="doc-note-label">Notas de la orden</span>
+              <p class="doc-note">{{ po.notes }}</p>
+            }
+            @if (po.internalNotes) {
+              <span class="doc-note-label">Notas internas</span>
+              <p class="doc-note">{{ po.internalNotes }}</p>
+            }
+          </div>
+        </section>
       }
     </div>
-  }
-</div>
 
-<!-- Formulario de edición (panel lateral) -->
+    <!-- ===================== COLUMNA LATERAL ===================== -->
+    <aside class="pd-aside">
+      <!-- Totales -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Totales</h3></div>
+        <div class="surface-card-body">
+          <ul class="doc-totals">
+            <li><span>Subtotal</span><strong>{{ formatCurrency(po.subtotal) }}</strong></li>
+            @if (po.discountTotal > 0) {
+              <li class="doc-discount"><span>Descuentos</span><strong>-{{ formatCurrency(po.discountTotal) }}</strong></li>
+            }
+            <li><span>IVA</span><strong>{{ formatCurrency(po.taxTotal) }}</strong></li>
+            @if (po.shippingCost > 0) {
+              <li><span>Envío</span><strong>{{ formatCurrency(po.shippingCost) }}</strong></li>
+            }
+            <li class="doc-total"><span>Total</span><strong>{{ formatCurrency(po.total) }}</strong></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Proveedor -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Proveedor</h3></div>
+        <div class="surface-card-body">
+          <button type="button" class="pd-record-link" (click)="openSupplier()" [disabled]="!po.supplierId">
+            <span class="pd-record-link-icon"><lucide-angular [img]="TruckIcon" size="16"></lucide-angular></span>
+            <span class="min-w-0">
+              <span class="cell-title d-block text-truncate">{{ po.supplierData?.name || 'Proveedor sin nombre' }}</span>
+              <span class="cell-sub">{{ po.supplierData?.rut || 'Sin RUT' }}</span>
+            </span>
+            @if (po.supplierId) { <lucide-angular [img]="ChevronIcon" size="16"></lucide-angular> }
+          </button>
+          @if (po.supplierData?.email || po.supplierData?.phone) {
+            <dl class="pd-detail-list mt-3">
+              @if (po.supplierData?.email) { <div class="pd-span-2"><dt>Email</dt><dd>{{ po.supplierData?.email }}</dd></div> }
+              @if (po.supplierData?.phone) { <div><dt>Teléfono</dt><dd>{{ po.supplierData?.phone }}</dd></div> }
+            </dl>
+          }
+        </div>
+      </section>
+
+      <!-- Seguimiento -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Seguimiento</h3></div>
+        <div class="surface-card-body">
+          <ol class="doc-timeline">
+            @for (step of timeline(); track step.title) {
+              <li>
+                <span class="doc-timeline-dot" [ngClass]="step.state"></span>
+                <div>
+                  <div class="doc-timeline-title">{{ step.title }}</div>
+                  <div class="doc-timeline-date">{{ step.date ? formatDate(step.date) : 'Pendiente' }}</div>
+                </div>
+              </li>
+            }
+          </ol>
+        </div>
+      </section>
+
+      <!-- Condiciones -->
+      <section class="surface-card">
+        <div class="surface-card-header"><h3>Condiciones</h3></div>
+        <div class="surface-card-body">
+          <dl class="pd-detail-list">
+            <div><dt>Tipo</dt><dd>{{ getTypeLabel(po.type) }}</dd></div>
+            <div><dt>Moneda</dt><dd>{{ po.currency }}</dd></div>
+            <div class="pd-span-2"><dt>Condiciones de pago</dt><dd>{{ po.paymentTerms || '—' }}</dd></div>
+            <div class="pd-span-2"><dt>Método de envío</dt><dd>{{ po.shippingMethod || '—' }}</dd></div>
+            @if (po.referenceDocument) {
+              <div class="pd-span-2"><dt>Documento de referencia</dt><dd class="font-mono">{{ po.referenceDocument }}</dd></div>
+            }
+          </dl>
+        </div>
+      </section>
+    </aside>
+  </div>
+  }
+}
+
+<!-- Confirmación de acciones -->
+@if (dialog(); as d) {
+  <div class="confirm-overlay" (click)="closeDialog()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon" [ngClass]="d.tone">
+        @switch (pendingAction()) {
+          @case ('submit') { <lucide-angular [img]="SendIcon" size="20"></lucide-angular> }
+          @case ('approve') { <lucide-angular [img]="ApproveIcon" size="20"></lucide-angular> }
+          @case ('send') { <lucide-angular [img]="TruckIcon" size="20"></lucide-angular> }
+          @case ('cancel') { <lucide-angular [img]="CancelIcon" size="20"></lucide-angular> }
+          @case ('receiveAll') { <lucide-angular [img]="ReceiveIcon" size="20"></lucide-angular> }
+          @default { <lucide-angular [img]="TrashIcon" size="20"></lucide-angular> }
+        }
+      </span>
+      <h3>{{ d.title }}</h3>
+      <p>{{ d.message }}</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary', disabled: busy() }" (buttonClick)="closeDialog()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: d.confirmText, variant: d.variant, loading: busy(), disabled: busy() }" (buttonClick)="confirmAction()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Recepción de un ítem -->
+@if (receivingItem(); as item) {
+  <div class="confirm-overlay" (click)="closeReceive()">
+    <div class="confirm-panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon primary"><lucide-angular [img]="ReceiveIcon" size="20"></lucide-angular></span>
+      <h3>Registrar recepción</h3>
+      <p>{{ item.description }} — quedan {{ item.pendingQuantity }} {{ item.unit }} por recibir.</p>
+      <div class="confirm-field">
+        <label class="form-label" for="po-receive-qty">Cantidad recibida</label>
+        <input id="po-receive-qty" class="form-control" type="number" min="0" step="1" [max]="item.pendingQuantity" [(ngModel)]="receiveQuantity" [disabled]="busy()" />
+        @if (receiveError) { <small class="text-danger d-block mt-1">{{ receiveError }}</small> }
+      </div>
+      <div class="confirm-field">
+        <label class="form-label" for="po-receive-notes">Notas (opcional)</label>
+        <textarea id="po-receive-notes" class="form-control" rows="2" maxlength="300" [(ngModel)]="receiveNotes" [disabled]="busy()"></textarea>
+      </div>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Volver', variant: 'secondary', disabled: busy() }" (buttonClick)="closeReceive()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Registrar', variant: 'primary', loading: busy(), disabled: busy() || !!receiveError }" (buttonClick)="confirmReceive()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de edición -->
 <app-sidebar-view [config]="formSidebar" title="Editar orden de compra" (onHide)="closeForm()">
   <ng-template #content>
-    @if (purchaseOrder(); as record) {
-      <app-purchase-order-form [recordId]="record.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-purchase-order-form>
+    @if (purchaseOrder(); as po) {
+      <app-purchase-order-form [recordId]="po.id" (saved)="onFormSaved($event)" (cancelled)="closeForm()"></app-purchase-order-form>
     }
   </ng-template>
 </app-sidebar-view>

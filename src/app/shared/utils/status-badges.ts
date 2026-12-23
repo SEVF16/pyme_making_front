@@ -33,6 +33,39 @@ export const PAYMENT_STATUS_BADGE: Record<string, BadgeClass> = {
   REFUNDED: 'neutral',
 };
 
+export const PURCHASE_ORDER_STATUS_BADGE: Record<string, BadgeClass> = {
+  DRAFT: 'neutral',
+  PENDING_APPROVAL: 'warning',
+  APPROVED: 'primary',
+  SENT_TO_SUPPLIER: 'info',
+  PARTIALLY_RECEIVED: 'warning',
+  RECEIVED: 'success',
+  CANCELLED: 'neutral',
+};
+
+export const PROJECT_STATUS_BADGE: Record<string, BadgeClass> = {
+  pending: 'neutral',
+  in_progress: 'info',
+  on_hold: 'warning',
+  completed: 'success',
+  billed: 'primary',
+  cancelled: 'neutral',
+};
+
+export const TASK_STATUS_BADGE: Record<string, BadgeClass> = {
+  todo: 'neutral',
+  in_progress: 'info',
+  done: 'success',
+  blocked: 'danger',
+};
+
+export const TASK_PRIORITY_BADGE: Record<string, BadgeClass> = {
+  low: 'neutral',
+  medium: 'info',
+  high: 'warning',
+  urgent: 'danger',
+};
+
 export const TICKET_STATUS_BADGE: Record<string, BadgeClass> = {
   DRAFT: 'neutral',
   ISSUED: 'success',

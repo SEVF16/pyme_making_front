@@ -1,91 +1,125 @@
 <p-toast></p-toast>
 
-<div class="d-flex justify-content-between align-items-center mb-2">
-  <div>
-    <h1 class="h3 mb-0 d-flex align-items-center gap-2">
-      <lucide-angular [img]="Building2Icon" size="24" class="text-primary"></lucide-angular>
-      Proveedores
-    </h1>
-    <p class="text-muted mb-0">Proveedores</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="SupplierIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Proveedores</h1>
+      <p class="page-subtitle">A quién le compras, en qué condiciones y cuánto llevas comprado.</p>
+    </div>
   </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nuevo proveedor', icon: PlusIcon, variant: 'primary' }" (buttonClick)="openFormSidebar()"></app-button-lib>
+  </div>
+</header>
 
-  <app-button-lib
-    (buttonClick)="openFormSidebar()"
-    [configuration]="{
-      text: 'Nuevo proveedor',
-      icon: PlusIcon,
-      variant: 'primary',
-      size: 'normal',
-      iconPosition: 'left'
-    }">
-  </app-button-lib>
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Proveedores activos</span></div>
+    <span class="kpi-value">{{ kpis().active }}</span>
+    <span class="kpi-meta">de {{ suppliers().length }} · {{ kpis().blocked }} bloqueados · {{ kpis().inactive }} inactivos</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Comprado</span></div>
+    <span class="kpi-value">{{ formatCurrency(kpis().purchased) }}</span>
+    <span class="kpi-meta">{{ kpis().orders }} {{ kpis().orders === 1 ? 'orden' : 'órdenes' }} de compra (sin canceladas)</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Órdenes abiertas</span></div>
+    <span class="kpi-value">{{ kpis().open }}</span>
+    <span class="kpi-meta">Por aprobar, enviar o recibir</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Calificación promedio</span></div>
+    <span class="kpi-value" [class.pd-kpi-muted]="kpis().rating === null">{{ kpis().rating === null ? 'Sin datos' : (kpis().rating | number: '1.1-1') + ' / 5' }}</span>
+    <span class="kpi-meta">{{ kpis().rated }} {{ kpis().rated === 1 ? 'proveedor calificado' : 'proveedores calificados' }}</span>
+  </article>
+</section>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <label class="search-box mb-0">
+      <span class="search-icon"><lucide-angular [img]="SearchIcon" size="16"></lucide-angular></span>
+      <input type="search" placeholder="Buscar por nombre, RUT, correo o código" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar proveedores" />
+    </label>
+  </div>
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of statusFilters; track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="setStatus(f.value)">
+          {{ f.label }} <span class="count">{{ statusCounts()[f.value] || 0 }}</span>
+        </button>
+      }
+    </div>
+    <button type="button" class="icon-btn" title="Actualizar" (click)="load()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
 </div>
 
-@if (error) {
-  <div class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
-    <span>{{ error }}</span>
-    <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadSuppliers(currentPage)">Reintentar</button>
+@if (error()) {
+  <div class="alert alert-danger pd-alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
   </div>
 }
 
-<app-custom-data-table
-  [data]="data"
-  [columns]="tableColumns()"
-  [config]="tableConfig()">
-</app-custom-data-table>
+<div class="surface-card">
+  @if (loading() && !suppliers().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
+    </div>
+  } @else if (!suppliers().length && !error()) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="SupplierIcon" size="24"></lucide-angular></span>
+      <h3>Aún no tienes proveedores</h3>
+      <p>Registra el primero para poder crearle órdenes de compra.</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Nuevo proveedor', icon: PlusIcon, variant: 'primary' }" (buttonClick)="openFormSidebar()"></app-button-lib>
+      </div>
+    </div>
+  } @else {
+    <app-custom-data-table
+      [data]="filtered()"
+      [columns]="tableColumns()"
+      [config]="tableConfig()"
+    />
+  }
+</div>
 
-<app-sidebar-view
-        [config]="formSidebarConfig"
-        [title]="'Crear proveedor'"
-        [isDisabled]="isDisabled"
-        (onConfirm)="saveSupplier()"
-        (onCancel)="closeFormSidebar()">
+@if (totalSuppliers() > suppliers().length) {
+  <p class="cell-sub mt-2">Se muestran los primeros {{ suppliers().length }} de {{ totalSuppliers() }} proveedores.</p>
+}
 
+<!-- Confirmación de eliminación -->
+@if (supplierToDelete(); as s) {
+  <div class="confirm-overlay" (click)="supplierToDelete.set(null)">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon danger"><lucide-angular [img]="TrashIcon" size="20"></lucide-angular></span>
+      <h3>¿Eliminar a {{ s.displayName }}?</h3>
+      <p>Se elimina el proveedor. Sus órdenes de compra anteriores se conservan. Esta acción no se puede deshacer.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: deleting() }" (buttonClick)="supplierToDelete.set(null)"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Eliminar', variant: 'danger', loading: deleting(), disabled: deleting() }" (buttonClick)="confirmDelete()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de creación -->
+<app-sidebar-view [config]="formSidebarConfig" title="Nuevo proveedor" (onHide)="closeFormSidebar()">
   <ng-template #content>
     <app-supplier-form (supplierChange)="onSupplierChange($event)"></app-supplier-form>
   </ng-template>
-
   <ng-template #footer>
     <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving() }" (buttonClick)="closeFormSidebar()"></app-button-lib>
       <app-button-lib
-        [configuration]="{
-          text: 'Cancelar',
-          variant: 'secondary',
-          size: 'normal'
-        }"
-        (buttonClick)="closeFormSidebar()">
-      </app-button-lib>
-      <app-button-lib
-        [configuration]="{
-          text: 'Crear proveedor',
-          icon: PlusIcon,
-          variant: 'primary',
-          size: 'normal',
-          iconPosition: 'right',
-          disabled: !isDisabled || saving,
-          loading: saving
-        }"
+        [configuration]="{ text: 'Crear proveedor', icon: PlusIcon, variant: 'primary', disabled: !formValid() || saving(), loading: saving() }"
         (buttonClick)="saveSupplier()">
       </app-button-lib>
     </div>
   </ng-template>
 </app-sidebar-view>
-
-@if (supplierToDelete) {
-  <div class="delete-confirm-overlay">
-    <div class="delete-confirm-panel">
-      <h5>Eliminar proveedor</h5>
-      <p>¿Seguro que deseas eliminar a <strong>{{ supplierToDelete.displayName }}</strong>? Esta acción no se puede deshacer.</p>
-      <div class="d-flex justify-content-end gap-2">
-        <app-button-lib
-          [configuration]="{ text: 'Cancelar', variant: 'secondary', size: 'normal', disabled: deleting }"
-          (buttonClick)="cancelDelete()">
-        </app-button-lib>
-        <app-button-lib
-          [configuration]="{ text: 'Eliminar', variant: 'danger', size: 'normal', disabled: deleting, loading: deleting }"
-          (buttonClick)="deleteSupplier()">
-        </app-button-lib>
-      </div>
-    </div>
-  </div>
-}

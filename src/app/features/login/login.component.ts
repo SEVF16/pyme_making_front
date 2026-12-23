@@ -43,7 +43,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   readonly BackIcon = ArrowLeft;
 
   readonly features = [
-    { icon: Receipt, title: 'Ventas y facturación', text: 'Cotizaciones, facturas, POS y documentos SII.' },
+    { icon: Receipt, title: 'Ventas y facturación', text: 'Cotizaciones, facturas, boletas, tickets y punto de venta.' },
     { icon: Boxes, title: 'Inventario multi-bodega', text: 'Ingresos, salidas, transferencias y kardex.' },
     { icon: BarChart3, title: 'Reportes en tiempo real', text: 'Indicadores clave para decidir mejor.' },
     { icon: ShieldCheck, title: 'Seguro y multiempresa', text: 'Datos aislados por empresa y por rol.' },

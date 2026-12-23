@@ -178,7 +178,7 @@ export class TicketsService extends BaseApiService {
   }
 
   /**
-   * Convierte un ticket a boleta/DTE
+   * Convierte un ticket a boleta
    */
   convertToBoleta(id: string): Observable<ApiResponse<IConvertToBoletaResult>> {
     this.ensureTenantId();

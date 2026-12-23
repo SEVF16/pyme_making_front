@@ -82,27 +82,6 @@ export interface ICreateTicketDto {
   issueDate?: Date | string;
 }
 
-export interface ICreateSalesDocumentDto {
-  companyId: string;
-  customerId?: string;
-  customerData?: ICustomerData;
-  items: ICreateTicketItemDto[];
-  paymentMethod: string;
-  transactionReference?: string;
-  posSaleId?: string;
-  notes?: string;
-  issueDate?: Date | string;
-}
-
-export interface ISalesDocumentResult {
-  documentType: 'TICKET' | 'INVOICE';
-  documentId: string;
-  documentNumber: string;
-  requiresSiiValidation: boolean;
-  pdfUrl?: string;
-  dteReady?: boolean;
-}
-
 export interface ICancelTicketDto {
   reason?: string;
 }

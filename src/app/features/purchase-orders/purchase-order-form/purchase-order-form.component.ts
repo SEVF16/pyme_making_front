@@ -53,6 +53,8 @@ export class PurchaseOrderFormComponent implements OnInit {
 
   /** Panel lateral: id de la orden a editar (null = nueva) */
   @Input() recordId: string | null = null;
+  /** Proveedor preseleccionado al crear una orden desde su ficha */
+  @Input() presetSupplierId: string | null = null;
   /** Se guardó: entrega el id de la orden */
   @Output() saved = new EventEmitter<string>();
   @Output() cancelled = new EventEmitter<void>();
@@ -113,6 +115,9 @@ export class PurchaseOrderFormComponent implements OnInit {
       this.isEditMode.set(true);
       this.loadPurchaseOrder(id);
     } else {
+      if (this.presetSupplierId) {
+        this.purchaseOrderForm.get('supplierId')?.setValue(this.presetSupplierId);
+      }
       // Agregar un ítem por defecto en modo creación
       this.addItem();
     }

@@ -23,7 +23,6 @@ import {
   isInvoiceTypeEnabled,
   canSellWithNegativeStock,
   isStockControlEnabled,
-  isSiiEnabled,
   calculateTax,
   applyPriceRounding
 } from '../../interfaces/tenant-config.interfaces';
@@ -173,14 +172,6 @@ export class TenantConfigService extends BaseApiService {
   isStockControlEnabled(): boolean {
     const config = this.getConfig();
     return config ? isStockControlEnabled(config) : false;
-  }
-
-  /**
-   * Valida si el SII está habilitado
-   */
-  isSiiEnabled(): boolean {
-    const config = this.getConfig();
-    return config ? isSiiEnabled(config) : false;
   }
 
   /**

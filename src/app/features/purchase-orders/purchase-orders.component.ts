@@ -1,176 +1,166 @@
 // purchase-orders.component.ts
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PurchaseOrdersService } from '../../services/purchase-orders/purchase-orders.service';
 import {
   PurchaseOrderResponseDto,
+  PurchaseOrderStatsDto,
+  PurchaseOrderStatus,
   PURCHASE_ORDER_STATUS_LABELS,
-  PURCHASE_ORDER_TYPE_LABELS,
-  PURCHASE_ORDER_STATUS_COLORS
+  PURCHASE_ORDER_TYPE_LABELS
 } from '../../interfaces/purchase-order.interfaces';
-
 import { ButtonLibComponent } from '../../shared/components/buttonlib/button-lib.component';
-import { ButtonConfig } from '../../shared/components/buttonlib/interfaces/button.interface';
-import { Plus, Eye, Edit, Trash2, LucideAngularModule } from 'lucide-angular';
+import { Plus, RefreshCw, ShoppingCart, Trash2, TriangleAlert, LucideAngularModule } from 'lucide-angular';
 import { CustomDataTableComponent } from '../../shared/components/data-table/custom-data-table.component';
-import { TableColumn } from '../../shared/components/data-table/models/data-table.models';
+import { TableColumn, TableConfig } from '../../shared/components/data-table/models/data-table.models';
 import { toLocalDate } from '../../shared/utils/date.util';
+import { apiErrorMessage } from '../../shared/utils/http-error.util';
+import { PURCHASE_ORDER_STATUS_BADGE, escapeHtml, statusBadgeHtml } from '../../shared/utils/status-badges';
 import { SidebarViewComponent } from '../../shared/components/sidebar-view/sidebar-view.component';
 import { SidebarConfig } from '../../shared/components/sidebar-view/interfaces/siderbar-config.interface';
 import { PurchaseOrderFormComponent } from './purchase-order-form/purchase-order-form.component';
+
+/** Cantidad de órdenes que se traen (la tabla pagina en el cliente) */
+const ORDERS_LIMIT = 100;
+
+/** Estados en los que la mercadería está en camino y la fecha de entrega importa */
+const IN_TRANSIT: PurchaseOrderStatus[] = ['SENT_TO_SUPPLIER', 'PARTIALLY_RECEIVED'];
 
 @Component({
   selector: 'app-purchase-orders',
   standalone: true,
   imports: [
-    SidebarViewComponent,
-    PurchaseOrderFormComponent,
     CommonModule,
     CustomDataTableComponent,
     ButtonLibComponent,
-    LucideAngularModule
+    LucideAngularModule,
+    SidebarViewComponent,
+    PurchaseOrderFormComponent
   ],
   templateUrl: './purchase-orders.component.html',
   styleUrl: './purchase-orders.component.scss'
 })
 export class PurchaseOrdersComponent implements OnInit {
+  readonly OrderIcon = ShoppingCart;
   readonly PlusIcon = Plus;
-  readonly EyeIcon = Eye;
-  readonly EditIcon = Edit;
-  readonly Trash2Icon = Trash2;
+  readonly RefreshIcon = RefreshCw;
+  readonly TrashIcon = Trash2;
+  readonly AlertIcon = TriangleAlert;
 
-  purchaseOrders = signal<PurchaseOrderResponseDto[]>([]);
-  loading = signal<boolean>(false);
-  error = signal<string | null>(null);
+  readonly orders = signal<PurchaseOrderResponseDto[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly stats = signal<PurchaseOrderStatsDto | null>(null);
 
-  // Paginación
-  currentPage = signal<number>(1);
-  totalRecords = signal<number>(0);
-  pageSize = signal<number>(10);
+  /** Filtro por estado (en el servidor) */
+  readonly status = signal<PurchaseOrderStatus | ''>('');
+  readonly statusFilters: { value: PurchaseOrderStatus | ''; label: string }[] = [
+    { value: '', label: 'Todas' },
+    { value: 'DRAFT', label: 'Borradores' },
+    { value: 'PENDING_APPROVAL', label: 'Por aprobar' },
+    { value: 'APPROVED', label: 'Aprobadas' },
+    { value: 'SENT_TO_SUPPLIER', label: 'Enviadas' },
+    { value: 'PARTIALLY_RECEIVED', label: 'Parciales' },
+    { value: 'RECEIVED', label: 'Recibidas' },
+    { value: 'CANCELLED', label: 'Canceladas' },
+  ];
+
+  /** Confirmación de eliminación (en vez de confirm() del navegador) */
+  readonly toDelete = signal<PurchaseOrderResponseDto | null>(null);
+  readonly deleting = signal(false);
+
+  /** Entregas atrasadas (solo cuando se ven todas las órdenes) */
+  readonly lateCount = computed(() =>
+    this.status() === '' ? this.orders().filter(o => this.isLate(o)).length : 0
+  );
 
   readonly tableColumns = signal<TableColumn[]>([
     {
       field: 'orderNumber',
       header: 'N° Orden',
-      width: '150px',
-    },
-    {
-      field: 'type',
-      header: 'Tipo',
-      width: '120px',
-      customRender: (rowData: PurchaseOrderResponseDto) => {
-        const label = PURCHASE_ORDER_TYPE_LABELS[rowData.type];
-        return `<span style="font-weight: 500;">${label}</span>`;
-      }
-    },
-    {
-      field: 'status',
-      header: 'Estado',
-      width: '180px',
-      customRender: (rowData: PurchaseOrderResponseDto) => {
-        const label = PURCHASE_ORDER_STATUS_LABELS[rowData.status];
-        const color = PURCHASE_ORDER_STATUS_COLORS[rowData.status];
-        return `
-          <span style="
-            background-color: ${color};
-            color: white;
-            padding: 0.25rem 0.75rem;
-            border-radius: 0.375rem;
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            display: inline-block;
-          ">${label}</span>
-        `;
-      }
+      width: '170px',
+      customRender: (row: PurchaseOrderResponseDto) =>
+        `<span class="cell-title font-mono">${escapeHtml(row.orderNumber)}</span>` +
+        `<span class="cell-sub d-block">Pedida el ${this.formatDate(row.orderDate || row.createdAt)}</span>`
     },
     {
       field: 'supplierData',
       header: 'Proveedor',
-      width: '200px',
-      customRender: (rowData: PurchaseOrderResponseDto) => {
-        return rowData.supplierData?.name || '-';
-      }
-    },
-    {
-      field: 'total',
-      header: 'Total',
-      width: '150px',
-      customRender: (rowData: PurchaseOrderResponseDto) => {
-        return this.formatCurrency(rowData.total, rowData.currency);
-      }
-    },
-    {
-      field: 'receiptPercentage',
-      header: 'Recepción',
-      width: '120px',
-      customRender: (rowData: PurchaseOrderResponseDto) => {
-        const percentage = rowData.receiptPercentage;
-        let color = '#6b7280';
-        if (percentage === 100) color = '#10b981';
-        else if (percentage > 0) color = '#3b82f6';
-
-        return `
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <div style="
-              flex: 1;
-              height: 8px;
-              background-color: #e5e7eb;
-              border-radius: 4px;
-              overflow: hidden;
-            ">
-              <div style="
-                width: ${percentage}%;
-                height: 100%;
-                background-color: ${color};
-                transition: width 0.3s ease;
-              "></div>
-            </div>
-            <span style="font-size: 0.75rem; font-weight: 500; color: ${color};">
-              ${percentage}%
-            </span>
-          </div>
-        `;
+      customRender: (row: PurchaseOrderResponseDto) => {
+        const items = row.itemCount ?? row.items?.length ?? 0;
+        const urgent = row.type === 'URGENT' ? ' <span class="badge danger">Urgente</span>' : '';
+        const typeLabel = row.type !== 'STANDARD' && row.type !== 'URGENT' ? ` · ${PURCHASE_ORDER_TYPE_LABELS[row.type]}` : '';
+        return `<span class="cell-title">${escapeHtml(row.supplierData?.name || 'Proveedor sin nombre')}</span>${urgent}` +
+          `<span class="cell-sub d-block">${items} ${items === 1 ? 'ítem' : 'ítems'}${typeLabel}</span>`;
       }
     },
     {
       field: 'expectedDeliveryDate',
-      header: 'Fecha Entrega',
-      width: '150px',
-      customRender: (rowData: PurchaseOrderResponseDto) => {
-        return rowData.expectedDeliveryDate
-          ? this.formatDate(rowData.expectedDeliveryDate)
-          : '-';
-      }
+      header: 'Entrega estimada',
+      width: '160px',
+      customRender: (row: PurchaseOrderResponseDto) => this.deliveryHtml(row)
+    },
+    {
+      field: 'total',
+      header: 'Total',
+      width: '130px',
+      align: 'right',
+      customRender: (row: PurchaseOrderResponseDto) => `<span class="num">${this.formatCurrency(row.total, row.currency)}</span>`
+    },
+    {
+      field: 'receiptPercentage',
+      header: 'Recepción',
+      width: '160px',
+      customRender: (row: PurchaseOrderResponseDto) => this.receiptHtml(row)
+    },
+    {
+      field: 'status',
+      header: 'Estado',
+      width: '170px',
+      customRender: (row: PurchaseOrderResponseDto) =>
+        statusBadgeHtml(PURCHASE_ORDER_STATUS_LABELS[row.status] || row.status, PURCHASE_ORDER_STATUS_BADGE[row.status])
     },
     {
       field: 'actions',
       header: 'Acciones',
-      width: '180px',
+      width: '120px',
+      align: 'center',
       actions: [
         {
           label: 'Ver',
           icon: 'eye',
-          command: (rowData: PurchaseOrderResponseDto) => this.viewPurchaseOrder(rowData)
+          severity: 'info',
+          tooltip: 'Ver ficha',
+          command: (row: PurchaseOrderResponseDto) => this.viewPurchaseOrder(row)
         },
         {
           label: 'Eliminar',
-          icon: 'trash-2',
-          command: (rowData: PurchaseOrderResponseDto) => this.deletePurchaseOrder(rowData),
-          disabled: (rowData: PurchaseOrderResponseDto) => !rowData.isDraft
+          icon: 'delete',
+          severity: 'danger',
+          tooltip: 'Eliminar borrador',
+          command: (row: PurchaseOrderResponseDto) => this.toDelete.set(row),
+          visible: (row: PurchaseOrderResponseDto) => row.status === 'DRAFT'
         }
       ]
     }
   ]);
 
-  newPurchaseOrderButtonConfig: ButtonConfig = {
-    variant: 'primary',
-    size: 'md',
-    icon: this.PlusIcon,
-    text: 'Nueva Orden de Compra',
-    iconPosition: 'left'
-  };
+  readonly tableConfig = signal<TableConfig>({
+    showPaginator: true,
+    rows: 10,
+    rowsPerPageOptions: [5, 10, 25, 50],
+    responsive: true,
+    dataKey: 'id',
+    emptyMessage: 'No hay órdenes de compra con este filtro',
+    tableStyleClass: 'table-hover'
+  });
+
+  /** Panel lateral de creación */
+  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
+
+  /** Proveedor preseleccionado al crear desde su ficha (?supplierId=) */
+  presetSupplierId: string | null = null;
 
   constructor(
     private purchaseOrdersService: PurchaseOrdersService,
@@ -179,62 +169,89 @@ export class PurchaseOrdersComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    // Accesos directos: ?new=1 abre el formulario de creación
-    if (this.route.snapshot.queryParamMap.get('new') === '1') {
-      setTimeout(() => this.createNewPurchaseOrder());
+    this.loadPurchaseOrders();
+    this.loadStats();
+
+    // Accesos directos: ?new=1 abre el formulario (?supplierId= lo preselecciona)
+    const query = this.route.snapshot.queryParamMap;
+    if (query.get('new') === '1') {
+      this.presetSupplierId = query.get('supplierId');
+      this.createNewPurchaseOrder();
       this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     }
-
-    this.loadPurchaseOrders();
   }
 
-  loadPurchaseOrders(page: number = 1): void {
+  /** Trae hasta 100 órdenes; la tabla pagina en el cliente */
+  loadPurchaseOrders(): void {
     this.loading.set(true);
     this.error.set(null);
 
     this.purchaseOrdersService.getPurchaseOrders({
-      page,
-      limit: this.pageSize()
+      page: 1,
+      limit: ORDERS_LIMIT,
+      status: this.status() || undefined
     }).subscribe({
       next: (response) => {
-        this.purchaseOrders.set(response.data);
-        this.totalRecords.set(response.pagination.total);
-        this.currentPage.set(response.pagination.page);
+        this.orders.set(response.data || []);
         this.loading.set(false);
       },
       error: (error) => {
-        this.error.set('Error al cargar las órdenes de compra');
+        this.error.set(apiErrorMessage(error, 'Error al cargar las órdenes de compra'));
         this.loading.set(false);
       }
     });
   }
 
-  onPageChange(event: any): void {
-    const page = event.page + 1;
-    this.loadPurchaseOrders(page);
+  private loadStats(): void {
+    this.purchaseOrdersService.getStats().subscribe({
+      next: response => {
+        const s: any = response.data || {};
+        const n = (v: unknown) => Number(v) || 0;
+        this.stats.set({
+          totalOrders: n(s.totalOrders),
+          totalAmount: n(s.totalAmount),
+          pendingApproval: n(s.pendingApproval),
+          pendingReceipt: n(s.pendingReceipt),
+          received: n(s.received),
+          cancelled: n(s.cancelled),
+          averageOrderAmount: n(s.averageOrderAmount),
+        });
+      },
+      error: () => this.stats.set(null),
+    });
+  }
+
+  setStatus(status: PurchaseOrderStatus | ''): void {
+    this.status.set(status);
+    this.loadPurchaseOrders();
+  }
+
+  refresh(): void {
+    this.loadPurchaseOrders();
+    this.loadStats();
   }
 
   viewPurchaseOrder(purchaseOrder: PurchaseOrderResponseDto): void {
     this.router.navigate(['/purchase-orders', purchaseOrder.id]);
   }
 
-  deletePurchaseOrder(purchaseOrder: PurchaseOrderResponseDto): void {
-    if (!confirm(`¿Está seguro de eliminar la orden ${purchaseOrder.orderNumber}?`)) {
-      return;
-    }
-
-    this.purchaseOrdersService.deletePurchaseOrder(purchaseOrder.id).subscribe({
+  confirmDelete(): void {
+    const order = this.toDelete();
+    if (!order || this.deleting()) return;
+    this.deleting.set(true);
+    this.purchaseOrdersService.deletePurchaseOrder(order.id).subscribe({
       next: () => {
-        this.loadPurchaseOrders(this.currentPage());
+        this.deleting.set(false);
+        this.toDelete.set(null);
+        this.refresh();
       },
       error: (error) => {
-        alert(error.message || 'Error al eliminar la orden de compra');
+        this.deleting.set(false);
+        this.toDelete.set(null);
+        this.error.set(apiErrorMessage(error, 'Error al eliminar la orden de compra'));
       }
     });
   }
-
-  /** Panel lateral de creación */
-  formSidebar: SidebarConfig = { visible: false, position: 'right', size: 'full' };
 
   createNewPurchaseOrder(): void {
     this.formSidebar.visible = true;
@@ -242,6 +259,7 @@ export class PurchaseOrdersComponent implements OnInit {
 
   closeForm(): void {
     this.formSidebar.visible = false;
+    this.presetSupplierId = null;
   }
 
   /** Registro creado: se abre su ficha */
@@ -250,23 +268,58 @@ export class PurchaseOrdersComponent implements OnInit {
     this.router.navigate(['/purchase-orders', id]);
   }
 
-  // ===== UTILIDADES =====
+  // ===== CELDAS =====
 
-  formatDate(date: Date | string): string {
-    if (!date) return '-';
-    const d = toLocalDate(date);
-    return d.toLocaleDateString('es-CL', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+  /** Días de atraso de una entrega en camino (0 si no está atrasada) */
+  private daysLate(order: PurchaseOrderResponseDto): number {
+    if (!IN_TRANSIT.includes(order.status) || !order.expectedDeliveryDate) return 0;
+    const due = toLocalDate(order.expectedDeliveryDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.round((today.getTime() - due.getTime()) / 86400000));
   }
 
-  formatCurrency(amount: number, currency: string = 'CLP'): string {
+  isLate(order: PurchaseOrderResponseDto): boolean {
+    return this.daysLate(order) > 0;
+  }
+
+  private deliveryHtml(order: PurchaseOrderResponseDto): string {
+    if (!order.expectedDeliveryDate) return '—';
+    const date = this.formatDate(order.expectedDeliveryDate);
+    if (!IN_TRANSIT.includes(order.status)) return date;
+
+    const late = this.daysLate(order);
+    if (late > 0) return `${date}<span class="cell-sub d-block pd-out">Atrasada ${late} ${late === 1 ? 'día' : 'días'}</span>`;
+
+    const due = toLocalDate(order.expectedDeliveryDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const left = Math.round((due.getTime() - today.getTime()) / 86400000);
+    return `${date}<span class="cell-sub d-block">${left === 0 ? 'Llega hoy' : `En ${left} ${left === 1 ? 'día' : 'días'}`}</span>`;
+  }
+
+  private receiptHtml(order: PurchaseOrderResponseDto): string {
+    if (!['SENT_TO_SUPPLIER', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status)) {
+      return '<span class="cell-sub">—</span>';
+    }
+    const pct = Math.min(100, Math.max(0, Math.round(Number(order.receiptPercentage) || 0)));
+    const state = pct >= 100 ? 'done' : pct === 0 ? 'empty' : '';
+    return `<div class="cell-meter ${state}"><span class="cell-meter-track"><span class="cell-meter-fill pct-${pct}"></span></span>` +
+      `<span class="cell-meter-label">${pct}%</span></div>`;
+  }
+
+  // ===== UTILIDADES =====
+
+  formatDate(date: Date | string | null | undefined): string {
+    if (!date) return '—';
+    return toLocalDate(date).toLocaleDateString('es-CL', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  }
+
+  formatCurrency(amount: number | string | null | undefined, currency: string = 'CLP'): string {
     return new Intl.NumberFormat('es-CL', {
       style: 'currency',
-      currency: currency,
+      currency: currency || 'CLP',
       minimumFractionDigits: 0
-    }).format(amount);
+    }).format(Number(amount) || 0);
   }
 }

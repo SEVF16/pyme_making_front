@@ -1,320 +1,320 @@
-<div class="tenant-config-container">
-  <div class="header">
-    <div class="header-content">
-      <lucide-angular [img]="SettingsIcon" [size]="32"></lucide-angular>
-      <div>
-        <h1>Configuración del Sistema</h1>
-        <p>Administra la configuración de tu empresa</p>
+<p-toast></p-toast>
+
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="SettingsIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Configuración</h1>
+      <p class="page-subtitle">Define cómo calcula impuestos, vende y controla inventario tu empresa.</p>
+    </div>
+  </div>
+  <div class="page-actions">
+    @if (config(); as cfg) {
+      <span class="badge with-dot" [ngClass]="cfg.isActive ? 'success' : 'neutral'">
+        {{ cfg.isActive ? 'Configuración activa' : 'Configuración inactiva' }}
+      </span>
+    }
+    <button
+      type="button"
+      class="icon-btn"
+      title="Recargar desde el servidor (descarta los cambios sin guardar)"
+      aria-label="Recargar configuración"
+      [disabled]="loading() || saving()"
+      (click)="loadConfig()"
+    >
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
+</header>
+
+@if (error()) {
+  <div class="alert alert-danger pd-alert" role="alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
+  </div>
+}
+
+@if (loading() && !config()) {
+  <div class="cfg-layout">
+    <div class="surface-card cfg-nav">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton" style="height: 52px; width: 100%; border-radius: 10px"></span>
+      }
+    </div>
+    <div class="surface-card cfg-panel">
+      <div class="surface-card-body">
+        <span class="skeleton title mb-3" style="width: 40%"></span>
+        @for (i of [1, 2, 3, 4]; track i) {
+          <span class="skeleton line mb-3" style="width: 100%; height: 44px"></span>
+        }
       </div>
     </div>
   </div>
+} @else if (config()) {
+  @if (config(); as cfg) {
+  <div class="cfg-layout">
 
-  @if (error()) {
-    <div class="alert alert-error">
-      {{ error() }}
-    </div>
-  }
+    <!-- ===================== MENÚ ===================== -->
+    <nav class="surface-card cfg-nav" aria-label="Secciones de configuración">
+      @for (s of sections; track s.id) {
+        <button
+          type="button"
+          class="cfg-nav-item"
+          [class.active]="activeTab() === s.id"
+          [attr.aria-current]="activeTab() === s.id ? 'page' : null"
+          (click)="setActiveTab(s.id)"
+        >
+          <span class="cfg-nav-icon"><lucide-angular [img]="s.icon" size="18"></lucide-angular></span>
+          <span class="cfg-nav-text">
+            <strong>{{ s.title }}</strong>
+            <small>{{ s.summary }}</small>
+          </span>
+          @if (isDirty(s.id)) {
+            <span class="cfg-dirty-dot" title="Cambios sin guardar" aria-label="Cambios sin guardar"></span>
+          }
+        </button>
+      }
+    </nav>
 
-  @if (loading() && !config()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Cargando configuración...</p>
-    </div>
-  }
-
-  @if (config() && !loading()) {
-    <!-- Tabs Navigation -->
-    <div class="tabs-container">
-      <div class="tabs">
-        <button
-          type="button"
-          class="tab-button"
-          [class.active]="activeTab() === 'tax'"
-          (click)="setActiveTab('tax')"
-        >
-          Tributaria
-        </button>
-        <button
-          type="button"
-          class="tab-button"
-          [class.active]="activeTab() === 'sales'"
-          (click)="setActiveTab('sales')"
-        >
-          Ventas
-        </button>
-        <button
-          type="button"
-          class="tab-button"
-          [class.active]="activeTab() === 'inventory'"
-          (click)="setActiveTab('inventory')"
-        >
-          Inventario
-        </button>
-        <button
-          type="button"
-          class="tab-button"
-          [class.active]="activeTab() === 'general'"
-          (click)="setActiveTab('general')"
-        >
-          General
-        </button>
+    <!-- ===================== PANEL ===================== -->
+    <section class="surface-card cfg-panel">
+      <div class="surface-card-header">
+        <div>
+          <h2>{{ activeSection().title }}</h2>
+          <p>{{ activeSection().description }}</p>
+        </div>
       </div>
-    </div>
 
-    <!-- Tab Content -->
-    <div class="tab-content">
-      <!-- Tax Configuration -->
-      @if (activeTab() === 'tax') {
-        <form [formGroup]="taxForm" class="config-form">
-          <div class="form-section">
-            <h2 class="section-title">Configuración Tributaria</h2>
-            <div class="form-grid">
-              <app-input
-                label="Tasa de IVA (%)"
-                name="ivaRate"
-                type="number"
-                [control]="taxForm.get('ivaRate')!"
-                
-                placeholder="19"
-              />
+      <div class="surface-card-body cfg-body">
 
-              <div class="form-field">
-                <label>
-                  <input
-                    type="checkbox"
-                    formControlName="ivaEnabled"
-                    class="checkbox-input"
-                  />
-                  IVA Habilitado
-                </label>
+        <!-- ============ IMPUESTOS ============ -->
+        @if (activeTab() === 'tax') {
+          <form [formGroup]="taxForm" class="cfg-form" (ngSubmit)="save()">
+
+            <div class="cfg-row">
+              <div class="cfg-row-text">
+                <label class="cfg-row-title" for="sw-ivaEnabled">Aplicar IVA</label>
+                <p class="cfg-row-help">Cuando está activo, las ventas y facturas incluyen el impuesto.</p>
+              </div>
+              <p-inputSwitch inputId="sw-ivaEnabled" formControlName="ivaEnabled"></p-inputSwitch>
+            </div>
+
+            <div class="cfg-grid" [class.cfg-dim]="!taxForm.get('ivaEnabled')?.value" [attr.inert]="taxForm.get('ivaEnabled')?.value ? null : ''">
+              <div class="cfg-field">
+                <app-input label="Tasa de IVA (%)" type="number" [control]="controlOf(taxForm, 'ivaRate')" placeholder="19" />
+                <small class="cfg-hint">En Chile la tasa general es 19%.</small>
               </div>
 
-              <app-select-lib
-                label="Modo de Cálculo"
-                name="taxCalculationMode"
-                [control]="taxForm.get('taxCalculationMode')!"
-                [options]="taxModeOptions"
-                
-              />
+              <div class="cfg-field">
+                <app-select-lib label="Cómo se ingresan los precios" [control]="controlOf(taxForm, 'taxCalculationMode')" [options]="taxModeOptions" />
+                <small class="cfg-hint">{{ taxModeHint }}</small>
+              </div>
+            </div>
 
-              <div class="form-field">
-                <label>
-                  <input
-                    type="checkbox"
-                    formControlName="siiEnabled"
-                    class="checkbox-input"
-                  />
-                  Integración con SII Habilitada
-                </label>
+            <!-- Vista previa -->
+            <div class="cfg-preview" aria-live="polite">
+              <div class="cfg-preview-title">
+                <lucide-angular [img]="InfoIcon" size="15"></lucide-angular>
+                Así se desglosa un precio de {{ formatMoney(taxPreview.price) }}
+              </div>
+              <dl class="cfg-preview-list">
+                <div><dt>Neto</dt><dd>{{ formatMoney(taxPreview.net) }}</dd></div>
+                <div>
+                  <dt>IVA {{ taxPreview.enabled ? '(' + taxPreview.rate + '%)' : '' }}</dt>
+                  <dd>{{ taxPreview.enabled ? formatMoney(taxPreview.tax) : 'No aplica' }}</dd>
+                </div>
+                <div class="cfg-preview-total"><dt>Total a pagar</dt><dd>{{ formatMoney(taxPreview.total) }}</dd></div>
+              </dl>
+              <p class="cfg-preview-note">Referencial: no incluye el redondeo de precios de Inventario.</p>
+            </div>
+          </form>
+        }
+
+        <!-- ============ VENTAS ============ -->
+        @if (activeTab() === 'sales') {
+          <form [formGroup]="salesForm" class="cfg-form" (ngSubmit)="save()">
+
+            <div class="cfg-group">
+              <h3 class="cfg-group-title">Numeración</h3>
+              <div class="cfg-grid">
+                <div class="cfg-field">
+                  <app-input label="Prefijo de los documentos" [control]="controlOf(salesForm, 'invoiceSeriesPrefix')" placeholder="VENTA" />
+                  <small class="cfg-hint">Se antepone al número de cada factura o boleta.</small>
+                </div>
+                <div class="cfg-stat">
+                  <span class="cfg-stat-label">Folio actual</span>
+                  <strong class="cfg-stat-value">{{ cfg.sales.currentFolio }}</strong>
+                  <small class="cfg-hint">Se actualiza solo al emitir documentos.</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="cfg-group">
+              <h3 class="cfg-group-title">Medios de pago habilitados</h3>
+              <p class="cfg-group-help">Solo estos medios aparecen al registrar ventas y pagos. Debe quedar al menos uno.</p>
+              <div class="cfg-chips" role="group" aria-label="Medios de pago habilitados">
+                @for (m of paymentMethodChoices; track m.value) {
+                  <button
+                    type="button"
+                    class="cfg-chip"
+                    [class.selected]="isSelected('enabledPaymentMethods', m.value)"
+                    [attr.aria-pressed]="isSelected('enabledPaymentMethods', m.value)"
+                    (click)="toggleChoice('enabledPaymentMethods', m.value)"
+                  >
+                    @if (isSelected('enabledPaymentMethods', m.value)) {
+                      <lucide-angular [img]="CheckIcon" size="14"></lucide-angular>
+                    }
+                    {{ m.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="cfg-group">
+              <h3 class="cfg-group-title">Plazos de pago</h3>
+              <p class="cfg-group-help">Plazos que puedes ofrecer a tus clientes. Debe quedar al menos uno.</p>
+              <div class="cfg-chips" role="group" aria-label="Plazos de pago disponibles">
+                @for (t of paymentTermChoices; track t.value) {
+                  <button
+                    type="button"
+                    class="cfg-chip"
+                    [class.selected]="isSelected('availablePaymentTerms', t.value)"
+                    [attr.aria-pressed]="isSelected('availablePaymentTerms', t.value)"
+                    (click)="toggleChoice('availablePaymentTerms', t.value)"
+                  >
+                    @if (isSelected('availablePaymentTerms', t.value)) {
+                      <lucide-angular [img]="CheckIcon" size="14"></lucide-angular>
+                    }
+                    {{ t.label }}
+                  </button>
+                }
               </div>
 
-              @if (taxForm.get('siiEnabled')?.value) {
-                <app-input
-                  label="Ambiente SII"
-                  name="siiEnvironment"
-                  [control]="taxForm.get('siiEnvironment')!"
-                  placeholder="production o certification"
-                />
+              <div class="cfg-grid mt-3">
+                <div class="cfg-field">
+                  <app-select-lib label="Plazo por defecto" [control]="controlOf(salesForm, 'defaultPaymentTerm')" [options]="defaultTermOptions" />
+                </div>
+              </div>
+            </div>
+
+            <div class="cfg-row">
+              <div class="cfg-row-text">
+                <label class="cfg-row-title" for="sw-requireCustomer">Exigir cliente para emitir factura</label>
+                <p class="cfg-row-help">No permite emitir una factura sin elegir un cliente registrado.</p>
+              </div>
+              <p-inputSwitch inputId="sw-requireCustomer" formControlName="requireCustomerForInvoice"></p-inputSwitch>
+            </div>
+          </form>
+        }
+
+        <!-- ============ INVENTARIO ============ -->
+        @if (activeTab() === 'inventory') {
+          <form [formGroup]="inventoryForm" class="cfg-form" (ngSubmit)="save()">
+
+            <div class="cfg-row">
+              <div class="cfg-row-text">
+                <label class="cfg-row-title" for="sw-stockControl">Controlar stock</label>
+                <p class="cfg-row-help">Descuenta existencias al vender y registra cada movimiento en el kardex.</p>
+              </div>
+              <p-inputSwitch inputId="sw-stockControl" formControlName="stockControlEnabled"></p-inputSwitch>
+            </div>
+
+            <div class="cfg-row" [class.cfg-dim]="!inventoryForm.get('stockControlEnabled')?.value" [attr.inert]="inventoryForm.get('stockControlEnabled')?.value ? null : ''">
+              <div class="cfg-row-text">
+                <label class="cfg-row-title" for="sw-negativeStock">Permitir stock negativo</label>
+                <p class="cfg-row-help">Permite vender aunque no queden unidades registradas.</p>
+              </div>
+              <p-inputSwitch inputId="sw-negativeStock" formControlName="allowNegativeStock"></p-inputSwitch>
+            </div>
+
+            <div class="cfg-row" [class.cfg-dim]="!inventoryForm.get('stockControlEnabled')?.value" [attr.inert]="inventoryForm.get('stockControlEnabled')?.value ? null : ''">
+              <div class="cfg-row-text">
+                <label class="cfg-row-title" for="sw-lowStock">Alertas de stock bajo</label>
+                <p class="cfg-row-help">Avisa cuando un producto llega a su stock mínimo.</p>
+              </div>
+              <p-inputSwitch inputId="sw-lowStock" formControlName="lowStockAlertsEnabled"></p-inputSwitch>
+            </div>
+
+            <div class="cfg-group">
+              <h3 class="cfg-group-title">Valores por defecto</h3>
+              <div class="cfg-grid">
+                <div class="cfg-field">
+                  <app-input label="Stock mínimo" type="number" [control]="controlOf(inventoryForm, 'defaultMinStock')" placeholder="5" />
+                  <small class="cfg-hint">Se usa al crear productos nuevos.</small>
+                </div>
+                <div class="cfg-field">
+                  <app-input label="Unidad de medida" [control]="controlOf(inventoryForm, 'defaultProductUnit')" placeholder="unidad" />
+                  <small class="cfg-hint">Por ejemplo: unidad, kg, caja.</small>
+                </div>
+                <div class="cfg-field cfg-span-2">
+                  <app-select-lib label="Redondeo de precios" [control]="controlOf(inventoryForm, 'priceRoundingRule')" [options]="roundingRuleOptions" />
+                  <small class="cfg-hint">{{ roundingHint }}</small>
+                </div>
+              </div>
+            </div>
+          </form>
+        }
+
+        <!-- ============ GENERAL ============ -->
+        @if (activeTab() === 'general') {
+          <form [formGroup]="generalForm" class="cfg-form" (ngSubmit)="save()">
+            <div class="cfg-grid">
+              <div class="cfg-field">
+                <app-select-lib label="Moneda base" [control]="controlOf(generalForm, 'baseCurrency')" [options]="currencyOptions" />
+              </div>
+              <div class="cfg-field">
+                <app-select-lib label="Idioma y región" [control]="controlOf(generalForm, 'locale')" [options]="localeOptions" />
+                <small class="cfg-hint">Define cómo se escriben los números y los montos.</small>
+              </div>
+              <div class="cfg-field">
+                <app-select-lib label="Zona horaria" [control]="controlOf(generalForm, 'timezone')" [options]="timezoneOptions" [filter]="true" />
+              </div>
+              <div class="cfg-field">
+                <app-select-lib label="Formato de fecha" [control]="controlOf(generalForm, 'dateFormat')" [options]="dateFormatOptions" />
+              </div>
+            </div>
+
+            <!-- Vista previa -->
+            <div class="cfg-preview" aria-live="polite">
+              <div class="cfg-preview-title">
+                <lucide-angular [img]="InfoIcon" size="15"></lucide-angular>
+                Así se verán tus datos
+              </div>
+              @if (generalPreview.valid) {
+                <dl class="cfg-preview-list">
+                  <div><dt>Fecha de hoy</dt><dd>{{ generalPreview.date }}</dd></div>
+                  <div><dt>Monto</dt><dd>{{ generalPreview.amount }}</dd></div>
+                  <div><dt>Hora actual</dt><dd>{{ generalPreview.time }}</dd></div>
+                </dl>
+              } @else {
+                <p class="cfg-preview-note">Alguno de los valores no es válido: revisa la moneda, el idioma y la zona horaria.</p>
               }
             </div>
-          </div>
+          </form>
+        }
+      </div>
 
-          <div class="form-actions">
-            <app-button-lib
-              [configuration]="saveButtonConfig"
-              
-              (buttonClick)="saveConfig()"
-            />
-          </div>
-        </form>
-      }
-
-      <!-- Sales Configuration -->
-      @if (activeTab() === 'sales') {
-        <form [formGroup]="salesForm" class="config-form">
-          <div class="form-section">
-            <h2 class="section-title">Configuración de Ventas</h2>
-            <div class="form-grid">
-              <app-input
-                label="Prefijo de Numeración"
-                name="invoiceSeriesPrefix"
-                [control]="salesForm.get('invoiceSeriesPrefix')!"
-                
-                placeholder="VENTA"
-              />
-
-              <app-select-lib
-                label="Término de Pago por Defecto"
-                name="defaultPaymentTerm"
-                [control]="salesForm.get('defaultPaymentTerm')!"
-                [options]="paymentTermOptions"
-                
-              />
-
-              <div class="form-field full-width">
-                <label>
-                  <input
-                    type="checkbox"
-                    formControlName="requireCustomerForInvoice"
-                    class="checkbox-input"
-                  />
-                  Requiere cliente para emitir factura
-                </label>
-              </div>
-
-              <div class="info-box full-width">
-                <strong>Folio Actual:</strong> {{ config()!.sales.currentFolio }}
-              </div>
-            </div>
-          </div>
-
-          <div class="form-actions">
-            <app-button-lib
-              [configuration]="saveButtonConfig"
-              
-              (buttonClick)="saveConfig()"
-            />
-          </div>
-        </form>
-      }
-
-      <!-- Inventory Configuration -->
-      @if (activeTab() === 'inventory') {
-        <form [formGroup]="inventoryForm" class="config-form">
-          <div class="form-section">
-            <h2 class="section-title">Configuración de Inventario</h2>
-            <div class="form-grid">
-              <div class="form-field">
-                <label>
-                  <input
-                    type="checkbox"
-                    formControlName="stockControlEnabled"
-                    class="checkbox-input"
-                  />
-                  Control de Stock Habilitado
-                </label>
-              </div>
-
-              <div class="form-field">
-                <label>
-                  <input
-                    type="checkbox"
-                    formControlName="allowNegativeStock"
-                    class="checkbox-input"
-                  />
-                  Permitir Stock Negativo
-                </label>
-              </div>
-
-              <div class="form-field">
-                <label>
-                  <input
-                    type="checkbox"
-                    formControlName="lowStockAlertsEnabled"
-                    class="checkbox-input"
-                  />
-                  Alertas de Stock Bajo Habilitadas
-                </label>
-              </div>
-
-              <app-input
-                label="Stock Mínimo por Defecto"
-                name="defaultMinStock"
-                type="number"
-                [control]="inventoryForm.get('defaultMinStock')!"
-                
-                placeholder="5"
-              />
-
-              <app-select-lib
-                label="Regla de Redondeo de Precios"
-                name="priceRoundingRule"
-                [control]="inventoryForm.get('priceRoundingRule')!"
-                [options]="roundingRuleOptions"
-                
-              />
-
-              <app-input
-                label="Unidad de Medida por Defecto"
-                name="defaultProductUnit"
-                [control]="inventoryForm.get('defaultProductUnit')!"
-                
-                placeholder="unidad"
-              />
-            </div>
-          </div>
-
-          <div class="form-actions">
-            <app-button-lib
-              [configuration]="saveButtonConfig"
-              
-              (buttonClick)="saveConfig()"
-            />
-          </div>
-        </form>
-      }
-
-      <!-- General Configuration -->
-      @if (activeTab() === 'general') {
-        <form [formGroup]="generalForm" class="config-form">
-          <div class="form-section">
-            <h2 class="section-title">Configuración General</h2>
-            <div class="form-grid">
-              <app-input
-                label="Moneda Base"
-                name="baseCurrency"
-                [control]="generalForm.get('baseCurrency')!"
-                
-                placeholder="CLP"
-              />
-
-              <app-input
-                label="Zona Horaria"
-                name="timezone"
-                [control]="generalForm.get('timezone')!"
-                
-                placeholder="America/Santiago"
-              />
-
-              <app-input
-                label="Formato de Fecha"
-                name="dateFormat"
-                [control]="generalForm.get('dateFormat')!"
-                
-                placeholder="DD/MM/YYYY"
-              />
-
-              <app-input
-                label="Locale"
-                name="locale"
-                [control]="generalForm.get('locale')!"
-                
-                placeholder="es-CL"
-              />
-            </div>
-          </div>
-
-          <div class="form-actions">
-            <app-button-lib
-              [configuration]="saveButtonConfig"
-              
-              (buttonClick)="saveConfig()"
-            />
-          </div>
-        </form>
-      }
-    </div>
-
-    <!-- Config Status -->
-    <div class="config-status">
-      <span class="status-label">Estado de Configuración:</span>
-      <span
-        class="status-badge"
-        [class.active]="config()!.isActive"
-        [class.inactive]="!config()!.isActive"
-      >
-        {{ config()!.isActive ? 'Activa' : 'Inactiva' }}
-      </span>
-    </div>
+      <!-- ===================== BARRA DE GUARDADO ===================== -->
+      <footer class="cfg-savebar">
+        <div class="cfg-save-status" [class.dirty]="currentForm().dirty" role="status">
+          @if (currentForm().dirty) {
+            <span class="cfg-dirty-dot"></span> Tienes cambios sin guardar
+          } @else {
+            <lucide-angular [img]="CheckIcon" size="15"></lucide-angular> Todo guardado
+          }
+        </div>
+        <div class="cfg-save-actions">
+          <app-button-lib
+            [configuration]="{ text: 'Descartar', icon: UndoIcon, variant: 'secondary', disabled: !currentForm().dirty || saving() }"
+            (buttonClick)="discard()"
+          />
+          <app-button-lib
+            [configuration]="{ text: 'Guardar cambios', icon: SaveIcon, variant: 'primary', loading: saving(), disabled: !currentForm().dirty || saving() }"
+            (buttonClick)="save()"
+          />
+        </div>
+      </footer>
+    </section>
+  </div>
   }
-</div>
+}
