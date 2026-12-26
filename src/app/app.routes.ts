@@ -3,6 +3,7 @@ import { LoginComponent } from './features/login/login.component';
 import { CompaniesComponent } from './features/companies/companies.component';
 import { authGuard, publicGuard } from './guards/auth.guard';
 import { superAdminGuard } from './guards/super-admin.guard';
+import { cashierGuard } from './guards/cashier.guard';
 
 export const routes: Routes = [
   { 
@@ -199,6 +200,13 @@ export const routes: Routes = [
       {
         path: 'reporting',
         loadComponent: () => import('./features/reporting/reporting.component').then(m => m.ReportingComponent),
+      },
+      {
+        // Caja del cajero: pantalla completa, sin menú (ver AppComponent)
+        path: 'caja',
+        canActivate: [cashierGuard],
+        loadComponent: () => import('./features/cashier/cashier.component').then(m => m.CashierComponent),
+        title: 'Caja · ERP Pyme',
       },
       {
         path: 'pos',

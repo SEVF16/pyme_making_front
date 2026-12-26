@@ -33,7 +33,9 @@ export interface ICustomer {
   region: string;
   postalCode: string;
   customerType: ICustomerType;
- // status: ICustomerStatus;
+  /** Lo devuelve la API en los listados y el detalle */
+  status?: ICustomerStatus;
+  fullName?: string;
   companyId: string;
 
   // Campos opcionales

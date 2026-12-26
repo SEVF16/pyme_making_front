@@ -131,6 +131,13 @@ export interface OpenPOSSessionDto {
   openingNotes?: string;
 }
 
+/** Retiro o ingreso de efectivo de una caja abierta */
+export interface CashMovementDto {
+  amount: number;
+  reason: string;
+  authorizedBy: string;
+}
+
 export interface ClosePOSSessionDto {
   actualClosingCash: number;
   closedBy: string;
@@ -352,13 +359,16 @@ export function calculateSaleTotal(items: CreatePOSSaleItemDto[]): {
   taxTotal: number;
   total: number;
 } {
-  // Misma fórmula que POSSale.recalculateTotals() en el backend
-  const subtotal = items.reduce(
-    (sum, item) => sum + Math.max(0, (item.quantity || 0) * (item.unitPrice || 0) - (item.discount || 0)),
-    0
+  // Misma fórmula que POSSale.recalculateTotals() en el backend: el peso chileno no tiene
+  // decimales, así que neto, IVA y total son enteros.
+  const subtotal = Math.round(
+    items.reduce(
+      (sum, item) => sum + Math.max(0, (item.quantity || 0) * (item.unitPrice || 0) - (item.discount || 0)),
+      0
+    )
   );
   const discountTotal = items.reduce((sum, item) => sum + (item.discount || 0), 0);
-  const taxTotal = subtotal * POS_TAX_RATE;
+  const taxTotal = Math.round(subtotal * POS_TAX_RATE);
 
   return { subtotal, discountTotal, taxTotal, total: subtotal + taxTotal };
 }

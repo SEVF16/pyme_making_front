@@ -10,6 +10,7 @@ import {
   POSSessionResponseDto,
   OpenPOSSessionDto,
   ClosePOSSessionDto,
+  CashMovementDto,
   POSSessionQueryDto,
   POSSessionsStatsDto
 } from '../../interfaces/pos.interfaces';
@@ -101,6 +102,18 @@ export class POSSessionsService extends BaseApiService {
   /**
    * Listar sesiones con filtros
    */
+  /** Retiro de efectivo (pago a proveedor, sangría…); descuenta del efectivo esperado */
+  withdrawCash(id: string, dto: CashMovementDto): Observable<POSSessionResponseDto> {
+    this.ensureTenantId();
+    return this.postData<POSSessionResponseDto>(`${this.endpoint}/${id}/withdrawals`, dto);
+  }
+
+  /** Ingreso de efectivo (sencillo, aporte…); suma al efectivo esperado */
+  depositCash(id: string, dto: CashMovementDto): Observable<POSSessionResponseDto> {
+    this.ensureTenantId();
+    return this.postData<POSSessionResponseDto>(`${this.endpoint}/${id}/deposits`, dto);
+  }
+
   list(query?: POSSessionQueryDto): Observable<PaginatedResponse<POSSessionResponseDto>> {
     this.ensureTenantId();
     const page = Number(query?.page) || 1;

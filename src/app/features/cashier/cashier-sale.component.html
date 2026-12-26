@@ -1,0 +1,259 @@
+<div class="caja-sale">
+  <!-- ===================== CATÁLOGO ===================== -->
+  <section class="caja-catalog" aria-label="Catálogo de productos">
+    <label class="caja-search">
+      <span class="caja-search-icon"><lucide-angular [img]="SearchIcon" size="18"></lucide-angular></span>
+      <input
+        #searchInput
+        type="search"
+        placeholder="Buscar producto o escanear código de barras (F2)"
+        autocomplete="off"
+        [ngModel]="search()"
+        (ngModelChange)="onSearch($event)"
+        (keydown.enter)="onSearchEnter()"
+        aria-label="Buscar producto" />
+      @if (search()) {
+        <button type="button" class="caja-search-clear" (click)="clearSearch()" aria-label="Limpiar búsqueda">
+          <lucide-angular [img]="CloseIcon" size="16"></lucide-angular>
+        </button>
+      }
+    </label>
+
+    <div class="caja-chips" role="tablist" aria-label="Categorías">
+      <button type="button" [class.active]="!category()" (click)="selectCategory('')">Todo</button>
+      @for (c of categories(); track c) {
+        <button type="button" [class.active]="category() === c" (click)="selectCategory(c)">{{ c }}</button>
+      }
+    </div>
+
+    @if (catalogError()) {
+      <div class="caja-alert danger" role="alert">
+        <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+        <span>{{ catalogError() }}</span>
+        <button type="button" class="caja-link" (click)="loadCatalog()">Reintentar</button>
+      </div>
+    }
+
+    <div class="caja-grid">
+      @if (loadingCatalog() && !products().length) {
+        @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+          <div class="caja-product skeleton" aria-hidden="true"></div>
+        }
+      }
+
+      @for (p of products(); track p.id) {
+        <button type="button" class="caja-product" [disabled]="!canAdd(p)" (click)="addToCart(p)" [attr.aria-label]="'Agregar ' + p.name">
+          <span class="caja-product-icon" [class.service]="isService(p)">
+            <lucide-angular [img]="isService(p) ? ServiceIcon : PackageIcon" size="18"></lucide-angular>
+          </span>
+          <span class="caja-product-name">{{ p.name }}</span>
+          <span class="caja-product-price">{{ money(p.price) }} <small>+ IVA</small></span>
+          <span class="caja-pill" [ngClass]="stockClass(p)">{{ stockLabel(p) }}</span>
+          @if (quantityInCart(p.id) > 0) {
+            <span class="caja-product-qty">{{ quantityInCart(p.id) }}</span>
+          }
+        </button>
+      }
+
+      @if (!loadingCatalog() && !products().length && !catalogError()) {
+        <div class="caja-empty">
+          <lucide-angular [img]="SearchIcon" size="28"></lucide-angular>
+          <strong>No hay productos para mostrar</strong>
+          <span>Prueba con otra búsqueda o categoría.</span>
+        </div>
+      }
+    </div>
+
+    @if (hasMore()) {
+      <p class="caja-note">Se muestran los primeros resultados. Escribe en el buscador para encontrar otros.</p>
+    }
+  </section>
+
+  <!-- ===================== VENTA ACTUAL ===================== -->
+  <aside class="caja-ticket" aria-label="Venta actual">
+    <header class="caja-ticket-head">
+      <div class="caja-ticket-title">
+        <lucide-angular [img]="CartIcon" size="18"></lucide-angular>
+        <strong>Venta actual</strong>
+        @if (units() > 0) { <span class="caja-count">{{ units() }}</span> }
+      </div>
+      <div class="caja-ticket-actions">
+        <div class="caja-popover-wrap">
+          <button type="button" class="caja-chip-btn" (click)="showHeld.set(!showHeld())" [disabled]="!held().length && !cart().length">
+            <lucide-angular [img]="HoldIcon" size="15"></lucide-angular> En espera
+            @if (held().length) { <span class="caja-count">{{ held().length }}</span> }
+          </button>
+          @if (showHeld()) {
+            <div class="caja-popover" role="menu">
+              @if (cart().length) {
+                <button type="button" class="caja-popover-item" (click)="holdSale(); showHeld.set(false)">
+                  <strong>Dejar esta venta en espera</strong>
+                  <small>{{ units() }} {{ units() === 1 ? 'producto' : 'productos' }} · {{ money(total()) }}</small>
+                </button>
+              }
+              @for (h of held(); track h.id) {
+                <div class="caja-popover-item split">
+                  <button type="button" (click)="resumeSale(h)">
+                    <strong>{{ h.label }}</strong>
+                    <small>{{ money(heldTotal(h)) }} · {{ h.heldAt | date: 'HH:mm' }}</small>
+                  </button>
+                  <button type="button" class="caja-icon-btn" (click)="discardHeld(h)" aria-label="Descartar venta en espera">
+                    <lucide-angular [img]="TrashIcon" size="15"></lucide-angular>
+                  </button>
+                </div>
+              }
+              @if (!cart().length && !held().length) {
+                <div class="caja-popover-item muted">No hay ventas en espera</div>
+              }
+            </div>
+          }
+        </div>
+        @if (cart().length) {
+          <button type="button" class="caja-chip-btn" [class.danger]="confirmClear()" (click)="clearCart()">
+            <lucide-angular [img]="TrashIcon" size="15"></lucide-angular> {{ confirmClear() ? '¿Vaciar?' : 'Vaciar' }}
+          </button>
+        }
+      </div>
+    </header>
+
+    <button type="button" class="caja-customer" (click)="openCustomerDialog()">
+      <span class="caja-customer-icon"><lucide-angular [img]="UserIcon" size="16"></lucide-angular></span>
+      <span class="caja-customer-text">
+        @if (customer(); as c) {
+          <strong>{{ c.name }}</strong>
+          <small>{{ c.rut || 'Sin RUT' }}</small>
+        } @else {
+          <strong>Consumidor final</strong>
+          <small>Toca para asociar un cliente</small>
+        }
+      </span>
+      @if (customer()) {
+        <span class="caja-icon-btn" role="button" tabindex="0" (click)="$event.stopPropagation(); clearCustomer()" (keydown.enter)="$event.stopPropagation(); clearCustomer()" aria-label="Quitar cliente">
+          <lucide-angular [img]="CloseIcon" size="15"></lucide-angular>
+        </span>
+      }
+    </button>
+
+    <div class="caja-lines">
+      @for (line of cart(); track line.product.id) {
+        <div class="caja-line">
+          <div class="caja-line-main">
+            <span class="caja-line-name">{{ line.product.name }}</span>
+            <span class="caja-line-unit">{{ money(line.product.price) }} c/u
+              @if (line.discountPct > 0) { <span class="caja-tag">−{{ line.discountPct }}%</span> }
+            </span>
+          </div>
+          <div class="caja-stepper">
+            <button type="button" (click)="setQuantity(line, line.quantity - 1)" aria-label="Quitar una unidad">
+              <lucide-angular [img]="MinusIcon" size="14"></lucide-angular>
+            </button>
+            <input type="number" min="1" inputmode="numeric" [ngModel]="line.quantity" (ngModelChange)="setQuantity(line, $event)" (focus)="$any($event.target).select()" aria-label="Cantidad" />
+            <button type="button" (click)="setQuantity(line, line.quantity + 1)" [disabled]="atLimit(line)" aria-label="Agregar una unidad">
+              <lucide-angular [img]="PlusIcon" size="14"></lucide-angular>
+            </button>
+          </div>
+          <strong class="caja-line-total">{{ money(lineTotal(line)) }}</strong>
+          <div class="caja-line-tools">
+            <button type="button" class="caja-icon-btn" [class.on]="line.discountPct > 0 || discountOpen() === line.product.id" (click)="toggleDiscount(line)" aria-label="Descuento">
+              <lucide-angular [img]="PercentIcon" size="14"></lucide-angular>
+            </button>
+            <button type="button" class="caja-icon-btn" (click)="removeLine(line)" aria-label="Quitar producto">
+              <lucide-angular [img]="TrashIcon" size="14"></lucide-angular>
+            </button>
+          </div>
+          @if (discountOpen() === line.product.id) {
+            <label class="caja-line-discount">Descuento (%)
+              <input type="number" min="0" max="100" inputmode="numeric" [ngModel]="line.discountPct" (ngModelChange)="setDiscount(line, $event)" (focus)="$any($event.target).select()" />
+            </label>
+          }
+        </div>
+      } @empty {
+        <div class="caja-empty">
+          <lucide-angular [img]="ScanIcon" size="30"></lucide-angular>
+          <strong>Agrega productos</strong>
+          <span>Toca un producto o escanea su código de barras.</span>
+        </div>
+      }
+    </div>
+
+    <footer class="caja-ticket-foot">
+      <div class="caja-sum"><span>Neto</span><span>{{ money(totals().subtotal) }}</span></div>
+      @if (totals().discountTotal > 0) {
+        <div class="caja-sum discount"><span>Descuentos</span><span>−{{ money(totals().discountTotal) }}</span></div>
+      }
+      <div class="caja-sum"><span>IVA 19%</span><span>{{ money(totals().taxTotal) }}</span></div>
+      <div class="caja-sum total"><span>Total</span><strong>{{ money(total()) }}</strong></div>
+      <button type="button" class="caja-btn primary xl" (click)="openPayment()" [disabled]="!cart().length || submitting()">
+        Cobrar {{ cart().length ? money(total()) : '' }} <kbd>F9</kbd>
+      </button>
+    </footer>
+  </aside>
+</div>
+
+<!-- ===================== COBRO ===================== -->
+@if (paying()) {
+  <app-cashier-payment
+    [total]="total()"
+    [busy]="submitting()"
+    [error]="paymentError()"
+    (confirmed)="onPaid($event)"
+    (cancelled)="closePayment()">
+  </app-cashier-payment>
+}
+
+<!-- ===================== CLIENTE ===================== -->
+@if (showCustomerDialog()) {
+  <div class="caja-overlay" (click)="showCustomerDialog.set(false)">
+    <div class="caja-modal" role="dialog" aria-modal="true" aria-label="Asociar cliente" (click)="$event.stopPropagation()">
+      <header class="caja-modal-head">
+        <div><strong class="caja-modal-title">Asociar cliente</strong><span class="caja-modal-kicker">Opcional: sin cliente la venta es a consumidor final</span></div>
+        <button type="button" class="caja-icon-btn" (click)="showCustomerDialog.set(false)" aria-label="Cerrar">
+          <lucide-angular [img]="CloseIcon" size="18"></lucide-angular>
+        </button>
+      </header>
+      <div class="caja-modal-body">
+        <label class="caja-search">
+          <span class="caja-search-icon"><lucide-angular [img]="SearchIcon" size="18"></lucide-angular></span>
+          <input type="search" placeholder="Buscar por nombre, RUT o correo" autofocus [ngModel]="customerTerm" (ngModelChange)="onCustomerSearch($event)" />
+        </label>
+        <div class="caja-results">
+          @for (c of customerResults(); track c.id) {
+            <button type="button" class="caja-result-row" (click)="pickCustomer(c)">
+              <span class="caja-customer-icon"><lucide-angular [img]="UserIcon" size="16"></lucide-angular></span>
+              <span class="caja-customer-text">
+                <strong>{{ c.fullName || (c.firstName + ' ' + (c.lastName || '')) }}</strong>
+                <small>{{ c.rut }} · {{ c.email }}</small>
+              </span>
+            </button>
+          } @empty {
+            <div class="caja-empty compact">{{ searchingCustomers() ? 'Buscando…' : 'No se encontraron clientes' }}</div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ===================== VENTA REGISTRADA ===================== -->
+@if (lastSale(); as sale) {
+  <div class="caja-overlay">
+    <div class="caja-modal success" role="dialog" aria-modal="true" aria-label="Venta registrada">
+      <div class="caja-success-icon"><lucide-angular [img]="CheckIcon" size="30"></lucide-angular></div>
+      <h2>Venta registrada</h2>
+      <p class="caja-success-number">{{ sale.saleNumber }}</p>
+      <div class="caja-success-total">{{ money(sale.total) }}</div>
+      <div class="caja-success-lines">
+        <div class="caja-sum"><span>Medio de pago</span><span>{{ methodLabels[sale.paymentMethod] || sale.paymentMethod }}</span></div>
+        <div class="caja-sum"><span>Recibido</span><span>{{ money(sale.amountReceived) }}</span></div>
+        <div class="caja-sum change"><span>Vuelto</span><strong>{{ money(sale.changeGiven) }}</strong></div>
+      </div>
+      <p class="caja-note center">{{ lastSaleSettled() ? 'Ticket y stock actualizados.' : 'Actualizando ticket y stock…' }}</p>
+      <div class="caja-modal-foot column">
+        <button type="button" class="caja-btn primary xl" (click)="newSale()">Nueva venta <kbd>Enter</kbd></button>
+        <button type="button" class="caja-btn" (click)="printReceipt(sale)">
+          <lucide-angular [img]="PrintIcon" size="16"></lucide-angular> Imprimir comprobante
+        </button>
+      </div>
+    </div>
+  </div>
+}

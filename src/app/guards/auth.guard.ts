@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { map, take } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
+import { homeRouteFor } from '../shared/utils/home-route.util';
 
 /**
  * Rutas privadas: si no hay sesión redirige a /login conservando la URL
@@ -36,6 +37,6 @@ export const publicGuard: CanActivateFn = () => {
 
   return authService.authState$.pipe(
     take(1),
-    map(authState => (authState.isAuthenticated ? router.createUrlTree(['/dashboard']) : true))
+    map(authState => (authState.isAuthenticated ? router.createUrlTree([homeRouteFor(authState.user?.role)]) : true))
   );
 };

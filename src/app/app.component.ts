@@ -24,6 +24,8 @@ export class AppComponent implements OnInit, OnDestroy {
   isAuthenticated = false;
   /** La pantalla de compra (/pucharse) se muestra a pantalla completa */
   isPucharsePage = false;
+  /** La caja (/caja) es una pantalla completa propia, sin menú ni cabecera */
+  isCashierPage = false;
 
   private readonly isBrowser: boolean;
   private subs = new Subscription();
@@ -115,5 +117,6 @@ export class AppComponent implements OnInit, OnDestroy {
   private checkIfLoginPage(url: string): void {
     this.isLoginPage = url === '/login' || url.startsWith('/login?');
     this.isPucharsePage = url.includes('/pucharse');
+    this.isCashierPage = url === '/caja' || url.startsWith('/caja?') || url.startsWith('/caja/');
   }
 }

@@ -11,6 +11,7 @@ import {
 import { Subject, takeUntil } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AuthService, LoginRequest } from '../../services/auth.service';
+import { homeRouteFor } from '../../shared/utils/home-route.util';
 
 const LAST_LOGIN_KEY = 'ui.lastLogin';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -168,7 +169,9 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   private redirectAfterLogin(): void {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    const target = returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('/login') ? returnUrl : '/dashboard';
+    const target = returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('/login')
+      ? returnUrl
+      : homeRouteFor(this.authService.currentUser?.role);
     this.router.navigateByUrl(target);
   }
 

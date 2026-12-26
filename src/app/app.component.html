@@ -2,7 +2,7 @@
   <!-- Pantalla pública (login) -->
   <p-toast></p-toast>
   <router-outlet></router-outlet>
-} @else if (isAuthenticated && !isLoginPage && !isPucharsePage) {
+} @else if (isAuthenticated && !isLoginPage && !isPucharsePage && !isCashierPage) {
   <!-- Layout principal (la pantalla de compra se muestra sin header ni sidebar) -->
   <div class="layout-wrapper">
     <app-sidebar
@@ -26,7 +26,7 @@
       </div>
     </main>
   </div>
-} @else if (isAuthenticated && isPucharsePage) {
+} @else if (isAuthenticated && (isPucharsePage || isCashierPage)) {
   <!-- Solo contenido sin header/sidebar para pucharse -->
   <p-toast></p-toast>
   <router-outlet></router-outlet>

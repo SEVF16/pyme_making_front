@@ -1,0 +1,134 @@
+<div class="caja-root">
+  <!-- ===================== BARRA SUPERIOR ===================== -->
+  <header class="caja-topbar">
+    <div class="caja-brand">
+      <span class="caja-brand-mark"><lucide-angular [img]="StoreIcon" size="20"></lucide-angular></span>
+      <div class="caja-brand-text">
+        <strong>{{ store.companyName() || 'Caja' }}</strong>
+        <small>
+          {{ store.terminal().name }}
+          @if (store.session(); as s) { · Sesión {{ s.sessionNumber }} }
+        </small>
+      </div>
+    </div>
+
+    <div class="caja-clock" aria-live="off">{{ clock() }}</div>
+
+    <nav class="caja-topbar-actions" aria-label="Acciones de caja">
+      @if (store.session()) {
+        <button type="button" class="caja-top-btn" [class.active]="view() === 'sale'" (click)="view.set('sale')">
+          <lucide-angular [img]="StoreIcon" size="17"></lucide-angular> <span>Vender</span>
+        </button>
+        <button type="button" class="caja-top-btn" (click)="panel.set('history')">
+          <lucide-angular [img]="HistoryIcon" size="17"></lucide-angular> <span>Ventas del turno</span>
+        </button>
+        <button type="button" class="caja-top-btn" (click)="panel.set('movement')">
+          <lucide-angular [img]="CashIcon" size="17"></lucide-angular> <span>Retiros e ingresos</span>
+        </button>
+        <button type="button" class="caja-top-btn" [class.active]="view() === 'closing'" (click)="view.set('closing')">
+          <lucide-angular [img]="ClosingIcon" size="17"></lucide-angular> <span>Cuadratura</span>
+        </button>
+      }
+
+      <button type="button" class="caja-top-btn icon" (click)="toggleFullscreen()" [attr.aria-label]="isFullscreen() ? 'Salir de pantalla completa' : 'Pantalla completa'" [title]="isFullscreen() ? 'Salir de pantalla completa' : 'Pantalla completa'">
+        <lucide-angular [img]="isFullscreen() ? ExitFullscreenIcon : FullscreenIcon" size="17"></lucide-angular>
+      </button>
+
+      <div class="caja-user">
+        <button type="button" class="caja-user-btn" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">
+          <span class="caja-avatar">{{ initials }}</span>
+          <span class="caja-user-text">
+            <strong>{{ store.cashierName() }}</strong>
+            <small>{{ roleLabel }}</small>
+          </span>
+        </button>
+        @if (menuOpen()) {
+          <div class="caja-menu" role="menu">
+            <button type="button" role="menuitem" (click)="goToSystem()">
+              <lucide-angular [img]="DashboardIcon" size="16"></lucide-angular> Ir al sistema
+            </button>
+            <button type="button" role="menuitem" (click)="logout()">
+              <lucide-angular [img]="LogoutIcon" size="16"></lucide-angular> Cerrar sesión
+            </button>
+          </div>
+        }
+      </div>
+    </nav>
+  </header>
+
+  <!-- ===================== CONTENIDO ===================== -->
+  <main class="caja-main">
+    @switch (store.status()) {
+      @case ('loading') {
+        <div class="caja-center"><div class="caja-loading"><span class="caja-spinner"></span> Revisando el estado de la caja…</div></div>
+      }
+      @case ('error') {
+        <div class="caja-center">
+          <section class="caja-card caja-open">
+            <div class="caja-alert danger" role="alert">
+              <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+              <span>{{ store.error() }}</span>
+            </div>
+            <button type="button" class="caja-btn primary lg" (click)="store.load()">Reintentar</button>
+          </section>
+        </div>
+      }
+      @default {
+        @if (store.session()) {
+          @if (view() === 'sale') {
+            <app-cashier-sale (saleCompleted)="onSaleCompleted()"></app-cashier-sale>
+          } @else {
+            <app-cashier-closing (back)="view.set('sale')" (closed)="onRegisterClosed()"></app-cashier-closing>
+          }
+        } @else if (store.closedSession()) {
+          @if (store.closedSession(); as closed) {
+          <!-- Resumen final tras cerrar la caja -->
+          <div class="caja-center">
+            <section class="caja-card caja-open caja-closed">
+              <header class="caja-card-head">
+                <span class="caja-badge-icon" [class.warning]="closed.status === 'CLOSED_WITH_DISCREPANCY'">
+                  <lucide-angular [img]="ClosingIcon" size="22"></lucide-angular>
+                </span>
+                <div>
+                  <h1>Caja cerrada</h1>
+                  <p>{{ closed.posTerminalName }} · sesión {{ closed.sessionNumber }}</p>
+                </div>
+              </header>
+              <dl class="caja-dl">
+                <div><dt>Total vendido ({{ closed.transactionCount }})</dt><dd>{{ money(closed.totalSales) }}</dd></div>
+                <div><dt>Efectivo esperado</dt><dd>{{ money(closed.expectedClosingCash) }}</dd></div>
+                <div><dt>Efectivo contado</dt><dd>{{ money(closed.actualClosingCash) }}</dd></div>
+                <div class="total" [class.ok]="closed.status === 'CLOSED'" [class.bad]="closed.status !== 'CLOSED'">
+                  <dt>Resultado</dt>
+                  <dd>
+                    @if (closed.status === 'CLOSED') { Caja cuadrada }
+                    @else if (closed.cashDiscrepancy > 0) { Sobrante {{ money(closed.cashDiscrepancy) }} }
+                    @else { Faltante {{ money(-closed.cashDiscrepancy) }} }
+                  </dd>
+                </div>
+              </dl>
+              <div class="caja-actions">
+                <button type="button" class="caja-btn" (click)="printClosedReport()">
+                  <lucide-angular [img]="PrintIcon" size="16"></lucide-angular> Imprimir resumen
+                </button>
+                <button type="button" class="caja-btn primary" (click)="openAnotherRegister()">Abrir caja nuevamente</button>
+              </div>
+              <button type="button" class="caja-link center" (click)="goToSystem()">Ir al sistema</button>
+            </section>
+          </div>
+          }
+        } @else {
+          <app-cashier-open></app-cashier-open>
+        }
+      }
+    }
+  </main>
+</div>
+
+<!-- ===================== DIÁLOGOS ===================== -->
+@if (panel() === 'history') {
+  <app-cashier-history (closed)="panel.set(null)" (changed)="onSaleCompleted()"></app-cashier-history>
+}
+@if (panel() === 'movement') {
+  <app-cashier-movement (closed)="panel.set(null)"></app-cashier-movement>
+}

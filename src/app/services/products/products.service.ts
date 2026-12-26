@@ -155,6 +155,34 @@ export class ProductsService extends BaseApiService {
     );
   }
 
+  /**
+   * Catálogo del punto de venta: productos y servicios activos que se pueden vender
+   * (las variantes, no el producto padre), filtrados en el servidor por texto y categoría.
+   */
+  getPosCatalog(options: { search?: string; category?: string; limit?: number } = {}): Observable<{ result: Product[]; hasNext: boolean }> {
+    this.ensureTenantId();
+    return this.getData<{ result: Product[]; hasNext: boolean }>('products', {
+      limit: options.limit ?? 60,
+      offset: 0,
+      sortField: 'name',
+      sortDirection: 'ASC',
+      status: 'active',
+      excludeVariantParents: true,
+      search: options.search?.trim() || undefined,
+      category: options.category || undefined,
+    }).pipe(
+      map(page => ({
+        hasNext: !!page?.hasNext,
+        result: (page?.result || []).map(p => ({
+          ...p,
+          price: Number(p.price) || 0,
+          stock: Number(p.stock) || 0,
+          minStock: Number(p.minStock) || 0,
+        })),
+      }))
+    );
+  }
+
   getProductsSearch(params: ProductQueryParams): Observable<ApiResponse<Product[]>> {
     this.ensureTenantId();
     
