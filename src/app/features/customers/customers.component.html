@@ -1,58 +1,129 @@
-<div class="d-flex justify-content-between align-items-center mb-2">
-  <div>
-    <h1 class="h3 mb-0 d-flex align-items-center gap-2">
-      <lucide-angular [img]="Building2Icon" size="24" class="text-primary"></lucide-angular>
-      Clientes
-    </h1>
-    <p class="text-muted mb-0">clientes</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="CustomersIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Clientes</h1>
+      <p class="page-subtitle">Quiénes te compran, cuánto han facturado y cuánto te deben.</p>
+    </div>
   </div>
-  
-  <!-- Toolbar Actions -->
-  <app-button-lib
-    (buttonClick)="openFormSidebar()"
-    [configuration]="{
-      text: 'Nuevo cliente',
-      icon: PlusIcon,              
-      variant: 'primary',          
-      size: 'normal',             
-      iconPosition: 'left'
-    }">
-  </app-button-lib>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nuevo cliente', icon: PlusIcon, variant: 'primary' }" (buttonClick)="openFormSidebar()"></app-button-lib>
+  </div>
+</header>
+
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Clientes</span></div>
+    <span class="kpi-value">{{ kpis().total }}</span>
+    <span class="kpi-meta">{{ kpis().businesses }} {{ kpis().businesses === 1 ? 'empresa' : 'empresas' }} · {{ kpis().individuals }} {{ kpis().individuals === 1 ? 'persona' : 'personas' }}</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Facturado</span></div>
+    <span class="kpi-value">{{ formatCurrency(kpis().billed) }}</span>
+    <span class="kpi-meta">{{ kpis().invoices }} {{ kpis().invoices === 1 ? 'factura emitida' : 'facturas emitidas' }} (sin borradores ni anuladas)</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Por cobrar</span></div>
+    <span class="kpi-value">{{ formatCurrency(kpis().pending) }}</span>
+    <span class="kpi-meta" [class.pd-out]="kpis().overdue > 0">
+      @if (kpis().pending === 0) { Nadie tiene saldo pendiente }
+      @else { {{ kpis().debtors }} {{ kpis().debtors === 1 ? 'cliente' : 'clientes' }} · {{ kpis().overdue }} {{ kpis().overdue === 1 ? 'factura vencida' : 'facturas vencidas' }} }
+    </span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Mayor cliente</span></div>
+    @if (kpis().best; as best) {
+      <span class="kpi-value pd-kpi-text-sm text-truncate" [title]="best.name">{{ best.name }}</span>
+      <span class="kpi-meta">{{ formatCurrency(best.billed) }} · {{ kpis().bestShare }}% de lo facturado</span>
+    } @else {
+      <span class="kpi-value pd-kpi-text-sm pd-kpi-muted">Sin datos</span>
+      <span class="kpi-meta">Aún no hay facturas emitidas</span>
+    }
+  </article>
+</section>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <label class="search-box mb-0">
+      <span class="search-icon"><lucide-angular [img]="SearchIcon" size="16"></lucide-angular></span>
+      <input type="search" placeholder="Buscar por nombre, RUT, correo, teléfono o ciudad" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar clientes" />
+    </label>
+  </div>
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar clientes">
+      @for (f of filters(); track f.value) {
+        <button type="button" [class.active]="filter() === f.value" (click)="setFilter(f.value)">
+          {{ f.label }} <span class="count">{{ f.count }}</span>
+        </button>
+      }
+    </div>
+    <button type="button" class="icon-btn" title="Actualizar" (click)="loadCustomers()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
 </div>
 
-<app-custom-data-table
-  [data]="data"
-  [columns]="tableColumns()"
-  [config]="tableConfig()"
-  >
-</app-custom-data-table>
+@if (error()) {
+  <div class="alert alert-danger pd-alert" role="alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
+    <button type="button" class="btn-link-sm" (click)="loadCustomers()">Reintentar</button>
+  </div>
+}
 
-<app-sidebar-view
-        [config]="formSidebarConfig"
-        [title]="'Crear cliente'"
-        [isDisabled]="isDisabled"
-        (onConfirm)="saveUser()"
-        (onCancel)="closeFormSidebar()">
-  
+<div class="surface-card">
+  @if (loading() && !customers().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
+    </div>
+  } @else if (!customers().length && !error()) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="CustomersIcon" size="24"></lucide-angular></span>
+      <h3>Aún no tienes clientes</h3>
+      <p>Registra el primero para poder cotizarle, facturarle y llevar lo que te debe.</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Nuevo cliente', icon: PlusIcon, variant: 'primary' }" (buttonClick)="openFormSidebar()"></app-button-lib>
+      </div>
+    </div>
+  } @else if (!filtered().length) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="SearchIcon" size="24"></lucide-angular></span>
+      <h3>Sin resultados</h3>
+      <p>Ningún cliente coincide con la búsqueda o los filtros elegidos.</p>
+      @if (hasFilters()) {
+        <div class="empty-state-actions">
+          <app-button-lib [configuration]="{ text: 'Limpiar filtros', variant: 'secondary' }" (buttonClick)="clearFilters()"></app-button-lib>
+        </div>
+      }
+    </div>
+  } @else {
+    <app-custom-data-table
+      [data]="filtered()"
+      [columns]="tableColumns()"
+      [config]="tableConfig()">
+    </app-custom-data-table>
+  }
+</div>
+
+@if (hasMoreCustomers()) {
+  <p class="cell-sub mt-2">Se muestran los primeros {{ customers().length }} clientes.</p>
+} @else if (hasMoreInvoices()) {
+  <p class="cell-sub mt-2">Los montos se calculan con las últimas 100 facturas; los clientes con más historial pueden mostrar menos de lo real.</p>
+}
+
+<!-- Formulario de creación -->
+<app-sidebar-view [config]="formSidebarConfig" title="Nuevo cliente" (onHide)="closeFormSidebar()">
   <ng-template #content>
     <app-customer-form (customerEventChange)="onCustomerEventChange($event)"></app-customer-form>
   </ng-template>
-
-  
   <ng-template #footer>
-    <div class="sidebar-footer-default">
-      
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving() }" (buttonClick)="closeFormSidebar()"></app-button-lib>
       <app-button-lib
-        [configuration]="{
-          text: 'Crear cliente',
-          icon: PlusIcon,              
-          variant: 'primary',          
-          size: 'normal',             
-          iconPosition: 'right',
-          disabled: !isDisabled
-        }"
-        (buttonClick)="saveUser()"
-        >
+        [configuration]="{ text: 'Crear cliente', icon: PlusIcon, variant: 'primary', disabled: !formValid() || saving(), loading: saving() }"
+        (buttonClick)="saveCustomer()">
       </app-button-lib>
     </div>
   </ng-template>

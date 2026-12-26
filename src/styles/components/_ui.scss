@@ -550,6 +550,46 @@
   }
 }
 
+// Selector desplegable de una barra de herramientas (mismo aspecto que .search-box)
+.select-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 190px;
+
+  select {
+    width: 100%;
+    height: 40px;
+    padding: 0 38px 0 12px;
+    border: 1px solid var(--app-border-strong);
+    border-radius: 10px;
+    background-color: #fff;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 16px;
+    font-size: 0.875rem;
+    color: var(--app-text-strong);
+    cursor: pointer;
+    text-overflow: ellipsis;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+
+    &:hover:not(:disabled) { border-color: var(--app-text-subtle); }
+    &:focus { outline: none; border-color: var(--primary-500); box-shadow: var(--focus-ring); }
+    &:disabled { opacity: 0.5; cursor: not-allowed; }
+  }
+
+  // Con un filtro elegido, el selector se destaca para que se note que hay algo aplicado
+  &.is-active select {
+    border-color: var(--primary-500);
+    background-color: var(--primary-50);
+    color: var(--primary-700);
+    font-weight: 500;
+  }
+}
+
 // Control segmentado (filtros tipo pestaña)
 .segmented {
   display: inline-flex;

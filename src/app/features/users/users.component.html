@@ -1,93 +1,148 @@
 <p-toast></p-toast>
 
-<div class="d-flex justify-content-between align-items-center mb-2">
-  <div>
-    <h1 class="h3 mb-0 d-flex align-items-center gap-2">
-      <lucide-angular [img]="Building2Icon" size="24" class="text-primary"></lucide-angular>
-      Usuarios
-    </h1>
-    <p class="text-muted mb-0">Usuarios</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="UsersIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Usuarios</h1>
+      <p class="page-subtitle">Quién tiene acceso al sistema, con qué rol y cuándo ingresó por última vez.</p>
+    </div>
   </div>
-
   @if (canManageUsers) {
-    <app-button-lib
-      (buttonClick)="openFormSidebar()"
-      [configuration]="{
-        text: 'Invitar usuario',
-        icon: PlusIcon,
-        variant: 'primary',
-        size: 'normal',
-        iconPosition: 'left'
-      }">
-    </app-button-lib>
+    <div class="page-actions">
+      <app-button-lib [configuration]="{ text: 'Invitar usuario', icon: PlusIcon, variant: 'primary' }" (buttonClick)="openFormSidebar()"></app-button-lib>
+    </div>
   }
+</header>
+
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Usuarios activos</span></div>
+    <span class="kpi-value">{{ kpis().active }}</span>
+    <span class="kpi-meta">de {{ kpis().total }} {{ kpis().total === 1 ? 'usuario' : 'usuarios' }} en total</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Invitaciones pendientes</span></div>
+    <span class="kpi-value" [class.pd-kpi-muted]="kpis().pending === 0">{{ kpis().pending }}</span>
+    <span class="kpi-meta">{{ kpis().pending === 0 ? 'Todos aceptaron su invitación' : 'Aún no entran por primera vez' }}</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Administradores</span></div>
+    <span class="kpi-value">{{ kpis().admins }}</span>
+    <span class="kpi-meta">{{ kpis().managers }} {{ kpis().managers === 1 ? 'gerente' : 'gerentes' }} con permisos de gestión</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Ingresaron esta semana</span></div>
+    <span class="kpi-value">{{ kpis().recent }}</span>
+    <span class="kpi-meta">{{ kpis().neverLoggedIn }} {{ kpis().neverLoggedIn === 1 ? 'nunca ha ingresado' : 'nunca han ingresado' }}</span>
+  </article>
+</section>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <label class="search-box mb-0">
+      <span class="search-icon"><lucide-angular [img]="SearchIcon" size="16"></lucide-angular></span>
+      <input type="search" placeholder="Buscar por nombre, correo o teléfono" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar usuarios" />
+    </label>
+    <label class="select-box mb-0" [class.is-active]="!!role()">
+      <select [ngModel]="role()" (ngModelChange)="role.set($event)" aria-label="Filtrar por rol">
+        @for (option of roleOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+  </div>
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar por estado">
+      @for (f of visibleStatusFilters(); track f.value) {
+        <button type="button" [class.active]="status() === f.value" (click)="setStatus(f.value)">
+          {{ f.label }} <span class="count">{{ statusCounts()[f.value] || 0 }}</span>
+        </button>
+      }
+    </div>
+    <button type="button" class="icon-btn" title="Actualizar" (click)="loadUsers()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
 </div>
 
-@if (error) {
-  <div class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
-    <span>{{ error }}</span>
-    <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadUsers(currentPage)">Reintentar</button>
+@if (error()) {
+  <div class="alert alert-danger pd-alert" role="alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
+    <button type="button" class="btn-link-sm" (click)="loadUsers()">Reintentar</button>
   </div>
 }
 
-<app-custom-data-table
-  [data]="data"
-  [columns]="tableColumns()"
-  [config]="tableConfig()">
-</app-custom-data-table>
+<div class="surface-card">
+  @if (loading() && !users().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
+    </div>
+  } @else if (!users().length && !error()) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="UsersIcon" size="24"></lucide-angular></span>
+      <h3>Aún no hay usuarios</h3>
+      <p>Invita a tu equipo para que pueda entrar al sistema con su propio acceso.</p>
+      @if (canManageUsers) {
+        <div class="empty-state-actions">
+          <app-button-lib [configuration]="{ text: 'Invitar usuario', icon: PlusIcon, variant: 'primary' }" (buttonClick)="openFormSidebar()"></app-button-lib>
+        </div>
+      }
+    </div>
+  } @else if (!filtered().length) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="SearchIcon" size="24"></lucide-angular></span>
+      <h3>Sin resultados</h3>
+      <p>Ningún usuario coincide con la búsqueda o los filtros elegidos.</p>
+      @if (hasFilters()) {
+        <div class="empty-state-actions">
+          <app-button-lib [configuration]="{ text: 'Limpiar filtros', variant: 'secondary' }" (buttonClick)="clearFilters()"></app-button-lib>
+        </div>
+      }
+    </div>
+  } @else {
+    <app-custom-data-table
+      [data]="filtered()"
+      [columns]="tableColumns()"
+      [config]="tableConfig()">
+    </app-custom-data-table>
+  }
+</div>
 
-<app-sidebar-view
-        [config]="formSidebarConfig"
-        [title]="'Invitar usuario'"
-        [isDisabled]="isDisabled"
-        (onConfirm)="saveUser()"
-        (onCancel)="closeFormSidebar()">
+@if (hasMore()) {
+  <p class="cell-sub mt-2">Se muestran los primeros {{ users().length }} usuarios.</p>
+}
 
+<!-- Confirmación de eliminación -->
+@if (userToDelete(); as u) {
+  <div class="confirm-overlay" (click)="cancelDelete()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon danger"><lucide-angular [img]="TrashIcon" size="20"></lucide-angular></span>
+      <h3>¿Eliminar a {{ u.name }}?</h3>
+      <p>Pierde el acceso al sistema de inmediato. Esta acción no se puede deshacer.</p>
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: deleting() }" (buttonClick)="cancelDelete()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Eliminar', variant: 'danger', loading: deleting(), disabled: deleting() }" (buttonClick)="deleteUser()"></app-button-lib>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Formulario de invitación -->
+<app-sidebar-view [config]="formSidebarConfig" title="Invitar usuario" (onHide)="closeFormSidebar()">
   <ng-template #content>
     <app-user-form (userChange)="onUserChange($event)"></app-user-form>
   </ng-template>
-
   <ng-template #footer>
     <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving() }" (buttonClick)="closeFormSidebar()"></app-button-lib>
       <app-button-lib
-        [configuration]="{
-          text: 'Cancelar',
-          variant: 'secondary',
-          size: 'normal'
-        }"
-        (buttonClick)="closeFormSidebar()">
-      </app-button-lib>
-      <app-button-lib
-        [configuration]="{
-          text: 'Enviar invitación',
-          icon: PlusIcon,
-          variant: 'primary',
-          size: 'normal',
-          iconPosition: 'right',
-          disabled: !isDisabled || saving,
-          loading: saving
-        }"
+        [configuration]="{ text: 'Enviar invitación', icon: PlusIcon, variant: 'primary', disabled: !formValid() || saving(), loading: saving() }"
         (buttonClick)="saveUser()">
       </app-button-lib>
     </div>
   </ng-template>
 </app-sidebar-view>
-
-@if (userToDelete) {
-  <div class="delete-confirm-overlay">
-    <div class="delete-confirm-panel">
-      <h5>Eliminar usuario</h5>
-      <p>¿Seguro que deseas eliminar a <strong>{{ userToDelete.firstName }}</strong>? Esta acción no se puede deshacer.</p>
-      <div class="d-flex justify-content-end gap-2">
-        <app-button-lib
-          [configuration]="{ text: 'Cancelar', variant: 'secondary', size: 'normal', disabled: deleting }"
-          (buttonClick)="cancelDelete()">
-        </app-button-lib>
-        <app-button-lib
-          [configuration]="{ text: 'Eliminar', variant: 'danger', size: 'normal', disabled: deleting, loading: deleting }"
-          (buttonClick)="deleteUser()">
-        </app-button-lib>
-      </div>
-    </div>
-  </div>
-}

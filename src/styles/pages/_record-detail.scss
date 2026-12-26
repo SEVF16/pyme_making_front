@@ -551,3 +551,27 @@
     font-size: 0.8125rem;
   }
 }
+
+// Avatar mediano (listados de personas)
+.mini-avatar.lg {
+  width: 36px;
+  height: 36px;
+  font-size: 0.8125rem;
+}
+
+// Celda "persona": avatar + nombre y correo apilados (listado de usuarios)
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.user-cell-text {
+  min-width: 0;
+
+  .cell-title .badge {
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+}

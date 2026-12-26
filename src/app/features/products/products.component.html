@@ -1,92 +1,149 @@
 <p-toast></p-toast>
 
-<div class="d-flex justify-content-between align-items-center mb-2">
-  <div>
-    <h1 class="h3 mb-0 d-flex align-items-center gap-2">
-      <lucide-angular [img]="Building2Icon" size="24" class="text-primary"></lucide-angular>
-      Productos
-    </h1>
-    <p class="text-muted mb-0">Productos</p>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-icon"><lucide-angular [img]="ProductIcon" size="22"></lucide-angular></span>
+    <div>
+      <h1 class="page-title">Productos</h1>
+      <p class="page-subtitle">Tu catálogo: qué vendes, a qué precio, con qué margen y cuánto stock queda.</p>
+    </div>
   </div>
+  <div class="page-actions">
+    <app-button-lib [configuration]="{ text: 'Nuevo producto', icon: PlusIcon, variant: 'primary' }" (buttonClick)="openFormSidebar()"></app-button-lib>
+  </div>
+</header>
 
-  <!-- Toolbar Actions -->
-  <app-button-lib
-    (buttonClick)="openFormSidebar()"
-    [configuration]="{
-      text: 'Nuevo producto',
-      icon: PlusIcon,
-      variant: 'primary',
-      size: 'normal',
-      iconPosition: 'left'
-    }">
-  </app-button-lib>
+<section class="kpi-grid mb-4">
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Productos activos</span></div>
+    <span class="kpi-value">{{ kpis().active }}</span>
+    <span class="kpi-meta">de {{ kpis().total }} · {{ kpis().withVariants }} con variantes · {{ kpis().services }} {{ kpis().services === 1 ? 'servicio' : 'servicios' }}</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Valor del inventario</span></div>
+    <span class="kpi-value">{{ formatCurrency(kpis().inventoryValue) }}</span>
+    <span class="kpi-meta">{{ kpis().units }} {{ kpis().units === 1 ? 'unidad' : 'unidades' }} a precio de costo</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Requieren reposición</span></div>
+    <span class="kpi-value" [class.pd-out]="kpis().attention > 0">{{ kpis().attention }}</span>
+    <span class="kpi-meta">{{ kpis().attention === 0 ? 'Todo sobre el stock mínimo' : kpis().out + ' agotados · ' + (kpis().attention - kpis().out) + ' con stock bajo' }}</span>
+  </article>
+  <article class="kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Margen promedio</span></div>
+    <span class="kpi-value" [class.pd-kpi-muted]="kpis().margin === null">{{ kpis().margin === null ? 'Sin datos' : (kpis().margin | number: '1.0-0') + '%' }}</span>
+    <span class="kpi-meta">{{ kpis().marginBase }} {{ kpis().marginBase === 1 ? 'ítem con costo cargado' : 'ítems con costo cargado' }}</span>
+  </article>
+</section>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <label class="search-box mb-0">
+      <span class="search-icon"><lucide-angular [img]="SearchIcon" size="16"></lucide-angular></span>
+      <input type="search" placeholder="Buscar por nombre, SKU, categoría o marca" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar productos" />
+    </label>
+    <label class="select-box mb-0" [class.is-active]="!!category()">
+      <select [ngModel]="category()" (ngModelChange)="category.set($event)" aria-label="Filtrar por categoría">
+        <option value="">Todas las categorías</option>
+        @for (c of categories(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    </label>
+  </div>
+  <div class="toolbar-group">
+    <div class="segmented" role="tablist" aria-label="Filtrar productos">
+      @for (f of filters(); track f.value) {
+        <button type="button" [class.active]="filter() === f.value" (click)="setFilter(f.value)">
+          {{ f.label }} <span class="count">{{ f.count }}</span>
+        </button>
+      }
+    </div>
+    <button type="button" class="icon-btn" title="Actualizar" (click)="loadProducts()" [disabled]="loading()" aria-label="Actualizar">
+      <lucide-angular [img]="RefreshIcon" size="16"></lucide-angular>
+    </button>
+  </div>
 </div>
 
-@if (error) {
-  <div class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
-    <span>{{ error }}</span>
-    <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadProducts(currentPage)">Reintentar</button>
+@if (error()) {
+  <div class="alert alert-danger pd-alert" role="alert">
+    <lucide-angular [img]="AlertIcon" size="16"></lucide-angular>
+    <span>{{ error() }}</span>
+    <button type="button" class="btn-link-sm" (click)="loadProducts()">Reintentar</button>
   </div>
 }
 
-<app-custom-data-table
-  [data]="data"
-  [columns]="tableColumns()"
-  [config]="tableConfig()">
-</app-custom-data-table>
-
-<app-sidebar-view
-        [config]="formSidebarConfig"
-        [title]="'Crear producto'"
-        [isDisabled]="isDisabled"
-        (onConfirm)="saveUser()"
-        (onCancel)="closeFormSidebar()">
-
-  <ng-template #content>
-    <app-product-form (productChange)="onProductChange($event)"></app-product-form>
-  </ng-template>
-
-  <ng-template #footer>
-    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
-      <app-button-lib
-        [configuration]="{
-          text: 'Cancelar',
-          variant: 'secondary',
-          size: 'normal'
-        }"
-        (buttonClick)="closeFormSidebar()">
-      </app-button-lib>
-      <app-button-lib
-        [configuration]="{
-          text: 'Crear producto',
-          icon: PlusIcon,
-          variant: 'primary',
-          size: 'normal',
-          iconPosition: 'right',
-          disabled: !isDisabled || saving,
-          loading: saving
-        }"
-        (buttonClick)="saveUser()">
-      </app-button-lib>
+<div class="surface-card">
+  @if (loading() && !products().length) {
+    <div class="surface-card-body">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <span class="skeleton line mb-3" style="width: 100%; height: 18px"></span>
+      }
     </div>
-  </ng-template>
-</app-sidebar-view>
+  } @else if (!products().length && !error()) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="ProductIcon" size="24"></lucide-angular></span>
+      <h3>Aún no tienes productos</h3>
+      <p>Crea el primero para poder cotizar, vender y llevar su stock.</p>
+      <div class="empty-state-actions">
+        <app-button-lib [configuration]="{ text: 'Nuevo producto', icon: PlusIcon, variant: 'primary' }" (buttonClick)="openFormSidebar()"></app-button-lib>
+      </div>
+    </div>
+  } @else if (!filtered().length) {
+    <div class="empty-state">
+      <span class="empty-state-icon"><lucide-angular [img]="SearchIcon" size="24"></lucide-angular></span>
+      <h3>Sin resultados</h3>
+      <p>Ningún producto coincide con la búsqueda o los filtros elegidos.</p>
+      @if (hasFilters()) {
+        <div class="empty-state-actions">
+          <app-button-lib [configuration]="{ text: 'Limpiar filtros', variant: 'secondary' }" (buttonClick)="clearFilters()"></app-button-lib>
+        </div>
+      }
+    </div>
+  } @else {
+    <app-custom-data-table
+      [data]="filtered()"
+      [columns]="tableColumns()"
+      [config]="tableConfig()">
+    </app-custom-data-table>
+  }
+</div>
 
-@if (productToDelete) {
-  <div class="delete-confirm-overlay">
-    <div class="delete-confirm-panel">
-      <h5>Eliminar producto</h5>
-      <p>¿Seguro que deseas eliminar <strong>{{ productToDelete.name }}</strong>? Esta acción no se puede deshacer.</p>
-      <div class="d-flex justify-content-end gap-2">
-        <app-button-lib
-          [configuration]="{ text: 'Cancelar', variant: 'secondary', size: 'normal', disabled: deleting }"
-          (buttonClick)="cancelDelete()">
-        </app-button-lib>
-        <app-button-lib
-          [configuration]="{ text: 'Eliminar', variant: 'danger', size: 'normal', disabled: deleting, loading: deleting }"
-          (buttonClick)="deleteProduct()">
-        </app-button-lib>
+@if (hasMore()) {
+  <p class="cell-sub mt-2">Se muestran los primeros {{ products().length }} productos.</p>
+}
+
+<!-- Confirmación de eliminación -->
+@if (productToDelete(); as p) {
+  <div class="confirm-overlay" (click)="cancelDelete()">
+    <div class="confirm-panel" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <span class="confirm-icon danger"><lucide-angular [img]="TrashIcon" size="20"></lucide-angular></span>
+      <h3>¿Eliminar "{{ p.name }}"?</h3>
+      @if (p.hasVariants) {
+        <p>Este producto tiene variantes: primero hay que eliminarlas o descontinuarlas desde su ficha, si no el sistema no deja borrarlo.</p>
+      } @else {
+        <p>Se elimina del catálogo de forma definitiva. Si ya tiene ventas, compras o movimientos de stock no se podrá eliminar: en ese caso desactívalo desde su ficha.</p>
+      }
+      <div class="confirm-actions">
+        <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: deleting() }" (buttonClick)="cancelDelete()"></app-button-lib>
+        <app-button-lib [configuration]="{ text: 'Eliminar', variant: 'danger', loading: deleting(), disabled: deleting() }" (buttonClick)="deleteProduct()"></app-button-lib>
       </div>
     </div>
   </div>
 }
+
+<!-- Formulario de creación -->
+<app-sidebar-view [config]="formSidebarConfig" title="Nuevo producto" (onHide)="closeFormSidebar()">
+  <ng-template #content>
+    <app-product-form (productChange)="onProductChange($event)"></app-product-form>
+  </ng-template>
+  <ng-template #footer>
+    <div class="sidebar-footer-default d-flex justify-content-end gap-2">
+      <app-button-lib [configuration]="{ text: 'Cancelar', variant: 'secondary', disabled: saving() }" (buttonClick)="closeFormSidebar()"></app-button-lib>
+      <app-button-lib
+        [configuration]="{ text: 'Crear producto', icon: PlusIcon, variant: 'primary', disabled: !formValid() || saving(), loading: saving() }"
+        (buttonClick)="saveProduct()">
+      </app-button-lib>
+    </div>
+  </ng-template>
+</app-sidebar-view>
