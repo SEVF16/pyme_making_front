@@ -49,7 +49,8 @@
         <app-select-lib
         label="Categoría"
         placeholder="Selecciona una categoría"
-        [options]="categories"
+        [options]="categoryOptions"
+        [filter]="true"
         [control]="productForm.get('category')">
         </app-select-lib>
     </div>
@@ -63,14 +64,21 @@
     </div>
 
     <div class="col">
-        <app-input 
-            [label]="'Tipo producto'"
-            [placeholder]="'Tipo producto'"
-            [control]="productForm.get('productType')"
-            [minLength]="2">
-        </app-input>
+        <app-select-lib
+            label="Tipo de producto"
+            placeholder="Selecciona el tipo"
+            [options]="typeOptions"
+            [control]="productForm.get('productType')">
+        </app-select-lib>
     </div>
 </div>
+@if (!isPhysical) {
+<div class="row g-4">
+    <div class="col">
+        <span class="field-hint">Los servicios y los productos digitales no llevan stock.</span>
+    </div>
+</div>
+} @else {
 <div class="row g-4">
     <div class="col">
         @if (hasVariants) {
@@ -106,6 +114,7 @@
         </app-input>
     </div>
 </div>
+}
 <div class="row g-4">
     <div class="col">
         <app-input

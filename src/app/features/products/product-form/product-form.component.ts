@@ -15,6 +15,8 @@ import {
   CreateProductDto,
   Product,
   ProductChangeEvent,
+  ProductCategoryOption,
+  ProductType,
   ProductVariantInput,
   ProductVariantOption,
 } from '../../../interfaces/product.interfaces';
@@ -66,9 +68,16 @@ export class ProductFormComponent implements OnInit, OnChanges {
   productData = input<Product | CreateProductDto | null>(null);
 
   productForm!: FormGroup;
-  categories: Option[] = [
-    { label: 'Electrónicos', value: 'electronics' },
-    { label: 'Ropa', value: 'clothing' }
+  /** Categorías de la lista global (más las propias de la empresa) */
+  private loadedCategories: ProductCategoryOption[] = [];
+  /** Categoría del producto cuando ya no está en la lista (producto anterior a la lista global) */
+  private legacyCategory: string | null = null;
+  categoryOptions: Option[] = [];
+
+  readonly typeOptions: Option[] = [
+    { label: 'Producto físico', value: 'physical' },
+    { label: 'Servicio', value: 'service' },
+    { label: 'Producto digital', value: 'digital' },
   ];
   uploadedFiles: any[] = [];
   productChange = output<ProductChangeEvent>();
@@ -90,6 +99,47 @@ export class ProductFormComponent implements OnInit, OnChanges {
     this.initializeForm();
     this.setupFormListener();
     this.applyProduct(this.currentProduct());
+    this.loadCategories();
+  }
+
+  /** Solo los productos físicos llevan stock: servicios y productos digitales no */
+  get isPhysical(): boolean {
+    const type = this.productForm?.get('productType')?.value as ProductType | undefined;
+    return type !== 'service' && type !== 'digital';
+  }
+
+  private loadCategories(): void {
+    this.productsService.getCategories().subscribe({
+      next: categories => {
+        this.loadedCategories = categories;
+        this.rebuildCategoryOptions();
+      },
+      error: () => {
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Categorías',
+          detail: 'No se pudo cargar la lista de categorías. Cierra el formulario e inténtalo de nuevo.',
+        });
+      },
+    });
+  }
+
+  /**
+   * Opciones del selector: la lista global y, si el producto tiene una categoría que ya no existe
+   * en ella, esa categoría marcada como anterior para no perderla al editar.
+   */
+  private rebuildCategoryOptions(): void {
+    const options: Option[] = this.loadedCategories.map(c => ({ label: c.name, value: c.name }));
+    const legacy = this.legacyCategory;
+    if (legacy && !options.some(o => this.sameCategory(o.value, legacy))) {
+      options.push({ label: `${legacy} (anterior)`, value: legacy });
+    }
+    this.categoryOptions = options;
+  }
+
+  private sameCategory(a: string, b: string): boolean {
+    const key = (v: string) => (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    return key(a) === key(b);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -111,9 +161,14 @@ export class ProductFormComponent implements OnInit, OnChanges {
         isActive: true,
         companyId: this.getStoredTenantId(),
       });
+      this.legacyCategory = null;
+      this.rebuildCategoryOptions();
       this.syncStockControl();
       return;
     }
+
+    this.legacyCategory = product.category || null;
+    this.rebuildCategoryOptions();
 
     this.productForm.patchValue({
       sku: product.sku,
@@ -226,6 +281,9 @@ export class ProductFormComponent implements OnInit, OnChanges {
   }
 
   private setupFormListener(): void {
+    // Al cambiar el tipo se activa o desactiva el stock según corresponda
+    this.productForm.get('productType')?.valueChanges.subscribe(() => this.syncStockControl());
+
     this.productForm.valueChanges
       .pipe(debounceTime(300))
       .subscribe(() => this.emitChange());
@@ -253,9 +311,9 @@ export class ProductFormComponent implements OnInit, OnChanges {
       category: formValue.category,
       brand: formValue.brand?.trim() || undefined,
       productType: formValue.productType,
-      stock: this.hasVariants ? undefined : this.toNumber(formValue.stock),
-      minStock: this.toNumber(formValue.minStock) || undefined,
-      maxStock: this.toNumber(formValue.maxStock) || undefined,
+      stock: this.hasVariants || !this.isPhysical ? undefined : this.toNumber(formValue.stock),
+      minStock: this.isPhysical ? this.toNumber(formValue.minStock) || undefined : undefined,
+      maxStock: this.isPhysical ? this.toNumber(formValue.maxStock) || undefined : undefined,
       images: (formValue.images || []).filter((img: string) => img.trim() !== ''),
       barcode: (formValue.barcode || '').trim() || undefined,
       companyId: formValue.companyId,
@@ -296,14 +354,22 @@ export class ProductFormComponent implements OnInit, OnChanges {
     this.emitChange();
   }
 
-  /** Con variantes el padre no lleva stock: se ingresa por variante */
+  /**
+   * El stock se ingresa solo en productos físicos sin variantes: con variantes se ingresa por
+   * variante, y los servicios y productos digitales no llevan stock.
+   */
   private syncStockControl(): void {
     const stock = this.productForm.get('stock');
     if (!stock) return;
-    if (this.hasVariants) {
+    if (this.hasVariants || !this.isPhysical) {
       stock.disable({ emitEvent: false });
     } else {
       stock.enable({ emitEvent: false });
+    }
+    for (const name of ['minStock', 'maxStock']) {
+      const control = this.productForm.get(name);
+      if (!this.isPhysical) control?.disable({ emitEvent: false });
+      else control?.enable({ emitEvent: false });
     }
   }
 

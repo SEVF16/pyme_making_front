@@ -15,6 +15,7 @@ import {
   PaginatedProductsResponse,
   StockMovementResponseDto,
   ProductSummary,
+  ProductCategoryOption,
   SyncProductVariantsDto
 } from '../../interfaces/product.interfaces';
 import { ApiPaginatedResponse, ApiResponse } from '../../interfaces/api-response.interfaces';
@@ -178,6 +179,40 @@ export class ProductsService extends BaseApiService {
           price: Number(p.price) || 0,
           stock: Number(p.stock) || 0,
           minStock: Number(p.minStock) || 0,
+        })),
+      }))
+    );
+  }
+
+  /** Categorías que puede usar la empresa (lista global + propias), en orden de visualización */
+  getCategories(): Observable<ProductCategoryOption[]> {
+    this.ensureTenantId();
+    return this.getData<ProductCategoryOption[]>('product-categories').pipe(map(list => list || []));
+  }
+
+  /**
+   * Catálogo para el listado: productos simples y padres (sin las variantes) con costo,
+   * categoría y stock mínimo. Los decimales llegan como texto y se normalizan a número.
+   */
+  getCatalogPage(limit: number = 100): Observable<{ result: Product[]; hasNext: boolean }> {
+    this.ensureTenantId();
+    return this.getData<{ result: Product[]; hasNext: boolean }>('products', {
+      limit,
+      offset: 0,
+      sortField: 'name',
+      sortDirection: 'ASC',
+      excludeVariants: true,
+    }).pipe(
+      map(page => ({
+        hasNext: !!page?.hasNext,
+        result: (page?.result || []).map(p => ({
+          ...p,
+          price: Number(p.price) || 0,
+          costPrice: p.costPrice !== undefined && p.costPrice !== null ? Number(p.costPrice) : undefined,
+          stock: Number(p.stock) || 0,
+          minStock: Number(p.minStock) || 0,
+          variantCount: Number(p.variantCount) || 0,
+          variantStock: Number(p.variantStock) || 0,
         })),
       }))
     );

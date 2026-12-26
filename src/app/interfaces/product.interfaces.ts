@@ -3,6 +3,15 @@
  */
 export type ProductType = 'physical' | 'digital' | 'service';
 
+/** Categoría de producto disponible para la empresa (lista global + propias) */
+export interface ProductCategoryOption {
+  id: string;
+  /** Es también el valor que se guarda en el producto */
+  name: string;
+  description?: string | null;
+  isGlobal: boolean;
+}
+
 /**
  * Información adicional del producto (campos dinámicos)
  */
